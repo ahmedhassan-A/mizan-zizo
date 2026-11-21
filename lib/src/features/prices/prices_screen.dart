@@ -1,0 +1,205 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/assets/catalog.dart';
+import '../../core/format/numfmt.dart';
+import '../../data/pricing_service.dart';
+import '../../data/settings.dart';
+import '../../pricing/models.dart';
+import '../../theme/app_theme.dart';
+import '../../theme/tokens.dart';
+import '../widgets/mizan_widgets.dart';
+
+/// شاشة الأسعار (7.1): أهم شاشة في التطبيق.
+class PricesScreen extends ConsumerStatefulWidget {
+  const PricesScreen({super.key});
+
+  @override
+  ConsumerState<PricesScreen> createState() => _PricesScreenState();
+}
+
+class _PricesScreenState extends ConsumerState<PricesScreen> {
+  int _segment = 0; // ذهب / فضة / عملات
+  String _query = '';
+
+  static const _segments = ['ذهب', 'فضة', 'عملات'];
+
+  bool _inSegment(AssetDef a) => switch (_segment) {
+        0 => a.kind == AssetKind.goldGram || a.kind == AssetKind.goldPiece,
+        1 => a.kind == AssetKind.silverGram,
+        _ => a.kind == AssetKind.currency,
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final board = ref.watch(priceBoardProvider);
+    final format = ref.watch(formatProvider);
+    final p = context.palette;
+
+    return board.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (e, _) => Center(
+        child: TextButton(
+          onPressed: () => ref.invalidate(priceBoardProvider),
+          child: const Text('حاول تاني'),
+        ),
+      ),
+      data: (b) {
+        final assets = kAssets
+            .where(_inSegment)
+            .where((a) => _query.isEmpty || a.nameAr.contains(_query))
+            .toList();
+        final hero = _segment == 0 ? b['GOLD_21'] : null;
+        return ListView(
+          padding: const EdgeInsets.all(MizanSpacing.x4).copyWith(bottom: 120),
+          children: [
+            SegmentedButton<int>(
+              segments: [
+                for (var i = 0; i < _segments.length; i++)
+                  ButtonSegment(value: i, label: Text(_segments[i])),
+              ],
+              selected: {_segment},
+              onSelectionChanged: (s) => setState(() => _segment = s.first),
+              style: ButtonStyle(
+                backgroundColor: WidgetStateProperty.resolveWith(
+                    (st) => st.contains(WidgetState.selected) ? p.gold : p.surface),
+                foregroundColor: WidgetStateProperty.resolveWith((st) =>
+                    st.contains(WidgetState.selected) ? const Color(0xFF17140E) : p.text),
+              ),
+            ),
+            const SizedBox(height: MizanSpacing.x3),
+            TextField(
+              textDirection: TextDirection.rtl,
+              decoration: InputDecoration(
+                hintText: 'ابحث بالاسم...',
+                hintStyle: TextStyle(color: p.faint),
+                prefixIcon: Icon(Icons.search, color: p.faint),
+                filled: true,
+                fillColor: p.surface,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(MizanRadii.md),
+                  borderSide: BorderSide(color: p.hairline),
+                ),
+              ),
+              onChanged: (v) => setState(() => _query = v),
+            ),
+            if (hero != null) ...[
+              const SizedBox(height: MizanSpacing.x3),
+              _PricesHero(quote: hero, format: format),
+            ],
+            const SizedBox(height: MizanSpacing.x3),
+            Card(
+              child: Column(
+                children: [
+                  for (var i = 0; i < assets.length; i++) ...[
+                    if (i > 0) Divider(color: p.hairline, height: 1),
+                    _AssetRow(quote: b[assets[i].code], asset: assets[i], format: format),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: MizanSpacing.x3),
+            Card(
+              child: ListTile(
+                leading: Icon(Icons.calculate_outlined, color: p.gold),
+                title: Text('حاسبة المشغولات', style: TextStyle(color: p.text)),
+                trailing: Icon(Icons.chevron_left, color: p.faint),
+                onTap: () => context.push('/jewelry'),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _PricesHero extends StatelessWidget {
+  const _PricesHero({required this.quote, required this.format});
+
+  final AssetQuote quote;
+  final MizanFormat format;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(MizanSpacing.x4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text('ذهب عيار 21 : بيع الكسر',
+                      style: TextStyle(color: p.muted, fontSize: MizanType.s14)),
+                ),
+                const EstimatedTag(),
+              ],
+            ),
+            const SizedBox(height: MizanSpacing.x2),
+            Text(
+              format.egp(quote.sellEgp ?? quote.rawEgpPerGram!),
+              textDirection: TextDirection.ltr,
+              style: Theme.of(context).textTheme.displayLarge?.copyWith(color: p.gold),
+            ),
+            ChangeBadge(changePct: quote.changePct, format: format),
+            if (!quote.hidesTradeLines) ...[
+              const SizedBox(height: MizanSpacing.x2),
+              Text(
+                '${format.egp(quote.buyEgp!)} لو هتشتري · ${format.egp(quote.sellEgp!)} لو هتبيع كسر',
+                style: TextStyle(color: p.muted, fontSize: MizanType.s12),
+              ),
+            ],
+            const SizedBox(height: MizanSpacing.x3),
+            const Sparkline(glow: true, height: 72, points: [3620, 3632, 3628, 3641, 3638, 3650, 3644, 3657]),
+            const SizedBox(height: MizanSpacing.x2),
+            StampBadge(stamp: quote.stamp, stale: quote.stale, capturedAt: quote.capturedAt),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AssetRow extends StatelessWidget {
+  const _AssetRow({required this.quote, required this.asset, required this.format});
+
+  final AssetQuote? quote;
+  final AssetDef asset;
+  final MizanFormat format;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final value = quote == null ? null : (quote!.rawEgpPerGram ?? quote!.rawEgp);
+    return ListTile(
+      title: Text(asset.nameAr, style: TextStyle(color: p.text, fontSize: MizanType.s14)),
+      subtitle: quote == null
+          ? null
+          : Text(stalenessText(DateTime.now().difference(quote!.capturedAt)),
+              style: TextStyle(color: p.faint, fontSize: MizanType.s12)),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            value == null ? '—' : format.egp(value, decimals: asset.displayDecimals),
+            textDirection: TextDirection.ltr,
+            style: TextStyle(
+              color: p.text,
+              fontSize: MizanType.s16,
+              fontWeight: FontWeight.w600,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+          const SizedBox(width: MizanSpacing.x2),
+          ChangeBadge(changePct: quote?.changePct, format: format),
+          Icon(Icons.chevron_left, color: p.faint, size: 20),
+        ],
+      ),
+      onTap: () => context.push('/prices/${asset.code}'),
+    );
+  }
+}

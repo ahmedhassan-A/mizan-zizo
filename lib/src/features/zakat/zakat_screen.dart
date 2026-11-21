@@ -1,0 +1,233 @@
+import 'package:decimal/decimal.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/assets/catalog.dart';
+import '../../core/format/numfmt.dart';
+import '../../core/money/money.dart';
+import '../../data/auth_state.dart';
+import '../../data/pricing_service.dart';
+import '../../data/settings.dart';
+import '../../engines/zakat_engine.dart';
+import '../../pricing/models.dart';
+import '../../theme/app_theme.dart';
+import '../../theme/tokens.dart';
+import '../widgets/mizan_widgets.dart';
+
+/// شاشة الزكاة (7.6): حساب لحظي بلا زر «احسب»، الأساس الشرعي ظاهر دائمًا.
+/// الضيف يحسب بلا حفظ (19.1)؛ الحفظ خلف حساب.
+class ZakatScreen extends ConsumerStatefulWidget {
+  const ZakatScreen({super.key});
+
+  @override
+  ConsumerState<ZakatScreen> createState() => _ZakatScreenState();
+}
+
+class _ZakatScreenState extends ConsumerState<ZakatScreen> {
+  final _controllers = <String, TextEditingController>{};
+
+  TextEditingController _c(String key) =>
+      _controllers.putIfAbsent(key, () => TextEditingController());
+
+  @override
+  void dispose() {
+    for (final c in _controllers.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Decimal? _val(String key) => parsePositiveDecimal(_c(key).text);
+
+  @override
+  Widget build(BuildContext context) {
+    final board = ref.watch(priceBoardProvider);
+    final format = ref.watch(formatProvider);
+    final p = context.palette;
+
+    return Scaffold(
+      appBar: AppBar(backgroundColor: p.bg.withValues(alpha: 0.9), title: const Text('حاسبة الزكاة')),
+      body: board.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (e, _) => Center(child: Text('خطأ', style: TextStyle(color: p.muted))),
+        data: (b) {
+          final gold24 = b['GOLD_24']?.rawEgpPerGram;
+          // غياب الأسعار: لا حساب على أرقام قديمة أو معدومة (7.6 STALE_DATA).
+          if (gold24 == null || b['GOLD_24']!.stale == StaleLevel.outdated) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(MizanSpacing.x6),
+                child: Text(
+                  'الأسعار قديمة أو غير متاحة، مش هينفع نحسب على أرقام قديمة',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: p.warn, fontSize: MizanType.s16),
+                ),
+              ),
+            );
+          }
+
+          final goldPrices = <int, Decimal>{
+            for (final k in kJewelryKarats) k: b['GOLD_$k']!.rawEgpPerGram!
+          };
+          final silverPrices = <int, Decimal>{
+            for (final f in kZakatSilverPurities) f: b['SILVER_$f']!.rawEgpPerGram!
+          };
+
+          final inputs = ZakatInputs(
+            goldGramsByKarat: {
+              for (final k in kJewelryKarats)
+                if (_val('g$k') != null) k: _val('g$k')!
+            },
+            silverGramsByPurity: {
+              for (final f in kZakatSilverPurities)
+                if (_val('s$f') != null) f: _val('s$f')!
+            },
+            cashEgp: _val('cash'),
+          );
+          final result = ZakatEngine().compute(
+            inputs,
+            gold24GramPriceEgp: gold24,
+            goldGramPriceByKarat: goldPrices,
+            silverGramPriceByPurity: silverPrices,
+          );
+
+          return ListView(
+            padding: const EdgeInsets.all(MizanSpacing.x4).copyWith(bottom: 120),
+            children: [
+              // بطاقة النتيجة الحية.
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(MizanSpacing.x4),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('إجمالي مالك: ${format.egp(result.totalWealthEgp)}',
+                          style: TextStyle(color: p.muted, fontSize: MizanType.s14)),
+                      const SizedBox(height: MizanSpacing.x1),
+                      Text('النصاب النهارده: ${format.egp(result.nisabValueEgp)}',
+                          style: TextStyle(color: p.muted, fontSize: MizanType.s14)),
+                      const SizedBox(height: MizanSpacing.x2),
+                      if (result.reached)
+                        Text('مالك بلغ النصاب، زكاتك: ${format.egp(result.dueEgp)}',
+                            style: TextStyle(
+                                color: p.up,
+                                fontSize: MizanType.s20,
+                                fontWeight: FontWeight.w600))
+                      else
+                        Text('مالك لسه أقل من النصاب، ومفيش زكاة مستحقة — والصدقة مستحبة',
+                            style: TextStyle(color: p.muted, fontSize: MizanType.s14)),
+                      const SizedBox(height: MizanSpacing.x2),
+                      // الأساس الشرعي ظاهر دائمًا بلا طي (7.6).
+                      Text(
+                        'النصاب = 85 جرام ذهب خالص (عيار 24) بحساب سعر النهارده، والعيارات تُحسب بخالصها (الوزن × العيار ÷ 24). الأساس على نص إسلام ويب. في خلاف موثق: ابن باز وابن عثيمين يرون 92 جرامًا. للاسترشاد، راجع جهة الفتوى.',
+                        style: TextStyle(color: p.faint, fontSize: MizanType.s12, height: 1.6),
+                      ),
+                      StampBadge(stamp: b.stamp, capturedAt: b.capturedAt),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: MizanSpacing.x3),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(MizanSpacing.x4),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('الذهب بالجرام', style: TextStyle(color: p.gold, fontSize: MizanType.s16)),
+                      for (final k in kJewelryKarats)
+                        _weightField('g$k', 'عيار $k', goldPrices[k]!, format),
+                      Divider(color: p.hairline),
+                      Text('الفضة بالجرام', style: TextStyle(color: p.silver, fontSize: MizanType.s16)),
+                      for (final f in kZakatSilverPurities)
+                        _weightField('s$f', 'نقاء $f', silverPrices[f]!, format),
+                      Divider(color: p.hairline),
+                      _cashField(format),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: MizanSpacing.x3),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: p.gold,
+                  foregroundColor: const Color(0xFF17140E),
+                  minimumSize: const Size(0, 44),
+                ),
+                onPressed: () {
+                  final auth = ref.read(authProvider);
+                  if (auth.isGuest) {
+                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                        content: Text('سجل الدخول عشان تحفظ حساب زكاتك وترجعله')));
+                  }
+                },
+                child: const Text('احفظ الحساب'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _weightField(String key, String label, Decimal gramPrice, MizanFormat format) {
+    final p = context.palette;
+    final v = _val(key);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: MizanSpacing.x1),
+      child: Row(
+        children: [
+          Expanded(
+            child: TextField(
+              controller: _c(key),
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              textDirection: TextDirection.ltr,
+              textAlign: TextAlign.end,
+              decoration: InputDecoration(
+                labelText: label,
+                labelStyle: TextStyle(color: p.muted),
+                isDense: true,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(MizanRadii.sm)),
+              ),
+              onChanged: (_) => setState(() {}),
+            ),
+          ),
+          const SizedBox(width: MizanSpacing.x2),
+          SizedBox(
+            width: 110,
+            child: Text(
+              v == null ? '—' : format.egp(v * gramPrice),
+              textDirection: TextDirection.ltr,
+              textAlign: TextAlign.end,
+              style: TextStyle(
+                color: p.muted,
+                fontSize: MizanType.s12,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _cashField(MizanFormat format) {
+    final p = context.palette;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: MizanSpacing.x1),
+      child: TextField(
+        controller: _c('cash'),
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        textDirection: TextDirection.ltr,
+        textAlign: TextAlign.end,
+        decoration: InputDecoration(
+          labelText: 'النقد بالجنيه المصري',
+          labelStyle: TextStyle(color: p.muted),
+          isDense: true,
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(MizanRadii.sm)),
+        ),
+        onChanged: (_) => setState(() {}),
+      ),
+    );
+  }
+}

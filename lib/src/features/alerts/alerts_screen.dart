@@ -1,0 +1,61 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../data/auth_state.dart';
+import '../../theme/app_theme.dart';
+import '../../theme/tokens.dart';
+
+/// التنبيهات (7.5): خلف حساب؛ التذكير بسببه المحدد وقابل للتخطي (19.1).
+class AlertsScreen extends ConsumerWidget {
+  const AlertsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final auth = ref.watch(authProvider);
+    final p = context.palette;
+
+    if (auth.isGuest) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(MizanSpacing.x6),
+          child: Card(
+            child: Padding(
+              padding: const EdgeInsets.all(MizanSpacing.x6),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.notifications_outlined, size: 48, color: p.gold),
+                  const SizedBox(height: MizanSpacing.x3),
+                  Text('التنبيهات محتاجة حساب',
+                      style: TextStyle(
+                          color: p.text, fontSize: MizanType.s20, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: MizanSpacing.x2),
+                  Text('سجل الدخول عشان يوصلك التنبيه ولو قفلت التطبيق',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: p.muted, fontSize: MizanType.s14, height: 1.6)),
+                  const SizedBox(height: MizanSpacing.x4),
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: p.gold,
+                      foregroundColor: const Color(0xFF17140E),
+                      minimumSize: const Size(double.infinity, 44),
+                    ),
+                    onPressed: () => context.push('/login'),
+                    child: const Text('سجل الدخول'),
+                  ),
+                  TextButton(
+                    onPressed: () => context.go('/'),
+                    child: Text('كمّل كضيف', style: TextStyle(color: p.muted)),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Center(child: Text('التنبيهات', style: TextStyle(color: p.muted)));
+  }
+}

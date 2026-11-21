@@ -1,0 +1,72 @@
+import 'package:decimal/decimal.dart';
+import 'package:intl/intl.dart' as intl;
+
+/// شكل الأرقام الذي يختاره المستخدم — الفصل 5.5.
+enum MizanNumerals { latn, arab }
+
+/// قاعدة صارمة (5.5): كل رقم يمر عبر formatNumber فقط؛ لا عرض خام.
+class MizanFormat {
+  MizanFormat(this.numerals);
+
+  final MizanNumerals numerals;
+
+  static const _arabicDigits = '٠١٢٣٤٥٦٧٨٩';
+
+  /// تنسيق رقم عشري بفواصل آلاف وخانات عرض ثابتة عند الطلب.
+  /// التقريب نصف-لأعلى عند العرض فقط (9.5).
+  String number(
+    Decimal value, {
+    int? decimals,
+    bool alwaysSign = false,
+  }) {
+    final pattern = decimals == null
+        ? '#,##0.########'
+        : decimals == 0
+            ? '#,##0'
+            : '#,##0.${List.filled(decimals, '0').join()}';
+    final fmt = intl.NumberFormat(pattern, 'en_US');
+    var out = fmt.format(double.parse(value.round(scale: decimals ?? 8).toString()));
+    if (numerals == MizanNumerals.arab) {
+      out = _toArabicDigits(out);
+    }
+    if (alwaysSign && value > Decimal.zero) out = '+$out';
+    return out;
+  }
+
+  /// مبلغ بالجنيه: «3,657 ج» — الأرقام تعزل LTR في الواجهة عبر الثيم.
+  String egp(Decimal value, {int decimals = 0}) => '${number(value, decimals: decimals)} ج';
+
+  /// نسبة مئوية بخانتين (9.5) مثل 0.20% أو +2.10%.
+  String percent(Decimal value, {bool alwaysSign = false}) =>
+      '${number(value, decimals: 2, alwaysSign: alwaysSign)}%';
+
+  String _toArabicDigits(String s) {
+    final b = StringBuffer();
+    for (final ch in s.split('')) {
+      final d = int.tryParse(ch);
+      if (d != null) {
+        b.write(_arabicDigits[d]);
+      } else if (ch == ',') {
+        b.write('٬');
+      } else if (ch == '.') {
+        b.write('٫');
+      } else {
+        b.write(ch);
+      }
+    }
+    return b.toString();
+  }
+}
+
+/// نص القِدم (9.9): «الآن»، «منذ دقيقة»، «منذ دقيقتين»، «منذ N دقائق»، ثم ساعات.
+String stalenessText(Duration age) {
+  final m = age.inMinutes;
+  if (m < 1) return 'الآن';
+  if (m == 1) return 'منذ دقيقة';
+  if (m == 2) return 'منذ دقيقتين';
+  if (m < 60) return 'منذ $m دقيقة';
+  final h = age.inHours;
+  if (h == 1) return 'منذ ساعة';
+  if (h == 2) return 'منذ ساعتين';
+  return 'منذ $h ساعات';
+}

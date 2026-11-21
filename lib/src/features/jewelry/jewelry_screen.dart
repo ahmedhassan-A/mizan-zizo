@@ -1,0 +1,265 @@
+import 'package:decimal/decimal.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/assets/catalog.dart';
+import '../../core/money/money.dart';
+import '../../data/pricing_service.dart';
+import '../../data/settings.dart';
+import '../../engines/jewelry_engine.dart';
+import '../../theme/app_theme.dart';
+import '../../theme/tokens.dart';
+import '../widgets/mizan_widgets.dart';
+
+/// حاسبة المشغولات (7.7): فاتورة المحل المصري بندًا بندًا + مقارنة العيارات.
+class JewelryScreen extends ConsumerStatefulWidget {
+  const JewelryScreen({super.key});
+
+  @override
+  ConsumerState<JewelryScreen> createState() => _JewelryScreenState();
+}
+
+class _JewelryScreenState extends ConsumerState<JewelryScreen> {
+  final _weight = TextEditingController(text: '4');
+  final _makingPerGram = TextEditingController(text: '200');
+  final _makingPct = TextEditingController(text: '5');
+  int _karat = 21;
+  MakingMode _mode = MakingMode.perGram;
+  bool _vatOn = true;
+
+  @override
+  void dispose() {
+    _weight.dispose();
+    _makingPerGram.dispose();
+    _makingPct.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final board = ref.watch(priceBoardProvider);
+    final format = ref.watch(formatProvider);
+    final p = context.palette;
+
+    return Scaffold(
+      appBar: AppBar(backgroundColor: p.bg.withValues(alpha: 0.9), title: const Text('حاسبة المشغولات')),
+      body: board.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (e, _) => Center(child: Text('خطأ', style: TextStyle(color: p.muted))),
+        data: (b) {
+          final q = b['GOLD_$_karat'];
+          final raw = q?.rawEgpPerGram;
+          if (raw == null) {
+            return Center(child: Text('السعر غير متاح', style: TextStyle(color: p.muted)));
+          }
+          final weight = parsePositiveDecimal(_weight.text) ?? Decimal.zero;
+          final makingValue = _mode == MakingMode.perGram
+              ? parsePositiveDecimal(_makingPerGram.text) ?? Decimal.zero
+              : parsePositiveDecimal(_makingPct.text) ?? Decimal.zero;
+          final scrap = q!.hidesTradeLines ? null : q.sellEgp;
+          final inv = const JewelryEngine().invoice(
+            weightGrams: weight,
+            rawGramPriceEgp: raw,
+            makingMode: _mode,
+            makingValue: makingValue,
+            vatPct: _vatOn ? Decimal.fromInt(14) : Decimal.zero,
+            scrapSellGramPriceEgp: scrap,
+          );
+          final rows = compareKarats(
+            weightGrams: weight,
+            rawGramPriceByKarat: {
+              for (final k in kJewelryKarats) k: b['GOLD_$k']!.rawEgpPerGram!
+            },
+          );
+
+          return ListView(
+            padding: const EdgeInsets.all(MizanSpacing.x4).copyWith(bottom: 120),
+            children: [
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(MizanSpacing.x4),
+                  child: Column(
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: _weight,
+                              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                              textDirection: TextDirection.ltr,
+                              textAlign: TextAlign.end,
+                              decoration: InputDecoration(
+                                labelText: 'الوزن بالجرام',
+                                labelStyle: TextStyle(color: p.muted),
+                                border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(MizanRadii.sm)),
+                              ),
+                              onChanged: (_) => setState(() {}),
+                            ),
+                          ),
+                          const SizedBox(width: MizanSpacing.x2),
+                          DropdownButton<int>(
+                            value: _karat,
+                            dropdownColor: p.surface2,
+                            items: [
+                              for (final k in kJewelryKarats)
+                                DropdownMenuItem(
+                                    value: k,
+                                    child: Text('عيار $k', style: TextStyle(color: p.text))),
+                            ],
+                            onChanged: (v) => setState(() => _karat = v!),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: MizanSpacing.x2),
+                      Row(
+                        children: [
+                          ChoiceChip(
+                            label: const Text('جنيه/جرام'),
+                            selected: _mode == MakingMode.perGram,
+                            onSelected: (_) => setState(() => _mode = MakingMode.perGram),
+                          ),
+                          const SizedBox(width: MizanSpacing.x2),
+                          ChoiceChip(
+                            label: const Text('نسبة %'),
+                            selected: _mode == MakingMode.percent,
+                            onSelected: (_) => setState(() => _mode = MakingMode.percent),
+                          ),
+                          const Spacer(),
+                          FilterChip(
+                            label: const Text('ضريبة 14%'),
+                            selected: _vatOn,
+                            onSelected: (v) => setState(() => _vatOn = v),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: MizanSpacing.x2),
+                      TextField(
+                        controller: _mode == MakingMode.perGram ? _makingPerGram : _makingPct,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        textDirection: TextDirection.ltr,
+                        textAlign: TextAlign.end,
+                        decoration: InputDecoration(
+                          labelText: _mode == MakingMode.perGram
+                              ? 'المصنعية (جنيه للجرام)'
+                              : 'المصنعية (نسبة من قيمة الذهب)',
+                          labelStyle: TextStyle(color: p.muted),
+                          border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(MizanRadii.sm)),
+                        ),
+                        onChanged: (_) => setState(() {}),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: MizanSpacing.x3),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(MizanSpacing.x4),
+                  child: Column(
+                    children: [
+                      _line('قيمة الذهب الخام', format.egp(inv.rawGoldEgp), p),
+                      _line('المصنعية', format.egp(inv.makingEgp), p),
+                      _line('الضريبة (على المصنعية فقط)', format.egp(inv.vatEgp), p),
+                      Divider(color: p.hairline),
+                      Row(
+                        children: [
+                          Text('الإجمالي «لو هتشتري»',
+                              style: TextStyle(
+                                  color: p.text,
+                                  fontSize: MizanType.s16,
+                                  fontWeight: FontWeight.w600)),
+                          const SizedBox(width: 6),
+                          const EstimatedTag(),
+                          const Spacer(),
+                          Text(format.egp(inv.buyTotalEgp),
+                              textDirection: TextDirection.ltr,
+                              style: TextStyle(
+                                  color: p.gold,
+                                  fontSize: MizanType.s20,
+                                  fontWeight: FontWeight.w600,
+                                  fontFeatures: const [FontFeature.tabularFigures()])),
+                        ],
+                      ),
+                      if (inv.scrapSellEgp != null) ...[
+                        Divider(color: p.hairline),
+                        _line('«لو هتبيع كسر»', format.egp(inv.scrapSellEgp!), p),
+                        _line(
+                          'الخسارة مقابل الفاتورة',
+                          '${format.egp(inv.lossVsInvoiceEgp!)} (${format.percent(inv.lossPct!)})',
+                          p,
+                        ),
+                        Text(
+                          'المحل بيرجعلك سعر المعدن بس، المصنعية بتتحسب خسارة عند البيع',
+                          style: TextStyle(color: p.faint, fontSize: MizanType.s12),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: MizanSpacing.x3),
+              Card(
+                child: Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.all(MizanSpacing.x3),
+                      child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Text('مقارنة العيارات لنفس الوزن',
+                            style: TextStyle(color: p.muted, fontSize: MizanType.s14)),
+                      ),
+                    ),
+                    for (final r in rows) ...[
+                      Divider(color: p.hairline, height: 1),
+                      ListTile(
+                        title: Text('عيار ${r.karat}',
+                            style: TextStyle(
+                                color: r.karat == _karat ? p.gold : p.text,
+                                fontSize: MizanType.s14)),
+                        subtitle: Text(format.egp(r.gramPriceEgp),
+                            textDirection: TextDirection.ltr,
+                            style: TextStyle(color: p.faint, fontSize: MizanType.s12)),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (r.isPriciest)
+                              Text('الأغلى ', style: TextStyle(color: p.up, fontSize: MizanType.s12)),
+                            if (r.isCheapest)
+                              Text('الأرخص ', style: TextStyle(color: p.down, fontSize: MizanType.s12)),
+                            Text(format.egp(r.valueEgp),
+                                textDirection: TextDirection.ltr,
+                                style: TextStyle(
+                                    color: p.text,
+                                    fontFeatures: const [FontFeature.tabularFigures()])),
+                          ],
+                        ),
+                        onTap: () => setState(() => _karat = r.karat),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _line(String label, String value, MizanPalette p) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: MizanSpacing.x1),
+      child: Row(
+        children: [
+          Text(label, style: TextStyle(color: p.muted, fontSize: MizanType.s14)),
+          const Spacer(),
+          Text(value,
+              textDirection: TextDirection.ltr,
+              style: TextStyle(color: p.text, fontFeatures: const [FontFeature.tabularFigures()])),
+        ],
+      ),
+    );
+  }
+}

@@ -1,0 +1,97 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../data/pricing_service.dart';
+import '../../data/settings.dart';
+import '../../theme/app_theme.dart';
+import '../../theme/tokens.dart';
+import '../widgets/mizan_widgets.dart';
+
+/// صفحة الأصل (7.2).
+class AssetScreen extends ConsumerWidget {
+  const AssetScreen({super.key, required this.code});
+
+  final String code;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final board = ref.watch(priceBoardProvider);
+    final format = ref.watch(formatProvider);
+    final p = context.palette;
+
+    return Scaffold(
+      appBar: AppBar(
+        backgroundColor: p.bg.withValues(alpha: 0.9),
+        title: Text(code),
+      ),
+      body: board.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (e, _) => Center(child: Text('خطأ', style: TextStyle(color: p.muted))),
+        data: (b) {
+          final q = b[code];
+          if (q == null) {
+            return Center(child: Text('الأصل ده مش موجود', style: TextStyle(color: p.muted)));
+          }
+          final big = q.rawEgpPerGram ?? q.rawEgp;
+          return ListView(
+            padding: const EdgeInsets.all(MizanSpacing.x4),
+            children: [
+              Text(q.asset.nameAr,
+                  style: TextStyle(
+                      color: p.text, fontSize: MizanType.s20, fontWeight: FontWeight.w600)),
+              const SizedBox(height: MizanSpacing.x2),
+              Text(
+                big == null ? '—' : format.egp(big, decimals: q.asset.displayDecimals),
+                textDirection: TextDirection.ltr,
+                style: Theme.of(context).textTheme.displayLarge?.copyWith(color: p.gold),
+              ),
+              ChangeBadge(changePct: q.changePct, format: format),
+              if (q.globalUsd != null)
+                Text('\$${format.number(q.globalUsd!, decimals: 2)} عالميًّا',
+                    textDirection: TextDirection.ltr,
+                    style: TextStyle(color: p.muted, fontSize: MizanType.s14)),
+              if (q.equivalentGramPrice != null)
+                Text('سعر الجرام المعادل: ${format.egp(q.equivalentGramPrice!)}',
+                    style: TextStyle(color: p.faint, fontSize: MizanType.s12)),
+              if (!q.hidesTradeLines && q.buyEgp != null) ...[
+                const SizedBox(height: MizanSpacing.x2),
+                Row(
+                  children: [
+                    Text('${format.egp(q.buyEgp!)} لو هتشتري',
+                        style: TextStyle(color: p.muted, fontSize: MizanType.s14)),
+                    const SizedBox(width: 6),
+                    const EstimatedTag(),
+                  ],
+                ),
+                Row(
+                  children: [
+                    Text('${format.egp(q.sellEgp!)} لو هتبيع كسر',
+                        style: TextStyle(color: p.muted, fontSize: MizanType.s14)),
+                    const SizedBox(width: 6),
+                    const EstimatedTag(),
+                  ],
+                ),
+              ],
+              const SizedBox(height: MizanSpacing.x4),
+              const Sparkline(glow: true, height: 120, points: [3620, 3632, 3628, 3641, 3638, 3650, 3644, 3657]),
+              const SizedBox(height: MizanSpacing.x2),
+              StampBadge(stamp: q.stamp, stale: q.stale, capturedAt: q.capturedAt),
+              const SizedBox(height: MizanSpacing.x4),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: p.gold,
+                  foregroundColor: const Color(0xFF17140E),
+                  minimumSize: const Size(0, 44),
+                ),
+                onPressed: () => context.go('/alerts'),
+                icon: const Icon(Icons.notifications_outlined, size: 20),
+                label: const Text('اعمل تنبيه'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}

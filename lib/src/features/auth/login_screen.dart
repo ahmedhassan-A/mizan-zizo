@@ -1,0 +1,204 @@
+import 'dart:math' as math;
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../theme/app_theme.dart';
+import '../../theme/tokens.dart';
+
+/// بطاقة الدخول الزجاجية V7 (6.3): خلفية داكنة تجري فيها موجات ذهبية سائلة
+/// ببطء، بطاقة زجاجية مضببة بأركان مشطوفة، عنوان بكلمة ذهبية.
+/// الربط الفعلي بسوبا بيز ينتظر تجهيز المشروع — لا مصادقة مفبركة.
+class LoginScreen extends ConsumerStatefulWidget {
+  const LoginScreen({super.key});
+
+  @override
+  ConsumerState<LoginScreen> createState() => _LoginScreenState();
+}
+
+class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProviderStateMixin {
+  late final AnimationController _wave;
+  bool _register = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _wave = AnimationController(vsync: this, duration: const Duration(seconds: 14))..repeat();
+  }
+
+  @override
+  void dispose() {
+    _wave.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final reduceMotion = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    return Scaffold(
+      body: Stack(
+        children: [
+          // الخلفية: موجات ذهبية سائلة على شبه أسود؛ تتجمد تحت تقليل الحركة (5.7).
+          Positioned.fill(
+            child: reduceMotion
+                ? Container(color: MizanPalette.dark.bg)
+                : AnimatedBuilder(
+                    animation: _wave,
+                    builder: (context, _) => CustomPaint(
+                      painter: _GoldWavePainter(_wave.value),
+                    ),
+                  ),
+          ),
+          SafeArea(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(MizanSpacing.x6),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(MizanRadii.lg),
+                  child: Container(
+                    // بطاقة زجاجية مضببة (تقريب أداء: سطح شبه شفاف بلا blur ثقيل).
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.06),
+                      borderRadius: BorderRadius.circular(MizanRadii.lg),
+                      border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+                    ),
+                    padding: const EdgeInsets.all(MizanSpacing.x6),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text.rich(
+                          TextSpan(
+                            text: _register ? 'أهلًا ' : 'أهلًا ',
+                            style: TextStyle(
+                                color: p.text, fontSize: MizanType.s28, fontWeight: FontWeight.w600),
+                            children: [
+                              TextSpan(
+                                text: _register ? 'بيك' : 'بعودتك', // الكلمة الذهبية (6.3)
+                                style: TextStyle(color: p.gold),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: MizanSpacing.x5),
+                        _field(Icons.mail_outline, 'البريد الإلكتروني', p),
+                        const SizedBox(height: MizanSpacing.x3),
+                        _field(Icons.lock_outline, 'كلمة السر', p, obscure: true),
+                        if (!_register)
+                          Align(
+                            alignment: AlignmentDirectional.centerEnd,
+                            child: TextButton(
+                              onPressed: () {},
+                              child: Text('نسيت كلمة السر؟',
+                                  style: TextStyle(color: p.muted, fontSize: MizanType.s12)),
+                            ),
+                          ),
+                        const SizedBox(height: MizanSpacing.x3),
+                        FilledButton(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: p.gold,
+                            foregroundColor: const Color(0xFF17140E),
+                            minimumSize: const Size(0, 44),
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(MizanRadii.pill)),
+                          ),
+                          onPressed: () {
+                            // صدق: لا حسابات حتى يُجهَّز سوبا بيز بموافقة المالك.
+                            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                                content: Text(
+                                    'تسجيل الدخول هيتفعل أول ما السيرفر يتجهز — شغالين عليه')));
+                          },
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(_register ? 'إنشاء حساب' : 'تسجيل الدخول'),
+                              const SizedBox(width: 8),
+                              const Icon(Icons.arrow_back, size: 18), // سهم يسار في RTL
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: MizanSpacing.x3),
+                        TextButton(
+                          onPressed: () => setState(() => _register = !_register),
+                          child: Text(
+                            _register ? 'عندك حساب؟ سجل الدخول' : 'جديد هنا؟ اعمل حساب',
+                            style: TextStyle(color: p.gold, fontSize: MizanType.s14),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          SafeArea(
+            child: Align(
+              alignment: AlignmentDirectional.topStart,
+              child: IconButton(
+                icon: Icon(Icons.close, color: p.muted),
+                onPressed: () => Navigator.of(context).maybePop(),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _field(IconData icon, String label, MizanPalette p, {bool obscure = false}) {
+    return TextField(
+      obscureText: obscure,
+      textDirection: TextDirection.rtl,
+      style: TextStyle(color: p.text),
+      decoration: InputDecoration(
+        hintText: label,
+        hintStyle: TextStyle(color: p.faint),
+        prefixIcon: Icon(icon, color: p.faint, size: 20),
+        filled: true,
+        fillColor: Colors.white.withValues(alpha: 0.04),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(MizanRadii.md),
+          borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(MizanRadii.md),
+          borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
+        ),
+      ),
+    );
+  }
+}
+
+/// موجات ذهبية سائلة بطيئة (6.3) — transform فقط ضمن ميزانية الحركة.
+class _GoldWavePainter extends CustomPainter {
+  _GoldWavePainter(this.t);
+
+  final double t;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRect(Offset.zero & size, Paint()..color = const Color(0xFF0A0C0F));
+    for (var layer = 0; layer < 3; layer++) {
+      final paint = Paint()
+        ..color = MizanPalette.dark.gold.withValues(alpha: 0.05 + layer * 0.02)
+        ..style = PaintingStyle.fill;
+      final path = Path()..moveTo(0, size.height);
+      final baseY = size.height * (0.45 + layer * 0.15);
+      for (var x = 0.0; x <= size.width; x += 8) {
+        final y = baseY +
+            math.sin((x / size.width * 2 * math.pi) + t * 2 * math.pi + layer * 1.7) * 28 -
+            layer * 12.0;
+        path.lineTo(x, y);
+      }
+      path
+        ..lineTo(size.width, size.height)
+        ..close();
+      canvas.drawPath(path, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_GoldWavePainter old) => old.t != t;
+}
