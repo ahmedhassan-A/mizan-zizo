@@ -111,8 +111,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
                           },
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
+                            mainAxisSize: MainAxisSize.min,
                             children: [
-                              Text(_register ? 'إنشاء حساب' : 'تسجيل الدخول'),
+                              Flexible(
+                                child: Text(_register ? 'إنشاء حساب' : 'تسجيل الدخول',
+                                    overflow: TextOverflow.ellipsis),
+                              ),
                               const SizedBox(width: 8),
                               const Icon(Icons.arrow_back, size: 18), // سهم يسار في RTL
                             ],

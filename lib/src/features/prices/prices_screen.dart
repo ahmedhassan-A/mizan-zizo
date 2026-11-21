@@ -175,31 +175,46 @@ class _AssetRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final value = quote == null ? null : (quote!.rawEgpPerGram ?? quote!.rawEgp);
-    return ListTile(
-      title: Text(asset.nameAr, style: TextStyle(color: p.text, fontSize: MizanType.s14)),
-      subtitle: quote == null
-          ? null
-          : Text(stalenessText(DateTime.now().difference(quote!.capturedAt)),
-              style: TextStyle(color: p.faint, fontSize: MizanType.s12)),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            value == null ? '—' : format.egp(value, decimals: asset.displayDecimals),
-            textDirection: TextDirection.ltr,
-            style: TextStyle(
-              color: p.text,
-              fontSize: MizanType.s16,
-              fontWeight: FontWeight.w600,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
-          ),
-          const SizedBox(width: MizanSpacing.x2),
-          ChangeBadge(changePct: quote?.changePct, format: format),
-          Icon(Icons.chevron_left, color: p.faint, size: 20),
-        ],
-      ),
+    return InkWell(
       onTap: () => context.push('/prices/${asset.code}'),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(asset.nameAr,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: p.text, fontSize: MizanType.s14)),
+                  if (quote != null)
+                    Text(stalenessText(DateTime.now().difference(quote!.capturedAt)),
+                        style: TextStyle(color: p.faint, fontSize: MizanType.s12)),
+                ],
+              ),
+            ),
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  value == null ? '—' : format.egp(value, decimals: asset.displayDecimals),
+                  textDirection: TextDirection.ltr,
+                  style: TextStyle(
+                    color: p.text,
+                    fontSize: MizanType.s16,
+                    fontWeight: FontWeight.w600,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: MizanSpacing.x2),
+            ChangeBadge(changePct: quote?.changePct, format: format),
+            Icon(Icons.chevron_left, color: p.faint, size: 20),
+          ],
+        ),
+      ),
     );
   }
 }

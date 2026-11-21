@@ -1,10 +1,6 @@
 import 'dart:io';
 
 import 'package:flutter/services.dart' as services;
-import 'package:flutter/painting.dart';
-import 'dart:ui' show FontLoader;
-import 'package:flutter/widgets.dart';
-import 'package:flutter_localizations/flutter_localizations.dart' hide GlobalMaterialLocalizations;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -15,6 +11,7 @@ import 'package:mizan/src/features/prices/prices_screen.dart';
 import 'package:mizan/src/features/zakat/zakat_screen.dart';
 import 'package:mizan/src/pricing/provider.dart';
 import 'package:mizan/src/theme/app_theme.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// لقطات ذهبية لأهم الشاشات — دليل بصري على التصميم قبل اعتماده.
 /// تحميل خط IBM Plex Sans Arabic الحقيقي حتى تُرسم العربية فعليًّا.
@@ -37,18 +34,17 @@ Widget _wrap(Widget child) {
     ],
     child: MaterialApp(
       theme: MizanTheme.dark(),
-      locale: const Locale('ar', 'EG'),
-      localizationsDelegates: [
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-      ],
-      supportedLocales: const [Locale('ar', 'EG')],
-      home: Directionality(textDirection: TextDirection.rtl, child: child),
+      locale: const Locale('ar'),
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      supportedLocales: const [Locale('ar')],
+      home: Directionality(textDirection: TextDirection.rtl, child: Scaffold(body: child)),
     ),
   );
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  SharedPreferences.setMockInitialValues(<String, Object>{});
   setUp(() async {
     await _loadArabicFonts();
   });
