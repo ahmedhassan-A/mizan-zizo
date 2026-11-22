@@ -83,7 +83,25 @@ try:
     # re-insert clears tombstone
     s, j = push(ta, [{'tbl': 'bags', 'op': 'insert', 'id': 'iso1', 'row': bagrow()}])
     s, j = call('GET', '/rest/v1/sync_tombstones?row_id=eq.iso1', ta); check('re-insert clears tombstone', j == [])
+    # revisions and sequence: clients must not forge revisions or touch the sequence
+    for tbl, row in (('bags', bagrow(id='rv1')), ('goals', {'id': 'rv1', 'metal': 'GOLD', 'target_grams': 5}),
+                     ('alerts', {'id': 'rv1', 'asset_code': 'GOLD_21', 'kind': 'threshold', 'direction': 'above', 'threshold_egp': 100})):
+        s, _ = call('POST', f'/rest/v1/{tbl}', ta, dict(row, rev=1), 'return=minimal')
+        s, j = call('GET', f'/rest/v1/{tbl}?id=eq.rv1', ta)
+        check(f'{tbl}: direct insert cannot choose rev', s == 200 and len(j) == 1 and j[0]['rev'] != 1)
+        r0 = j[0]['rev'] if j else None
+        s, _ = call('PATCH', f'/rest/v1/{tbl}?id=eq.rv1', ta, {'rev': 1}, 'return=minimal')
+        s, j = call('GET', f'/rest/v1/{tbl}?id=eq.rv1', ta)
+        check(f'{tbl}: direct update cannot set rev (bumped instead)', s == 200 and len(j) == 1 and j[0]['rev'] not in (1, r0))
+        call('DELETE', f'/rest/v1/{tbl}?id=eq.rv1', ta)
+    for fn in ('nextval', 'setval', 'currval'):
+        for who, tok in (('anon', None), ('A', ta)):
+            s, _ = call('POST', f'/rest/v1/rpc/{fn}', tok, {'regclass': 'public.sync_rev_seq'}); check(f'rpc {fn}: {who} cannot reach the sequence', s >= 400)
+    s, _ = call('GET', '/rest/v1/sync_rev_seq', ta); check('sequence not readable as a REST resource', s >= 400)
 finally:
+    for tok in (ta, tb):
+        for t in ('bags', 'goals', 'alerts'):
+            call('DELETE', f'/rest/v1/{t}?id=eq.rv1', tok)
     for tok in (ta, tb):
         for t in ('bags',):
             call('DELETE', f'/rest/v1/{t}?id=in.(iso1,iso2)', tok)
