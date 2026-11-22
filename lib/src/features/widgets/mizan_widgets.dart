@@ -1,3 +1,4 @@
+import 'package:mizan/src/core/clock.dart';
 import 'package:decimal/decimal.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -53,14 +54,11 @@ class ChangeBadge extends StatelessWidget {
 
 /// ختم المصدر (9.10) مع شارة القِدم عند اللزوم.
 class StampBadge extends StatelessWidget {
-  const StampBadge({super.key, required this.stamp, this.stale, this.capturedAt, this.fxAsOf, this.onTap, this.now});
+  const StampBadge({super.key, required this.stamp, this.stale, this.capturedAt, this.fxAsOf, this.onTap});
 
   final SourceStamp stamp;
   final StaleLevel? stale;
   final DateTime? capturedAt;
-
-  /// مرجع حساب القِدم؛ الافتراضي الساعة الحالية (يُحقن في الاختبارات حتى لا يتغير الناتج مع الزمن).
-  final DateTime? now;
 
   /// تاريخ سعر الصرف المرجعي (يومي): يُعرض منفصلًا حتى لا يوحي وقت المعدن بحداثة الصرف.
   final DateTime? fxAsOf;
@@ -106,7 +104,7 @@ class StampBadge extends StatelessWidget {
           if (capturedAt != null) ...[
             const SizedBox(width: 6),
             Text(
-              stalenessText((now ?? DateTime.now()).difference(capturedAt!)),
+              stalenessText(mizanNow().difference(capturedAt!)),
               style: TextStyle(color: p.faint, fontSize: MizanType.s12),
             ),
           ],

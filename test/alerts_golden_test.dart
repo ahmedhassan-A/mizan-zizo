@@ -1,3 +1,4 @@
+import 'flutter_test_config.dart' show kTestNow;
 import 'support/flutter_paths.dart';
 import 'dart:io';
 
@@ -51,7 +52,7 @@ void main() {
       kind: AlertKind.threshold,
       direction: AlertDirection.above,
       thresholdEgp: Decimal.parse('4000'),
-      lastTriggeredAt: DateTime.now().subtract(const Duration(hours: 5)),
+      lastTriggeredAt: kTestNow.subtract(const Duration(hours: 5)),
     ));
     db.upsertRule(AlertRule(
       id: 'a2',

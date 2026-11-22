@@ -1,3 +1,4 @@
+import 'package:mizan/src/core/clock.dart';
 import 'package:decimal/decimal.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -92,7 +93,7 @@ String _basisLabel(AlertBasis b) => switch (b) {
 
 String _sinceText(DateTime? ts, MizanFormat format) {
   if (ts == null) return 'لم يتفعل';
-  return stalenessText(DateTime.now().difference(ts));
+  return stalenessText(mizanNow().difference(ts));
 }
 
 class _ActiveTab extends ConsumerWidget {
@@ -218,7 +219,7 @@ class _FiredTab extends ConsumerWidget {
                   style: TextStyle(color: p.text, fontSize: MizanType.s14),
                 ),
                 subtitle: Text(
-                  stalenessText(DateTime.now().difference(e.firedAt)),
+                  stalenessText(mizanNow().difference(e.firedAt)),
                   style: TextStyle(color: p.faint, fontSize: MizanType.s12),
                 ),
               ),

@@ -1,3 +1,4 @@
+import 'package:mizan/src/core/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
@@ -120,7 +121,7 @@ class _ZakatPdfSheetState extends ConsumerState<_ZakatPdfSheet> {
       stamp: widget.stamp,
       capturedAt: widget.capturedAt,
       fxAsOf: widget.fxAsOf,
-      date: widget.date ?? DateTime.now(),
+      date: widget.date ?? mizanNow(),
     );
     return Padding(
       padding: const EdgeInsets.all(MizanSpacing.x5),

@@ -1,3 +1,4 @@
+import 'package:mizan/src/core/clock.dart';
 import 'package:decimal/decimal.dart';
 
 import '../core/assets/catalog.dart';
@@ -53,7 +54,7 @@ class PriceDeriver {
     Map<String, Decimal> prevCloseEgp = const {},
     DateTime? now,
   }) {
-    final ts = now ?? DateTime.now();
+    final ts = now ?? mizanNow();
     final quotes = <String, AssetQuote>{};
 
     Decimal? changePctOf(String code, Decimal? current) {

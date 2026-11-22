@@ -1,3 +1,4 @@
+import 'flutter_test_config.dart' show kTestNow;
 import 'package:decimal/decimal.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mizan/src/core/assets/catalog.dart';
@@ -47,7 +48,7 @@ void main() {
         xagUsd: d('31'),
         usdEgp: d('50'),
         fxToEgp: const {},
-        capturedAt: DateTime.now(),
+        capturedAt: kTestNow,
         stamp: SourceStamp.demo,
       ));
       final q = board['GOLD_21']!;
@@ -62,7 +63,7 @@ void main() {
         xagUsd: d('31'),
         usdEgp: d('50'),
         fxToEgp: const {},
-        capturedAt: DateTime.now(),
+        capturedAt: kTestNow,
         stamp: SourceStamp.demo,
       ));
       final pound = board['GOLD_POUND']!;
@@ -77,7 +78,7 @@ void main() {
         xagUsd: d('31'),
         usdEgp: d('50'),
         fxToEgp: const {},
-        capturedAt: DateTime.now(),
+        capturedAt: kTestNow,
         stamp: SourceStamp.demo,
       ));
       expectClose(board['SILVER_925']!.rawEgpPerGram!, '46.10', tolerance: '0.05');
@@ -89,7 +90,7 @@ void main() {
         xagUsd: d('31'),
         usdEgp: d('50'),
         fxToEgp: const {},
-        capturedAt: DateTime.now(),
+        capturedAt: kTestNow,
         stamp: SourceStamp.demo,
       ));
       final oz = board['GOLD_OUNCE']!;
@@ -98,7 +99,7 @@ void main() {
     });
 
     test('مثال 12: نسبة التغير ومصيدة 0.00%', () {
-      final now = DateTime.now();
+      final now = kTestNow;
       SpotBundle bundle() => SpotBundle(
             xauUsd: d('2600'),
             xagUsd: d('31'),

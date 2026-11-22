@@ -1,3 +1,4 @@
+import 'package:mizan/src/core/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -189,7 +190,7 @@ class _AssetRow extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(color: p.text, fontSize: MizanType.s14)),
                   if (quote != null)
-                    Text(stalenessText(DateTime.now().difference(quote!.capturedAt)),
+                    Text(stalenessText(mizanNow().difference(quote!.capturedAt)),
                         style: TextStyle(color: p.faint, fontSize: MizanType.s12)),
                 ],
               ),

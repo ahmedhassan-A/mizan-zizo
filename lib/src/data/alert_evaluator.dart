@@ -1,3 +1,4 @@
+import 'package:mizan/src/core/clock.dart';
 import 'alerts_db.dart';
 import '../engines/alert_engine.dart';
 import '../pricing/models.dart';
@@ -13,7 +14,7 @@ class AlertEvaluator {
   /// يقيّم كل القواعد النشطة على اللوحة ويرجع الأحداث المسجلة.
   /// لا يقيّم شيئًا لو اللوحة كلها قديمة (outdated) — فخ السعر القديم (7.5).
   List<AlertEvent> evaluateAll(PriceBoard board, {DateTime? now}) {
-    final ts = now ?? DateTime.now();
+    final ts = now ?? mizanNow();
     final fired = <AlertEvent>[];
     for (final rule in db.loadRules()) {
       final result = engine.evaluate(rule, board, now: ts);

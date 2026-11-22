@@ -1,3 +1,4 @@
+import 'package:mizan/src/core/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -162,7 +163,7 @@ class _MiniAssetCard extends StatelessWidget {
       child: ListTile(
         title: Text(quote.asset.nameAr, style: TextStyle(color: p.text)),
         subtitle: Text(
-          stalenessText(DateTime.now().difference(quote.capturedAt)),
+          stalenessText(mizanNow().difference(quote.capturedAt)),
           style: TextStyle(color: p.faint, fontSize: MizanType.s12),
         ),
         trailing: Row(

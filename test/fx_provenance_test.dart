@@ -1,3 +1,4 @@
+import 'flutter_test_config.dart' show kTestNow;
 import 'package:decimal/decimal.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,7 +13,7 @@ void main() {
           theme: MizanTheme.dark(),
           home: Directionality(
             textDirection: TextDirection.rtl,
-            child: Scaffold(body: Center(child: StampBadge(stamp: s, fxAsOf: fx, capturedAt: DateTime.now()))),
+            child: Scaffold(body: Center(child: StampBadge(stamp: s, fxAsOf: fx, capturedAt: kTestNow))),
           ),
         );
     await t.pumpWidget(host(SourceStamp.global, DateTime.utc(2026, 11, 20)));

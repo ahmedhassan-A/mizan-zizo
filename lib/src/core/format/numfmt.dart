@@ -61,15 +61,22 @@ class MizanFormat {
   }
 }
 
-/// نص القِدم (9.9): «الآن»، «منذ دقيقة»، «منذ دقيقتين»، «منذ N دقائق»، ثم ساعات.
+/// نص القِدم (9.9): «الآن»، دقائق، ساعات، ثم أيام. زمن مستقبلي (انحراف ساعة) يُعرض «الآن».
 String stalenessText(Duration age) {
   final m = age.inMinutes;
   if (m < 1) return 'الآن';
   if (m == 1) return 'منذ دقيقة';
   if (m == 2) return 'منذ دقيقتين';
+  if (m < 11) return 'منذ $m دقائق';
   if (m < 60) return 'منذ $m دقيقة';
   final h = age.inHours;
   if (h == 1) return 'منذ ساعة';
   if (h == 2) return 'منذ ساعتين';
-  return 'منذ $h ساعات';
+  if (h < 11) return 'منذ $h ساعات';
+  if (h < 24) return 'منذ $h ساعة';
+  final d = age.inDays;
+  if (d == 1) return 'منذ يوم';
+  if (d == 2) return 'منذ يومين';
+  if (d < 11) return 'منذ $d أيام';
+  return 'منذ $d يومًا';
 }

@@ -29,3 +29,8 @@ Two devices converge; a concurrent edit on the same bag resolves to the server v
 - alert_events and valuation_snapshots are not synced.
 - Signing out keeps that account's rows on the device, hidden until sign-in.
 - Password reset: see docs/SUPABASE.md.
+
+## اختبارات التسلسل العشوائي (بذرة ثابتة)
+`test/sync_sequence_property_test.dart`: 60 بذرة، كل منها 50 خطوة لجهازين (كتابة، حذف، تعديل/حذف من الخادم، انقطاع دفع، ضياع رد بعد التثبيت، لقطة تُخفي صفًّا) ثم إزالة الأعطال والمزامنة حتى الاستقرار.
+الثوابت: تطابق الأجهزة والخادم، لا قيمة لم تُكتب قط، المزامنة التالية لا تفعل شيئًا، والغياب ليس حذفًا أثناء الإخفاء.
+فُحصت فعاليته بطفرة مقصودة (جعل الغياب حذفًا محليًّا) فسقط 12 من 60؛ ثم أُعيد المحرك كما كان. يغطي الجداول goals فقط؛ الأكياس/المبيعات المترابطة تغطيها الاختبارات الموجَّهة.
