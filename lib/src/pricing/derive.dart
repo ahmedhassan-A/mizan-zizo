@@ -78,6 +78,7 @@ class PriceDeriver {
             stale: staleLevelOf(spot.capturedAt, ts),
             stamp: spot.stamp,
             capturedAt: spot.capturedAt,
+            fxAsOf: spot.fxAsOf,
           );
         case AssetKind.silverGram:
           final raw = silverGramRaw(spot.xagUsd, spot.usdEgp, asset.purity!);
@@ -91,6 +92,7 @@ class PriceDeriver {
             stale: staleLevelOf(spot.capturedAt, ts),
             stamp: spot.stamp,
             capturedAt: spot.capturedAt,
+            fxAsOf: spot.fxAsOf,
           );
         case AssetKind.goldPiece:
           final gramRaw = goldGramRaw(spot.xauUsd, spot.usdEgp, asset.pieceKarat!);
@@ -108,6 +110,7 @@ class PriceDeriver {
             stale: staleLevelOf(spot.capturedAt, ts),
             stamp: spot.stamp,
             capturedAt: spot.capturedAt,
+            fxAsOf: spot.fxAsOf,
           );
         case AssetKind.currency:
           final rate = asset.code == 'USD' ? spot.usdEgp : spot.fxToEgp[asset.code];
@@ -119,11 +122,12 @@ class PriceDeriver {
             stale: staleLevelOf(spot.capturedAt, ts),
             stamp: spot.stamp,
             capturedAt: spot.capturedAt,
+            fxAsOf: spot.fxAsOf,
           );
       }
       quotes[asset.code] = q;
     }
 
-    return PriceBoard(quotes: quotes, capturedAt: spot.capturedAt, stamp: spot.stamp);
+    return PriceBoard(quotes: quotes, capturedAt: spot.capturedAt, stamp: spot.stamp, fxAsOf: spot.fxAsOf);
   }
 }

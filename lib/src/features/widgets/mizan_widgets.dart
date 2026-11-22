@@ -53,11 +53,14 @@ class ChangeBadge extends StatelessWidget {
 
 /// ختم المصدر (9.10) مع شارة القِدم عند اللزوم.
 class StampBadge extends StatelessWidget {
-  const StampBadge({super.key, required this.stamp, this.stale, this.capturedAt, this.onTap});
+  const StampBadge({super.key, required this.stamp, this.stale, this.capturedAt, this.fxAsOf, this.onTap});
 
   final SourceStamp stamp;
   final StaleLevel? stale;
   final DateTime? capturedAt;
+
+  /// تاريخ سعر الصرف المرجعي (يومي): يُعرض منفصلًا حتى لا يوحي وقت المعدن بحداثة الصرف.
+  final DateTime? fxAsOf;
   final VoidCallback? onTap;
 
   String get _label => switch (stamp) {
@@ -73,8 +76,8 @@ class StampBadge extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(MizanRadii.pill),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
+      child: Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           Icon(
             stamp == SourceStamp.demo ? Icons.science_outlined : Icons.public,
@@ -101,6 +104,13 @@ class StampBadge extends StatelessWidget {
             const SizedBox(width: 6),
             Text(
               stalenessText(DateTime.now().difference(capturedAt!)),
+              style: TextStyle(color: p.faint, fontSize: MizanType.s12),
+            ),
+          ],
+          if (fxAsOf != null && stamp == SourceStamp.global) ...[
+            const SizedBox(width: 6),
+            Text(
+              '· سعر الصرف مرجعي يومي بتاريخ ${fxAsOf!.year}/${fxAsOf!.month.toString().padLeft(2, '0')}/${fxAsOf!.day.toString().padLeft(2, '0')}',
               style: TextStyle(color: p.faint, fontSize: MizanType.s12),
             ),
           ],

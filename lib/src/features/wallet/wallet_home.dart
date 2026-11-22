@@ -192,7 +192,7 @@ class _WalletBodyState extends ConsumerState<_WalletBody> {
                     const SizedBox(width: 8),
                     const EstimatedTag(),
                     const Spacer(),
-                    StampBadge(stamp: board.stamp, capturedAt: board.capturedAt),
+                    StampBadge(stamp: board.stamp, capturedAt: board.capturedAt, fxAsOf: board.fxAsOf),
                   ],
                 ),
                 const SizedBox(height: 8),

@@ -73,6 +73,7 @@ class AssetQuote {
     required this.stale,
     required this.stamp,
     required this.capturedAt,
+    this.fxAsOf,
   });
 
   final AssetDef asset;
@@ -103,6 +104,9 @@ class AssetQuote {
   final SourceStamp stamp;
   final DateTime capturedAt;
 
+  /// تاريخ سعر الصرف المرجعي اليومي المستخدم في قيم الجنيه (مستقل عن وقت سعر المعدن).
+  final DateTime? fxAsOf;
+
   /// أسطر الشراء/البيع تُخفى عند القِدم الشديد (9.9).
   bool get hidesTradeLines => stale == StaleLevel.outdated;
 }
@@ -113,11 +117,13 @@ class PriceBoard {
     required this.quotes,
     required this.capturedAt,
     required this.stamp,
+    this.fxAsOf,
   });
 
   final Map<String, AssetQuote> quotes;
   final DateTime capturedAt;
   final SourceStamp stamp;
+  final DateTime? fxAsOf;
 
   AssetQuote? operator [](String code) => quotes[code];
 

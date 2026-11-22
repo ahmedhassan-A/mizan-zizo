@@ -156,7 +156,7 @@ class _PricesHero extends StatelessWidget {
             const SizedBox(height: MizanSpacing.x3),
             const Sparkline(glow: true, height: 72, points: [3620, 3632, 3628, 3641, 3638, 3650, 3644, 3657]),
             const SizedBox(height: MizanSpacing.x2),
-            StampBadge(stamp: quote.stamp, stale: quote.stale, capturedAt: quote.capturedAt),
+            StampBadge(stamp: quote.stamp, stale: quote.stale, capturedAt: quote.capturedAt, fxAsOf: quote.fxAsOf),
           ],
         ),
       ),
