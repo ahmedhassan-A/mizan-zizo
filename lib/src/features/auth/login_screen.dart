@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/auth_gateway.dart';
 import '../../data/auth_state.dart';
+import '../../data/sync_providers.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
 
@@ -57,6 +59,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
         }
       } else {
         await auth.signIn(email, _password.text);
+        // مزامنة أولى بعد الدخول بلا انتظار؛ فشلها لا يمنع الدخول وتظهر حالتها في «الحساب».
+        unawaited(ref.read(syncProvider.notifier).syncNow());
         if (!mounted) return;
         router.pop();
       }

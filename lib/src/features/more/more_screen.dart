@@ -7,6 +7,7 @@ import '../../data/lock_state.dart';
 import '../../data/settings.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
+import 'account_panel.dart';
 import 'backup_panel.dart';
 
 /// شاشة المزيد (7.8): أقسام متتالية، كل قسم في بطاقة واحدة بفواصل رفيعة.
@@ -63,12 +64,7 @@ class MoreScreen extends ConsumerWidget {
           ],
         ),
         const SizedBox(height: MizanSpacing.x3),
-        _Section(
-          title: 'الحساب',
-          children: [
-            _tile(context, Icons.login, 'تسجيل الدخول', () => context.push('/login')),
-          ],
-        ),
+        const _Section(title: 'الحساب', children: [AccountPanel()]),
         const SizedBox(height: MizanSpacing.x3),
         const _Section(title: 'النسخ الاحتياطي', children: [BackupPanel()]),
         const SizedBox(height: MizanSpacing.x3),

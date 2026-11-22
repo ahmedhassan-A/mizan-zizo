@@ -1,12 +1,71 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/auth_state.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
 
-/// استرجاع كلمة السر (7.11): بلا مزود بريد مهيأ — رسالة صادقة، لا نموذج ميت.
-class ForgotPasswordScreen extends StatelessWidget {
+/// استرجاع كلمة السر (7.11): يطلب من الخادم رسالة استرجاع. الرد محايد عمدًا
+/// (لا يكشف هل الإيميل مسجل). استكمال تغيير كلمة السر داخل التطبيق يحتاج ربط رابط
+/// عميق بالمنصة ولم يُبنَ بعد: الرابط يفتح صفحة الاسترجاع المهيأة في الخادم.
+class ForgotPasswordScreen extends ConsumerStatefulWidget {
   const ForgotPasswordScreen({super.key});
+
+  @override
+  ConsumerState<ForgotPasswordScreen> createState() => _ForgotPasswordScreenState();
+}
+
+class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
+  final _email = TextEditingController();
+  bool _busy = false;
+  String? _message;
+  bool _error = false;
+
+  @override
+  void dispose() {
+    _email.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    final auth = ref.read(authProvider.notifier);
+    if (!auth.isConfigured) {
+      setState(() {
+        _error = true;
+        _message = 'الحسابات مش متفعلة في النسخة دي.';
+      });
+      return;
+    }
+    final email = _email.text.trim();
+    if (!email.contains('@')) {
+      setState(() {
+        _error = true;
+        _message = 'اكتب إيميل صحيح.';
+      });
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _message = null;
+    });
+    try {
+      await auth.sendReset(email);
+      if (!mounted) return;
+      setState(() {
+        _error = false;
+        _message = 'لو الإيميل ده مسجل عندنا، هيوصله رابط استرجاع. بص في الوارد والسبام.';
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _error = true;
+        _message = 'ماقدرناش نبعت الرسالة دلوقتي. جرّب بعد شوية.';
+      });
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -18,15 +77,22 @@ class ForgotPasswordScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(MizanSpacing.x4),
-                child: Text(
-                  'الاسترجاع بالبريد مش مفعل حاليًّا لأن خدمة البريد لسه متجهزتش. أول ما الحسابات تشتغل هتقدر تسترجع من هنا.',
-                  style: TextStyle(color: p.muted, fontSize: MizanType.s14, height: 1.7),
-                ),
-              ),
+            TextField(
+              controller: _email,
+              keyboardType: TextInputType.emailAddress,
+              textDirection: TextDirection.ltr,
+              decoration: const InputDecoration(labelText: 'الإيميل'),
             ),
+            const SizedBox(height: MizanSpacing.x3),
+            FilledButton(
+              onPressed: _busy ? null : _send,
+              child: const Text('ابعت رابط الاسترجاع'),
+            ),
+            if (_message != null) ...[
+              const SizedBox(height: MizanSpacing.x3),
+              Text(_message!,
+                  style: TextStyle(color: _error ? p.down : p.muted, fontSize: MizanType.s14, height: 1.7)),
+            ],
             const SizedBox(height: MizanSpacing.x3),
             TextButton(onPressed: () => context.go('/login'), child: const Text('ارجع لتسجيل الدخول')),
           ],

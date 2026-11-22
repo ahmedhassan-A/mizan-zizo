@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -5,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'data/alerts_providers.dart';
 import 'data/lock_state.dart';
 import 'data/settings.dart';
+import 'data/sync_providers.dart';
 import 'features/alerts/alerts_screen.dart';
 import 'features/auth/lock_screen.dart';
 import 'features/compare/compare_screen.dart';
@@ -38,6 +41,10 @@ class _MizanAppState extends ConsumerState<MizanApp> with WidgetsBindingObserver
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // مزامنة عند فتح التطبيق لو فيه حساب مسجل (الضيف: لا شيء).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(ref.read(syncProvider.notifier).syncNow());
+    });
   }
 
   @override
@@ -58,6 +65,7 @@ class _MizanAppState extends ConsumerState<MizanApp> with WidgetsBindingObserver
         final away = _backgroundedAt == null ? Duration.zero : DateTime.now().difference(_backgroundedAt!);
         _backgroundedAt = null;
         ref.read(lockProvider.notifier).onResumedAfterBackground(away);
+        unawaited(ref.read(syncProvider.notifier).syncNow());
       case AppLifecycleState.detached:
         break;
     }
