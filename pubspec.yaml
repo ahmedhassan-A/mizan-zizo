@@ -50,6 +50,7 @@ dependencies:
   crypto: ^3.0.8
   local_auth: ^3.0.2
   pdf: ^3.13.1
+  file_picker: ^13.4.1
 
 dev_dependencies:
   flutter_test:

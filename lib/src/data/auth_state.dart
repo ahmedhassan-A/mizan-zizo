@@ -38,5 +38,5 @@ final loginReminderDismissedProvider =
 /// لا محاكاة دخول — يتبع authProvider كما هو.
 final currentOwnerProvider = Provider<String>((ref) {
   final auth = ref.watch(authProvider);
-  return auth.status == AuthStatus.signedIn && auth.email != null ? 'u:\${auth.email}' : 'local';
+  return auth.status == AuthStatus.signedIn && auth.email != null ? 'u:${auth.email}' : 'local';
 });

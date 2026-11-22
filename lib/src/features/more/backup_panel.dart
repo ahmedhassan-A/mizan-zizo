@@ -1,0 +1,168 @@
+import 'dart:convert';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:share_plus/share_plus.dart';
+
+import '../../data/alerts_providers.dart';
+import '../../data/auth_state.dart';
+import '../../data/backup_service.dart';
+import '../../data/portfolio_providers.dart';
+import '../../theme/app_theme.dart';
+import '../../theme/tokens.dart';
+
+const _kLastBackupKey = 'backup.lastFileAt';
+
+/// آخر نسخة ملف أُنشئت على هذا الجهاز (تاريخ فقط، لا محتوى).
+final lastBackupProvider = FutureProvider<DateTime?>((ref) async {
+  final prefs = await SharedPreferences.getInstance();
+  final s = prefs.getString(_kLastBackupKey);
+  return s == null ? null : DateTime.tryParse(s);
+});
+
+String _countsLine(Map<String, int> m) {
+  const names = {'bags': 'قطع', 'goals': 'أهداف', 'sales': 'عمليات بيع', 'alerts': 'تنبيهات'};
+  final parts = [for (final e in m.entries) if (e.value > 0) '${e.value} ${names[e.key]}'];
+  return parts.isEmpty ? 'لا شيء' : parts.join('، ');
+}
+
+/// نسخة الملف المحمولة (12.6أ، القناة 1) والاستعادة منه بمعاينة واختيار دمج/استبدال.
+/// حدود صادقة معروضة للمستخدم: الملف غير مشفر في هذا الإصدار، وDrive غير متاح بعد.
+class BackupPanel extends ConsumerStatefulWidget {
+  const BackupPanel({super.key});
+
+  @override
+  ConsumerState<BackupPanel> createState() => _BackupPanelState();
+}
+
+class _BackupPanelState extends ConsumerState<BackupPanel> {
+  bool _busy = false;
+  String? _message;
+  bool _isError = false;
+
+  void _say(String m, {bool error = false}) {
+    if (!mounted) return;
+    setState(() {
+      _message = m;
+      _isError = error;
+    });
+  }
+
+  Future<void> _backup() async {
+    setState(() => _busy = true);
+    try {
+      final pf = await ref.read(portfolioDbProvider.future);
+      final al = await ref.read(alertsDbProvider.future);
+      final now = DateTime.now();
+      final text = encodeBackup(readSnapshot(pf, al), now: now);
+      final d = now.toUtc();
+      final name =
+          'mizan-backup-${d.year}${d.month.toString().padLeft(2, '0')}${d.day.toString().padLeft(2, '0')}.json';
+      await SharePlus.instance.share(
+        ShareParams(files: [XFile.fromData(utf8.encode(text), mimeType: 'application/json', name: name)]),
+      );
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_kLastBackupKey, now.toUtc().toIso8601String());
+      ref.invalidate(lastBackupProvider);
+      _say('النسخة جاهزة. احتفظ بالملف في مكان آمن.');
+    } catch (_) {
+      _say('النسخة ماتعملتش. جرّب تاني.', error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _restore() async {
+    setState(() => _busy = true);
+    try {
+      final picked = await FilePicker.pickFile(type: FileType.any);
+      if (picked == null) return;
+      final bytes = await picked.readAsBytes();
+      final BackupFile file;
+      try {
+        file = decodeBackup(utf8.decode(bytes));
+      } on BackupFormatException catch (e) {
+        _say(e.message, error: true);
+        return;
+      } on FormatException {
+        _say('الملف ده مش نسخة احتياطية من ميزان.', error: true);
+        return;
+      }
+      final pf = await ref.read(portfolioDbProvider.future);
+      final al = await ref.read(alertsDbProvider.future);
+      final preview = previewRestore(readSnapshot(pf, al), file.snapshot);
+      if (!mounted) return;
+      final mode = await showDialog<RestoreMode>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('استعادة من ملف'),
+          content: Text(
+            'هيضاف: ${_countsLine(preview.added)}\n'
+            'موجود ومطابق: ${_countsLine(preview.same)}\n'
+            'موجود بقيمة مختلفة: ${_countsLine(preview.conflicts)}\n\n'
+            'دمج: بيضيف الناقص بس وبيسيب اللي عندك.\n'
+            'استبدال: بيخلي بياناتك زي الملف بالظبط، وهيتمسح عندك: ${_countsLine(preview.removedOnReplace)}.',
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
+            TextButton(onPressed: () => Navigator.pop(ctx, RestoreMode.merge), child: const Text('دمج')),
+            TextButton(onPressed: () => Navigator.pop(ctx, RestoreMode.replace), child: const Text('استبدال')),
+          ],
+        ),
+      );
+      if (mode == null) return;
+      applyRestore(pf, al, file.snapshot, mode);
+      ref.invalidate(bagsProvider);
+      ref.invalidate(goalsProvider);
+      ref.invalidate(salesProvider);
+      ref.invalidate(alertRulesProvider);
+      _say(mode == RestoreMode.merge ? 'تم الدمج.' : 'تم الاستبدال.');
+    } catch (_) {
+      _say('الاستعادة ماكملتش. جرّب تاني.', error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final auth = ref.watch(authProvider);
+    final last = ref.watch(lastBackupProvider).asData?.value;
+    final enabled = !auth.isGuest && !_busy;
+    final lastText = last == null
+        ? 'لسه مفيش نسخة على الجهاز ده.'
+        : 'آخر نسخة: ${last.toLocal().year}/${last.toLocal().month.toString().padLeft(2, '0')}/${last.toLocal().day.toString().padLeft(2, '0')}';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ListTile(
+          leading: Icon(Icons.save_alt, color: p.gold, size: 20),
+          title: Text('نزّل نسخة احتياطية', style: TextStyle(color: enabled ? p.text : p.faint)),
+          subtitle: Text(auth.isGuest ? 'سجّل دخولك الأول عشان في بيانات تنسخها.' : lastText,
+              style: TextStyle(color: p.faint, fontSize: MizanType.s12)),
+          onTap: enabled ? _backup : null,
+        ),
+        ListTile(
+          leading: Icon(Icons.restore, color: p.gold, size: 20),
+          title: Text('استعادة من ملف', style: TextStyle(color: enabled ? p.text : p.faint)),
+          onTap: enabled ? _restore : null,
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: MizanSpacing.x4, vertical: MizanSpacing.x2),
+          child: Text(
+            'الملف مش مشفر، فاحتفظ بيه في مكان آمن. النسخ على Drive لسه مش متاحة.',
+            style: TextStyle(color: p.faint, fontSize: MizanType.s12),
+          ),
+        ),
+        if (_message != null)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: MizanSpacing.x4),
+            child: Text(_message!, style: TextStyle(color: _isError ? p.down : p.text, fontSize: MizanType.s12)),
+          ),
+      ],
+    );
+  }
+}
