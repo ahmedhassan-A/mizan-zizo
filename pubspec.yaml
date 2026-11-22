@@ -43,6 +43,8 @@ dependencies:
   material_ui: ^1.11.1
   flutter_localizations:
     sdk: flutter
+  sqlite3: ^3.9.1
+  sqlite3_flutter_libs: ^0.6.0+eol
 
 dev_dependencies:
   flutter_test:
