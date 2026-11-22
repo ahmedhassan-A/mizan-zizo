@@ -128,12 +128,7 @@ class _HeroCard extends StatelessWidget {
                 style: TextStyle(color: p.muted, fontSize: MizanType.s12),
               ),
             ],
-            const SizedBox(height: MizanSpacing.x3),
-            const Sparkline(
-              glow: true,
-              height: 64,
-              points: [3620, 3632, 3628, 3641, 3638, 3650, 3644, 3657],
-            ),
+            // لا رسم بياني هنا: لا يوجد مصدر تاريخ سعر حقيقي بعد، فلا نعرض أرقامًا مختلقة.
             const SizedBox(height: MizanSpacing.x2),
             StampBadge(
               stamp: quote.stamp,

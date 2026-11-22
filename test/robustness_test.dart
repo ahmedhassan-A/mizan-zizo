@@ -15,6 +15,7 @@ import 'package:mizan/src/features/prices/prices_screen.dart';
 import 'package:mizan/src/pricing/provider.dart';
 import 'package:mizan/src/theme/app_theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:mizan/src/features/widgets/mizan_widgets.dart';
 
 Future<void> _fonts() async {
   final loader = services.FontLoader('IBMPlexSansArabic');
@@ -132,5 +133,14 @@ void main() {
       db.close();
       f.deleteSync();
     });
+  });
+
+  testWidgets('لا رسم بياني بأرقام مختلقة في الرئيسية', (tester) async {
+    tester.view.physicalSize = const Size(780, 1688);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(wrap(const HomeScreen(), theme: MizanTheme.dark()));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(Sparkline), findsNothing);
   });
 }

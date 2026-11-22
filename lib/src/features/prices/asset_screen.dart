@@ -75,8 +75,6 @@ class AssetScreen extends ConsumerWidget {
                 ),
               ],
               const SizedBox(height: MizanSpacing.x4),
-              const Sparkline(glow: true, height: 120, points: [3620, 3632, 3628, 3641, 3638, 3650, 3644, 3657]),
-              const SizedBox(height: MizanSpacing.x2),
               StampBadge(stamp: q.stamp, stale: q.stale, capturedAt: q.capturedAt, fxAsOf: q.fxAsOf),
               const SizedBox(height: MizanSpacing.x4),
               FilledButton.icon(
