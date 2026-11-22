@@ -4,12 +4,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/auth_gateway.dart';
+import '../../data/auth_state.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
 
 /// بطاقة الدخول الزجاجية V7 (6.3): خلفية داكنة تجري فيها موجات ذهبية سائلة
 /// ببطء، بطاقة زجاجية مضببة بأركان مشطوفة، عنوان بكلمة ذهبية.
-/// الربط الفعلي بسوبا بيز ينتظر تجهيز المشروع — لا مصادقة مفبركة.
+/// الدخول فعلي عبر سوبا بيز لما البناء مهيأ بـ dart-define؛ غير كده بيقول بصدق إنه مش متفعل.
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key, this.startRegister = false});
 
@@ -22,6 +24,68 @@ class LoginScreen extends ConsumerStatefulWidget {
 class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProviderStateMixin {
   late final AnimationController _wave;
   late bool _register = widget.startRegister;
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+  bool _busy = false;
+
+  Future<void> _submit() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final router = GoRouter.of(context);
+    final auth = ref.read(authProvider.notifier);
+    if (!auth.isConfigured) {
+      messenger.showSnackBar(const SnackBar(
+          content: Text('تسجيل الدخول مش متفعل في النسخة دي — الحسابات متوصلتش ببناء مهيّأ')));
+      return;
+    }
+    final email = _email.text.trim();
+    if (!email.contains('@') || _password.text.length < 8) {
+      messenger.showSnackBar(const SnackBar(
+          content: Text('اكتب إيميل صحيح وكلمة سر ٨ حروف على الأقل')));
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      if (_register) {
+        final needsConfirm = await auth.signUp(email, _password.text);
+        if (!mounted) return;
+        if (needsConfirm) {
+          messenger.showSnackBar(const SnackBar(
+              content: Text('اتبعتلك رسالة تأكيد على الإيميل — أكد الأول وبعدين سجل الدخول')));
+          setState(() => _register = false);
+        } else {
+          router.pop();
+        }
+      } else {
+        await auth.signIn(email, _password.text);
+        if (!mounted) return;
+        router.pop();
+      }
+    } on AuthFailure catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(_arabic(e))));
+    } catch (_) {
+      messenger.showSnackBar(const SnackBar(content: Text('حصلت مشكلة في الاتصال — جرب تاني')));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  static String _arabic(AuthFailure e) {
+    switch (e.code) {
+      case 'invalid_credentials':
+        return 'الإيميل أو كلمة السر غلط';
+      case 'email_not_confirmed':
+        return 'لازم تأكد الإيميل الأول من الرسالة اللي اتبعتتلك';
+      case 'user_already_exists':
+        return 'الإيميل ده مسجل قبل كده';
+      case 'weak_password':
+        return 'كلمة السر ضعيفة — اختار كلمة أقوى';
+      case 'over_email_send_rate_limit':
+      case 'over_request_rate_limit':
+        return 'محاولات كتير — استنى شوية وجرب تاني';
+      default:
+        return 'تعذر إتمام العملية (${e.code ?? 'خطأ'})';
+    }
+  }
 
   @override
   void initState() {
@@ -32,6 +96,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
   @override
   void dispose() {
     _wave.dispose();
+    _email.dispose();
+    _password.dispose();
     super.dispose();
   }
 
@@ -85,9 +151,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
                           ),
                         ),
                         const SizedBox(height: MizanSpacing.x5),
-                        _field(Icons.mail_outline, 'البريد الإلكتروني', p),
+                        _field(Icons.mail_outline, 'البريد الإلكتروني', p, controller: _email),
                         const SizedBox(height: MizanSpacing.x3),
-                        _field(Icons.lock_outline, 'كلمة السر', p, obscure: true),
+                        _field(Icons.lock_outline, 'كلمة السر', p, obscure: true, controller: _password),
                         if (!_register)
                           Align(
                             alignment: AlignmentDirectional.centerEnd,
@@ -106,12 +172,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
                             shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(MizanRadii.pill)),
                           ),
-                          onPressed: () {
-                            // صدق: لا حسابات حتى يُجهَّز سوبا بيز بموافقة المالك.
-                            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                                content: Text(
-                                    'تسجيل الدخول هيتفعل أول ما السيرفر يتجهز — شغالين عليه')));
-                          },
+                          onPressed: _busy ? null : _submit,
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             mainAxisSize: MainAxisSize.min,
@@ -154,8 +215,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
     );
   }
 
-  Widget _field(IconData icon, String label, MizanPalette p, {bool obscure = false}) {
+  Widget _field(IconData icon, String label, MizanPalette p, {bool obscure = false, TextEditingController? controller}) {
     return TextField(
+      controller: controller,
       obscureText: obscure,
       textDirection: TextDirection.rtl,
       style: TextStyle(color: p.text),

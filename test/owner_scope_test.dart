@@ -20,10 +20,10 @@ void main() {
   test('ضيف: local', () => expect(owner(const AuthState()), 'local'));
 
   test('مستخدمان مختلفان لا يشتركان في نفس النطاق', () {
-    final a = owner(const AuthState(status: AuthStatus.signedIn, email: 'a@example.com'));
-    final b = owner(const AuthState(status: AuthStatus.signedIn, email: 'b@example.com'));
-    expect(a, 'u:a@example.com');
-    expect(b, 'u:b@example.com');
+    final a = owner(const AuthState(status: AuthStatus.signedIn, email: 'a@example.com', userId: 'id-a'));
+    final b = owner(const AuthState(status: AuthStatus.signedIn, email: 'b@example.com', userId: 'id-b'));
+    expect(a, 'u:id-a');
+    expect(b, 'u:id-b');
     expect(a, isNot(b));
   });
 }

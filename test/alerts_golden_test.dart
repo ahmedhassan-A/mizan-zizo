@@ -17,7 +17,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class _SignedIn extends AuthController {
   @override
-  AuthState build() => const AuthState(status: AuthStatus.signedIn, email: 'dev@mizan.app');
+  AuthState build() => const AuthState(status: AuthStatus.signedIn, email: 'dev@mizan.app', userId: 'dev-user');
 }
 
 Future<void> _fonts() async {

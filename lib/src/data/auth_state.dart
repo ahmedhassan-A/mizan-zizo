@@ -1,24 +1,65 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'auth_gateway.dart';
+
 /// حالة الحساب. وضع الضيف هو الافتراضي (19.1).
 /// الربط الفعلي بسوبا بيز ينتظر إنشاء المشروع بموافقة المالك — لا مصادقة مفبركة.
 enum AuthStatus { guest, pendingSetup, signedIn }
 
 class AuthState {
-  const AuthState({this.status = AuthStatus.guest, this.email});
+  const AuthState({this.status = AuthStatus.guest, this.email, this.userId});
 
   final AuthStatus status;
   final String? email;
 
+  /// المعرّف الثابت للمستخدم من الخادم؛ هو أساس نطاق المالك.
+  final String? userId;
+
   bool get isGuest => status != AuthStatus.signedIn;
 }
 
+/// البوابة الفعلية؛ null لو سوبا بيز مش مهيأ (بناء بدون dart-define).
+final authGatewayProvider = Provider<AuthGateway?>((ref) => null);
+
 class AuthController extends Notifier<AuthState> {
   @override
-  AuthState build() => const AuthState();
+  AuthState build() {
+    final g = ref.watch(authGatewayProvider);
+    if (g == null) return const AuthState();
+    final sub = g.changes.listen((id) => state = _from(id));
+    ref.onDispose(sub.cancel);
+    return _from(g.current);
+  }
 
-  /// سيتم ربطه بسوبا بيز عند تجهيز المشروع. الآن يعلن أنه غير مهيأ بصدق.
-  bool get isConfigured => false;
+  static AuthState _from(AuthIdentity? id) => id == null
+      ? const AuthState()
+      : AuthState(status: AuthStatus.signedIn, email: id.email, userId: id.userId);
+
+  bool get isConfigured => ref.read(authGatewayProvider) != null;
+
+  AuthGateway get _g {
+    final g = ref.read(authGatewayProvider);
+    if (g == null) throw const AuthFailure('الحسابات مش متفعلة في النسخة دي');
+    return g;
+  }
+
+  Future<void> signIn(String email, String password) async {
+    state = _from(await _g.signIn(email.trim(), password));
+  }
+
+  /// true لو لازم تأكيد الإيميل قبل الدخول.
+  Future<bool> signUp(String email, String password) async {
+    final o = await _g.signUp(email.trim(), password);
+    if (o.identity != null) state = _from(o.identity);
+    return o.needsEmailConfirmation;
+  }
+
+  Future<void> signOut() async {
+    await _g.signOut();
+    state = const AuthState();
+  }
+
+  Future<void> sendReset(String email) => _g.sendPasswordReset(email.trim());
 }
 
 final authProvider = NotifierProvider<AuthController, AuthState>(AuthController.new);
@@ -34,11 +75,11 @@ class LoginReminderDismissed extends Notifier<Set<String>> {
 final loginReminderDismissedProvider =
     NotifierProvider<LoginReminderDismissed, Set<String>>(LoginReminderDismissed.new);
 
-/// نطاق المالك المحلي: «local» للضيف، و`u:<email>` بعد دخول فعلي.
+/// نطاق المالك المحلي: «local» للضيف، و`u:<معرّف المستخدم>` بعد دخول فعلي (مش الإيميل).
 /// لا محاكاة دخول — يتبع authProvider كما هو.
 final currentOwnerProvider = Provider<String>((ref) {
   final auth = ref.watch(authProvider);
-  return auth.status == AuthStatus.signedIn && auth.email != null ? 'u:${auth.email}' : 'local';
+  return auth.status == AuthStatus.signedIn && auth.userId != null ? 'u:${auth.userId}' : 'local';
 });
 
 /// سجل الزكاة بيانات شخصية: لا يُكتب في وضع الضيف (قاعدة الضيف في 19.x).
