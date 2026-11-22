@@ -158,7 +158,8 @@ class PortfolioDb {
         CREATE TABLE IF NOT EXISTS valuation_snapshots (
           id INTEGER PRIMARY KEY AUTOINCREMENT,
           captured_day TEXT NOT NULL UNIQUE,
-          total_egp TEXT NOT NULL CHECK (CAST(total_egp AS REAL) >= 0)
+          total_egp TEXT NOT NULL CHECK (CAST(total_egp AS REAL) >= 0),
+          stamp TEXT NOT NULL DEFAULT 'demo' CHECK (stamp IN ('global','local','demo'))
         )
       ''');
   }
@@ -314,21 +315,26 @@ class PortfolioDb {
   // لقطة واحدة في اليوم؛ لا تاريخ مُصطنع: الملخص لا يظهر قبل أسبوع من أول استعمال حقيقي.
 
   /// يسجل لقطة اليوم (تحديث لو موجودة) بقيمة إجمالية محسوبة من أسعار اللحظة.
-  void recordSnapshot(Decimal totalEgp, {DateTime? now}) {
+  /// [stamp] يحفظ مصدر الأسعار لحظة اللقطة — لا يُخلط تاريخ تجريبي بمقارنة حقيقية أبدًا.
+  void recordSnapshot(Decimal totalEgp, {DateTime? now, String stamp = 'demo'}) {
     final day = (now ?? DateTime.now()).toUtc().toIso8601String().substring(0, 10);
     _db.execute(
-      '''INSERT INTO valuation_snapshots (captured_day, total_egp) VALUES (?, ?)
-         ON CONFLICT(captured_day) DO UPDATE SET total_egp = excluded.total_egp''',
-      [day, totalEgp.toString()],
+      '''INSERT INTO valuation_snapshots (captured_day, total_egp, stamp) VALUES (?, ?, ?)
+         ON CONFLICT(captured_day) DO UPDATE SET total_egp = excluded.total_egp, stamp = excluded.stamp''',
+      [day, totalEgp.toString(), stamp],
     );
   }
 
-  /// أقدم لقطة أقدم من [minAge] (افتراضيًّا 7 أيام) وإلا null.
-  ({String day, Decimal totalEgp})? oldestSnapshot({Duration minAge = const Duration(days: 7), DateTime? now}) {
+  /// أقدم لقطة أقدم من [minAge] (افتراضيًّا 7 أيام) بنفس [stamp] المطلوب وإلا null.
+  ({String day, Decimal totalEgp})? oldestSnapshot({
+    Duration minAge = const Duration(days: 7),
+    DateTime? now,
+    String stamp = 'demo',
+  }) {
     final cutoff = (now ?? DateTime.now()).toUtc().subtract(minAge).toIso8601String().substring(0, 10);
     final rows = _db.select(
-      'SELECT captured_day, total_egp FROM valuation_snapshots WHERE captured_day <= ? ORDER BY captured_day LIMIT 1',
-      [cutoff],
+      'SELECT captured_day, total_egp FROM valuation_snapshots WHERE captured_day <= ? AND stamp = ? ORDER BY captured_day LIMIT 1',
+      [cutoff, stamp],
     );
     if (rows.isEmpty) return null;
     return (day: rows.first['captured_day'] as String, totalEgp: Decimal.parse(rows.first['total_egp'] as String));
