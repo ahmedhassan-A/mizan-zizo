@@ -35,7 +35,7 @@ class WaveNav extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(
             MizanSpacing.x4, 0, MizanSpacing.x4, MizanSpacing.x2),
         child: Container(
-          height: 64,
+          height: 74,
           decoration: BoxDecoration(
             color: const Color(0xFF12151A), // داكن في الثيمين (3.2)
             borderRadius: BorderRadius.circular(MizanRadii.pill),
@@ -43,6 +43,7 @@ class WaveNav extends StatelessWidget {
               BoxShadow(color: Color(0x66000000), blurRadius: 16, offset: Offset(0, 6)),
             ],
           ),
+          clipBehavior: Clip.antiAlias,
           child: LayoutBuilder(
             builder: (context, constraints) {
               final tabWidth = constraints.maxWidth / tabs.length;
@@ -55,7 +56,7 @@ class WaveNav extends StatelessWidget {
                     right: tabWidth * currentIndex, // RTL: الأول يمينًا
                     bottom: 0,
                     width: tabWidth,
-                    height: 64,
+                    height: 74,
                     child: IgnorePointer(
                       child: CustomPaint(
                         painter: _BumpPainter(color: MizanPalette.dark.navGold),
@@ -71,6 +72,7 @@ class WaveNav extends StatelessWidget {
                             label: tabs[i].label,
                             active: i == currentIndex,
                             badgeCount: i == 3 ? unreadAlerts : 0,
+                            reduceMotion: reduceMotion,
                             onTap: () => onTap(i),
                           ),
                         ),
@@ -92,9 +94,11 @@ class _WaveTab extends StatelessWidget {
     required this.label,
     required this.active,
     required this.badgeCount,
+    required this.reduceMotion,
     required this.onTap,
   });
 
+  final bool reduceMotion;
   final IconData icon;
   final String label;
   final bool active;
@@ -113,18 +117,24 @@ class _WaveTab extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(MizanRadii.pill),
         child: SizedBox(
-          height: 64,
+          height: 74,
           child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisAlignment: MainAxisAlignment.start,
             children: [
+              const SizedBox(height: 10),
               Stack(
                 clipBehavior: Clip.none,
                 children: [
-                  AnimatedScale(
-                    scale: active ? 1.1 : 1.0, // النشط يكبر ~10% (6.8)
-                    duration: MizanMotion.fast,
+                  AnimatedSlide(
+                    offset: active ? const Offset(0, -0.14) : Offset.zero, // الأيقونة النشطة ترتفع داخل القوس
+                    duration: reduceMotion ? Duration.zero : MizanMotion.base,
                     curve: MizanMotion.ease,
-                    child: Icon(icon, color: color, size: 24),
+                    child: AnimatedScale(
+                      scale: active ? 1.1 : 1.0, // النشط يكبر ~10% (6.8)
+                      duration: reduceMotion ? Duration.zero : MizanMotion.fast,
+                      curve: MizanMotion.ease,
+                      child: Icon(icon, color: color, size: 24),
+                    ),
                   ),
                   if (badgeCount > 0)
                     PositionedDirectional(
@@ -157,59 +167,61 @@ class _WaveTab extends StatelessWidget {
   }
 }
 
-/// يرسم التلّة: خط ذهبي رفيع على الحافة السفلية يرتفع في قوس ناعم (~5px)
-/// مملوء بذهبي باهت تحت موضع التبويب النشط (3.2).
+/// يرسم الكنتور: خط ذهبي رفيع على الحافة السفلية يرتفع في قوس جرسي (~14px) تحت التبويب النشط
+/// بتوهج ناعم وتعبئة خافتة، ويمتد الخط على عرض الشريط كله لأن الرسم يتجاوز حدود التبويب (مرجع Ahmed:
+/// الشريط الأسود بكنتور متحرك حول الأيقونة النشطة؛ اللون ذهب ميزان لا الأحمر).
 class _BumpPainter extends CustomPainter {
   _BumpPainter({required this.color});
 
   final Color color;
 
+  static const double bumpHeight = 16;
+
   @override
   void paint(Canvas canvas, Size size) {
-    final bumpHeight = 5.0;
-    final center = size.width / 2;
-    final halfBump = size.width * 0.38;
+    final base = size.height - 1.5;
+    final c = size.width / 2;
+    final half = size.width * 0.46; // الكتف يمتد حتى حافتي التبويب
+    final top = base - bumpHeight;
 
-    final fill = Path()
-      ..moveTo(0, size.height)
-      ..lineTo(center - halfBump, size.height)
-      ..cubicTo(
-        center - halfBump * 0.6, size.height,
-        center - halfBump * 0.55, size.height - bumpHeight,
-        center, size.height - bumpHeight,
-      )
-      ..cubicTo(
-        center + halfBump * 0.55, size.height - bumpHeight,
-        center + halfBump * 0.6, size.height,
-        center + halfBump, size.height,
-      )
-      ..lineTo(size.width, size.height)
+    final contour = Path()
+      ..moveTo(-size.width * 8, base)
+      ..lineTo(c - half, base)
+      ..cubicTo(c - half * 0.45, base, c - half * 0.5, top, c, top)
+      ..cubicTo(c + half * 0.5, top, c + half * 0.45, base, c + half, base)
+      ..lineTo(size.width * 8, base);
+
+    final fill = Path.from(contour)
+      ..lineTo(size.width * 8, size.height)
+      ..lineTo(-size.width * 8, size.height)
       ..close();
-
-    canvas.drawPath(fill, Paint()..color = color.withValues(alpha: 0.18));
-
-    final stroke = Path()
-      ..moveTo(0, size.height - 1)
-      ..lineTo(center - halfBump, size.height - 1)
-      ..cubicTo(
-        center - halfBump * 0.6, size.height - 1,
-        center - halfBump * 0.55, size.height - bumpHeight - 1,
-        center, size.height - bumpHeight - 1,
-      )
-      ..cubicTo(
-        center + halfBump * 0.55, size.height - bumpHeight - 1,
-        center + halfBump * 0.6, size.height - 1,
-        center + halfBump, size.height - 1,
-      )
-      ..lineTo(size.width, size.height - 1);
+    canvas.drawPath(
+      fill,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [color.withValues(alpha: 0.16), color.withValues(alpha: 0.0)],
+        ).createShader(Rect.fromLTWH(0, top, size.width, bumpHeight + 2)),
+    );
 
     canvas.drawPath(
-        stroke,
-        Paint()
-          ..color = color
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2
-          ..strokeCap = StrokeCap.round);
+      contour,
+      Paint()
+        ..color = color.withValues(alpha: 0.55)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 4
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
+    );
+    canvas.drawPath(
+      contour,
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.6
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
+    );
   }
 
   @override
