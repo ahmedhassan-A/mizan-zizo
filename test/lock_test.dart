@@ -111,12 +111,57 @@ void main() {
     expect(c.state.isLocked, isFalse);
   });
 
-  test('نسيت الرقم السري: إعادة الضبط تحذف بيانات القفل فقط', () async {
+  test('«نسيت الرقم السري» بلا مسح غير مشروط: لا دالة استرجاع تفتح القفل', () async {
     await c.setPinAndEnable('1234');
-    await c.resetAfterForgotten();
-    expect(c.state.enabled, isFalse);
-    expect(c.state.hasPin, isFalse);
-    expect(secureStore, isEmpty);
+    c.lockNow();
+    // لا توجد resetAfterForgotten: الطريقة الوحيدة للفتح هي الرقم الصحيح أو المصادقة البيومترية.
+    expect(c.state.isLocked, isTrue);
+    expect(secureStore['lock.pin_sha256'], isNotNull);
+  });
+
+  test('الاشتقاق بطيء PBKDF2 بالصيغة الكاملة: خطأ لا يفتح وصيغة مغشوشة مرفوضة', () async {
+    await c.setPinAndEnable('1234');
+    final stored = secureStore['lock.pin_sha256']!;
+    expect(stored.startsWith('pbkdf2sha256\$100000\$'), isTrue);
+    expect(stored.contains('1234'), isFalse);
+    final salt = <int>[1, 2, 3, 4];
+    expect(verifyPinHash('1234', salt, hashPin('1234', salt)), isTrue);
+    expect(verifyPinHash('4321', salt, hashPin('1234', salt)), isFalse);
+    expect(verifyPinHash('1234', salt, 'pbkdf2sha256\$1\$AAAA'), isFalse); // جولات مختلفة
+    expect(verifyPinHash('1234', salt, 'garbage'), isFalse);
+  });
+
+  test('إعادة تشغيل التطبيق بقفل مفعّل تفتحه مقفولًا (لا تجاوز بإعادة الفتح)', () async {
+    await c.setPinAndEnable('1234');
+    await c.verifyPin('1234'); // فتح جلسة أولى
+    expect(c.state.isLocked, isFalse);
+
+    // محاكاة إعادة تشغيل: حاوية جديدة بنفس التخزين.
+    container.dispose();
+    container = ProviderContainer();
+    final c2 = container.read(lockProvider.notifier);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(container.read(lockProvider).isLocked, isTrue);
+    expect(container.read(lockProvider).enabled, isTrue);
+    // والفتح بالرقم الصحيح ما زال يعمل بعد إعادة التشغيل.
+    expect(await c2.verifyPin('1234'), isTrue);
+  });
+
+  test('عدّاد المحاولات والحظر المؤقت يبقيان بعد إعادة التشغيل', () async {
+    await c.setPinAndEnable('1234');
+    for (var i = 0; i < 5; i++) {
+      await c.verifyPin('0000');
+    }
+    expect(c.state.isLockedOut, isTrue);
+
+    container.dispose();
+    container = ProviderContainer();
+    final c2 = container.read(lockProvider.notifier);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(container.read(lockProvider).failedAttempts, 5);
+    expect(container.read(lockProvider).isLockedOut, isTrue);
+    // الرقم الصحيح مرفوض أثناء الحظر حتى بعد إعادة التشغيل.
+    expect(await c2.verifyPin('1234'), isFalse);
   });
 
   test('الإيقاف يحذف الرقم وبيانات القفل', () async {

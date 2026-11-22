@@ -68,7 +68,7 @@ void main() {
         supportedLocales: const [Locale('ar')],
         home: Directionality(
           textDirection: TextDirection.rtl,
-          child: LockScreen(onForgotPin: () {}),
+          child: const LockScreen(),
         ),
       ),
     ));

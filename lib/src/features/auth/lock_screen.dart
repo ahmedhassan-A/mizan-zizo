@@ -13,10 +13,7 @@ import '../../theme/tokens.dart';
 /// حقل رقم سري، وسطر صدق يوضح أن القفل حماية عرض محلية لا تشفير.
 /// تظهر كبوّابة فوق التطبيق كله عند isLocked، وتغطي الأرقام خلفها تمامًا.
 class LockScreen extends ConsumerStatefulWidget {
-  const LockScreen({super.key, required this.onForgotPin});
-
-  /// نسيت الرقم السري ← إعادة تسجيل الدخول ثم إعادة الضبط (لا استعادة محلية).
-  final VoidCallback onForgotPin;
+  const LockScreen({super.key});
 
   @override
   ConsumerState<LockScreen> createState() => _LockScreenState();
@@ -26,6 +23,7 @@ class _LockScreenState extends ConsumerState<LockScreen> {
   final _pinController = TextEditingController();
   final _auth = LocalAuthentication();
   bool _biometricsAvailable = false;
+  bool _showForgotInfo = false;
   String? _error;
   Timer? _lockoutTicker;
 
@@ -165,9 +163,32 @@ class _LockScreenState extends ConsumerState<LockScreen> {
                     ),
                   ),
                   TextButton(
-                    onPressed: widget.onForgotPin,
+                    onPressed: () => setState(() => _showForgotInfo = !_showForgotInfo),
                     child: Text('نسيت الرقم السري؟', style: TextStyle(color: p.muted)),
                   ),
+                  // «نسيت الرقم» يشرح بصدق بلا أي مسح غير مشروط للقفل (19.5):
+                  // الاسترجاع الحقيقي ينتظر تسجيل الدخول الفعلي غير المتاح بعد.
+                  if (_showForgotInfo)
+                    Container(
+                      padding: const EdgeInsets.all(MizanSpacing.x3),
+                      decoration: BoxDecoration(
+                        color: p.surface,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(Icons.info_outline, size: 16, color: p.muted),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'مفيش استعادة محلية للرقم السري. استرجاع القفل بيتطلب تسجيل دخول بحسابك، وده لسه مش متاح في النسخة دي. القفل هيفضل شغال لحماية بياناتك.',
+                              style: TextStyle(color: p.muted, fontSize: MizanType.s12),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                 ],
                 const Spacer(),
                 // سطر الصدق (19.5): القفل حماية عرض، ليس تشفيرًا.

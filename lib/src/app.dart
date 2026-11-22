@@ -83,21 +83,21 @@ class _MizanAppState extends ConsumerState<MizanApp> with WidgetsBindingObserver
       supportedLocales: const [Locale('ar')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       routerConfig: router,
-      // بوّابة القفل فوق التطبيق كله: تغطي كل المحتوى والأرقام حتى الفتح (19.5).
-      builder: (context, child) => Stack(
-        children: [
-          child ?? const SizedBox.shrink(),
-          if (locked)
-            Positioned.fill(
-              child: LockScreen(
-                onForgotPin: () {
-                  // لا استعادة محلية: إعادة ضبط القفل + توجيه لتسجيل الدخول (19.5).
-                  ref.read(lockProvider.notifier).resetAfterForgotten();
-                  router.go('/login');
-                },
+      // بوّابة القفل فوق التطبيق كله: تغطي كل المحتوى والأرقام والمسارات حتى الفتح (19.5).
+      // PopScope يمنع زر الرجوع من تجاوز البوّابة للمحتوى خلفها.
+      builder: (context, child) => PopScope(
+        canPop: !locked,
+        child: Stack(
+          children: [
+            child ?? const SizedBox.shrink(),
+            if (locked)
+              const Positioned.fill(
+                // لا استعادة محلية ولا مسح بلا إعادة مصادقة موثقة (19.5) —
+                // شرح «نسيت الرقم» يظهر داخل شاشة القفل نفسها والقفل باقٍ.
+                child: LockScreen(),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }

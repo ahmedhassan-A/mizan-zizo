@@ -88,9 +88,32 @@ Duration lockoutForFailedAttempts(int failed) {
   return Duration(seconds: seconds > 1800 ? 1800 : seconds);
 }
 
-String hashPin(String pin, List<int> salt) {
-  final bytes = <int>[...salt, ...utf8.encode(pin)];
-  return sha256.convert(bytes).toString();
+/// عدد جولات PBKDF2-HMAC-SHA256. الرقم السري منخفض الإنتروبيا (4-8 أرقام)،
+/// فمشتّت سريع واحد لا يكفي: الجولات الكثيرة تُبطئ التخمين المكثف بصدق.
+const int kPinKdfIterations = 100000;
+
+/// اشتقاق بطيء PBKDF2-HMAC-SHA256 (كتلة واحدة، dkLen=32) — لا نص صريح ولا تجزئة سريعة.
+/// الصيغة المخزنة: `pbkdf2sha256$iterations$base64(derive)`
+String hashPin(String pin, List<int> salt, {int iterations = kPinKdfIterations}) {
+  final hmac = Hmac(sha256, utf8.encode(pin));
+  var u = hmac.convert(<int>[...salt, 0, 0, 0, 1]).bytes;
+  final result = List<int>.from(u);
+  for (var i = 1; i < iterations; i++) {
+    u = hmac.convert(u).bytes;
+    for (var j = 0; j < result.length; j++) {
+      result[j] ^= u[j];
+    }
+  }
+  return 'pbkdf2sha256\$$iterations\$${base64Encode(result)}';
+}
+
+/// التحقق بمطابقة الصيغة المخزنة كاملة (تشمل عدد الجولات) مع إعادة الاشتقاق.
+bool verifyPinHash(String pin, List<int> salt, String stored) {
+  final parts = stored.split('\$');
+  if (parts.length != 3 || parts[0] != 'pbkdf2sha256') return false;
+  final iterations = int.tryParse(parts[1]);
+  if (iterations == null || iterations <= 0 || iterations > 1000000) return false;
+  return hashPin(pin, salt, iterations: iterations) == stored;
 }
 
 List<int> randomSalt([int length = 16]) {
@@ -145,6 +168,8 @@ class LockController extends Notifier<LockState> {
       hasPin: hash != null,
       failedAttempts: failed,
       lockedOutUntil: untilMs == null ? null : DateTime.fromMillisecondsSinceEpoch(untilMs),
+      // قفل مفعّل + رقم محفوظ = التطبيق يفتح مقفولًا بعد إعادة التشغيل (لا تجاوز بإعادة الفتح).
+      isLocked: enabled && hash != null,
     );
   }
 
@@ -206,7 +231,7 @@ class LockController extends Notifier<LockState> {
     final storedHash = await _secure.read(key: _kHash);
     if (saltB64 == null || storedHash == null) return false;
     final salt = base64Decode(saltB64);
-    if (hashPin(pin, salt) == storedHash) {
+    if (verifyPinHash(pin, salt, storedHash)) {
       await _secure.write(key: _kFailed, value: '0');
       await _secure.delete(key: _kLockedOutUntil);
       state = state.copyWith(
@@ -235,11 +260,9 @@ class LockController extends Notifier<LockState> {
     state = state.copyWith(failedAttempts: 0, clearLockedOutUntil: true, isLocked: false);
   }
 
-  /// «نسيت الرقم السري»: لا توجد استعادة محلية (19.5) — يُعاد ضبط القفل بالكامل
-  /// ويُطلب تسجيل الدخول من جديد. يحذف بيانات القفل فقط، ولا يمس بيانات المحفظة.
-  Future<void> resetAfterForgotten() async {
-    await disable();
-  }
+  // «نسيت الرقم السري»: لا استعادة محلية (19.5)، ومسح القفل بلا إعادة مصادقة موثقة
+  // يفتح بيانات المحفظة لأي حامل للجهاز — لذلك لا توجد هنا أي وظيفة مسح غير مشروطة.
+  // الاسترجاع الحقيقي ينتظر تسجيل الدخول الفعلي: بعد تحقق ناجح من الحساب يجوز disable()
 }
 
 final lockProvider = NotifierProvider<LockController, LockState>(LockController.new);
