@@ -1,7 +1,12 @@
+import 'package:decimal/decimal.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/assets/catalog.dart';
+import '../../core/format/numfmt.dart';
 import '../../data/auth_state.dart';
+import '../../data/portfolio_db.dart';
+import '../../data/settings.dart';
 import '../../data/portfolio_providers.dart';
 import '../../data/alerts_providers.dart';
 import '../../data/sync_engine.dart';
@@ -56,22 +61,43 @@ String kindExplanation(String kind) => switch (kind) {
       _ => 'تعارض اتحسم لصالح السيرفر.',
     };
 
-String _show(Object? v) {
+const _gramFields = {'weight_grams', 'target_grams', 'sold_grams'};
+const _egpFields = {
+  'paid_egp_per_gram', 'making_paid_egp', 'threshold_egp', 'gross_egp', 'fees_egp', 'cost_basis_egp', 'realized_profit_egp'
+};
+
+/// وصف الكيس للعميل بدل المعرّف الداخلي: «ذهب عيار 21، ١٠ جم».
+String bagLabel(String? id, Map<String, Bag> bags, MizanFormat fmt) {
+  final b = id == null ? null : bags[id];
+  if (b == null) return 'كيس غير موجود حاليًا';
+  final name = kAssetByCode[b.assetCode]?.nameAr ?? b.assetCode;
+  return '$name، ${fmt.number(b.weightGrams)} جم';
+}
+
+String _show(String key, Object? v, Map<String, Bag> bags, MizanFormat fmt) {
   if (v == null) return '—';
   if (v is bool) return v ? 'نعم' : 'لا';
+  if (key == 'asset_code') return kAssetByCode['$v']?.nameAr ?? '$v';
+  if (key == 'bag_id') return bagLabel('$v', bags, fmt);
+  if (key == 'metal') return switch ('$v') { 'gold' => 'ذهب', 'silver' => 'فضة', _ => '$v' };
   final t = '$v';
-  if (RegExp(r'^-?\d+\.\d+$').hasMatch(t)) return normalizeDecimalText(t);
+  final d = Decimal.tryParse(t);
+  if (d != null && _gramFields.contains(key)) return '${fmt.number(d)} جم';
+  if (d != null && _egpFields.contains(key)) return fmt.egpExact(d);
+  if (d != null && key == 'change_pct') return '${fmt.number(d)}%';
+  if (RegExp(r'^-?\d+\.\d+$').hasMatch(t) && d != null) return fmt.number(d);
   if (RegExp(r'^\d{4}-\d\d-\d\dT').hasMatch(t)) return t.substring(0, 10);
   return t;
 }
 
 /// الحقول المختلفة بين النسختين، أو كل حقول النسخة الوحيدة المتاحة.
-List<(String, String, String)> conflictRows(SavedConflict c) {
+List<(String, String, String)> conflictRows(SavedConflict c, {Map<String, Bag> bags = const {}, MizanFormat? format}) {
+  final fmt = format ?? MizanFormat(MizanNumerals.latn);
   final keys = <String>{...?c.local?.keys, ...?c.remote?.keys}.where((k) => !_skip.contains(k)).toList()..sort();
   final out = <(String, String, String)>[];
   for (final k in keys) {
-    final l = _show(c.local?[k]);
-    final r = _show(c.remote?[k]);
+    final l = _show(k, c.local?[k], bags, fmt);
+    final r = _show(k, c.remote?[k], bags, fmt);
     final both = c.local != null && c.remote != null;
     if (both && l == r) continue;
     out.add((_fieldNames[k] ?? k, c.local == null ? '—' : l, c.remote == null ? '—' : r));
@@ -95,6 +121,8 @@ class SyncConflictsScreen extends ConsumerWidget {
     final p = context.palette;
     final owner = ref.watch(currentOwnerProvider);
     final list = ref.watch(conflictsProvider);
+    final fmt = ref.watch(formatProvider);
+    final bags = {for (final b in ref.watch(bagsProvider).value ?? const <Bag>[]) b.id: b};
     return Scaffold(
       appBar: AppBar(title: const Text('تعارضات المزامنة')),
       body: list.when(
@@ -133,7 +161,7 @@ class SyncConflictsScreen extends ConsumerWidget {
                         Text(kindExplanation(c.kind),
                             style: TextStyle(color: p.muted, fontSize: MizanType.s14, height: 1.7)),
                         const SizedBox(height: MizanSpacing.x2),
-                        for (final (label, l, r) in conflictRows(c))
+                        for (final (label, l, r) in conflictRows(c, bags: bags, format: fmt))
                           Padding(
                             padding: const EdgeInsets.symmetric(vertical: 4),
                             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

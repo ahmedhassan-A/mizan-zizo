@@ -5,6 +5,7 @@ import 'package:flutter/services.dart' as services;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mizan/src/core/format/numfmt.dart';
 import 'package:mizan/src/data/alerts_db.dart';
 import 'package:mizan/src/data/auth_state.dart';
 import 'package:mizan/src/data/portfolio_db.dart';
@@ -130,5 +131,50 @@ void main() {
     // الأصل محفوظ بعد الاسترجاع
     expect(SyncEngine.listConflicts(db.connection, owner).firstWhere((c) => c.id == both.id).local!['weight_grams'], '12');
     db.close();
+  });
+
+  test('استرجاع نسخة المستخدم لا يكتب فوق تعديل أحدث على السيرفر: يرجع تعارضًا جديدًا ونسخة السيرفر تفضل', () async {
+    final db = PortfolioDb.openAt(':memory:', ownerId: owner);
+    AlertsDb.sharingConnection(db.connection, ownerId: owner);
+    final remote = FakeRemote();
+    SyncEngine eng() => SyncEngine(db: db.connection, ownerId: owner, remote: remote);
+    db.upsert(bag('b1', '10'));
+    await eng().sync();
+    remote.serverEdit('bags', 'b1', {'weight_grams': '9'});
+    db.upsert(bag('b1', '12'));
+    await eng().sync();
+    final c = SyncEngine.listConflicts(db.connection, owner).single;
+    expect(SyncEngine.restoreLocalVersion(db.connection, owner, c.id), isTrue);
+    // قبل ما المزامنة تشتغل، جهاز تاني يعدّل تاني على السيرفر
+    remote.serverEdit('bags', 'b1', {'weight_grams': '20'});
+    final r = await eng().sync();
+    expect(r.ok, isTrue);
+    expect(db.loadAll().single.weightGrams, Decimal.parse('20')); // السيرفر الأحدث كسب
+    final all = SyncEngine.listConflicts(db.connection, owner);
+    expect(all.length, 2); // الأصل القديم + تعارض جديد بنسخة المستخدم المسترجعة
+    expect(all.any((x) => x.id != c.id && x.local!['weight_grams'] == '12'), isTrue);
+    db.close();
+  });
+
+  test('عرض التعارض للعميل: أسماء أصول ومبالغ بوحدات بدل المعرّفات الخام', () {
+    final fmt = MizanFormat(MizanNumerals.latn);
+    final bags = {'b2': bag('b2', '8')};
+    final c = SavedConflict(
+      id: 1,
+      table: 'sales',
+      rowId: 's1',
+      kind: 'sale-rolled-back',
+      local: {'id': 's1', 'bag_id': 'b2', 'asset_code': 'GOLD_21', 'sold_grams': '5', 'gross_egp': '20000'},
+      remote: null,
+      at: DateTime.utc(2026, 11, 22),
+      seen: false,
+      resolution: null,
+    );
+    final text = conflictRows(c, bags: bags, format: fmt).map((r) => '${r.$1}=${r.$2}').join('|');
+    expect(text, contains('ذهب عيار 21، 8 جم')); // الكيس
+    expect(text, contains('5 جم'));
+    expect(text, contains('20,000 ج'));
+    expect(text, isNot(contains('GOLD_21')));
+    expect(text, isNot(contains('b2')));
   });
 }
