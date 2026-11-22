@@ -37,6 +37,7 @@ class MizanTheme {
           .apply(fontFamily: 'IBMPlexSansArabic', bodyColor: p.text, displayColor: p.text)
           .copyWith(
             displayLarge: const TextStyle(
+              fontFamily: 'IBMPlexSansArabic',
               fontSize: MizanType.heroPrice,
               height: 1,
               fontWeight: FontWeight.w600,

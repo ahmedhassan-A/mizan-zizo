@@ -16,8 +16,17 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// لقطات ذهبية لأهم الشاشات — دليل بصري على التصميم قبل اعتماده.
 /// تحميل خط IBM Plex Sans Arabic الحقيقي حتى تُرسم العربية فعليًّا.
 Future<void> _loadArabicFonts() async {
+  final loader = services.FontLoader('IBMPlexSansArabic');
+  for (final f in [
+    'assets/fonts/IBMPlexSansArabic-Regular.ttf',
+    'assets/fonts/IBMPlexSansArabic-Medium.ttf',
+    'assets/fonts/IBMPlexSansArabic-SemiBold.ttf',
+  ]) {
+    loader.addFont(File(f).readAsBytes().then((b) => b.buffer.asByteData()));
+  }
+  await loader.load();
   for (final entry in {
-    'IBMPlexSansArabic': 'assets/fonts/IBMPlexSansArabic-Regular.ttf',
+    'MaterialIcons': '/tmp/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
   }.entries) {
     final loader = services.FontLoader(entry.key)
       ..addFont(File(entry.value).readAsBytes().then((bytes) => bytes.buffer.asByteData()));
@@ -58,7 +67,7 @@ void main() {
 
   for (final entry in cases.entries) {
     testWidgets(entry.key, (tester) async {
-      tester.view.physicalSize = const Size(390, 844);
+      tester.view.physicalSize = const Size(780, 1688);
       tester.view.devicePixelRatio = 2.0;
       addTearDown(tester.view.reset);
       await tester.pumpWidget(_wrap(entry.value));
