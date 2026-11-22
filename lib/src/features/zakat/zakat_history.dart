@@ -64,7 +64,10 @@ class _Row extends ConsumerWidget {
     final p = context.palette;
     return ListTile(
       title: Text(_day(rec.savedAt.toLocal()), style: TextStyle(color: p.text)),
-      subtitle: Text(rec.reached ? 'الزكاة المستحقة: ${rec.dueText}' : 'دون النصاب',
+      subtitle: Text(
+          rec.dueText == kZakatUnderReview
+              ? rec.dueText
+              : (rec.reached ? 'الزكاة المستحقة: ${rec.dueText}' : 'دون النصاب'),
           style: TextStyle(color: p.muted)),
       trailing: IconButton(
         tooltip: 'احذف السجل',

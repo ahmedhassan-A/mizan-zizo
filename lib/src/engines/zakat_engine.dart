@@ -49,6 +49,13 @@ class ZakatResult {
     required this.nisabValueEgp,
   });
 
+  /// المال الذي لم يدخل الحساب لأن نوعه لم يبلغ نصابه منفردًا.
+  Decimal get excludedEgp => totalWealthEgp - zakatableEgp;
+
+  /// الإجمالي بلغ قيمة النصاب لكن جزءًا منه خارج الحساب بقاعدة «كل نوع لوحده»:
+  /// مسألة ضم الأنواع مفتوحة فتُعلن ولا تُخفى.
+  bool get hasExcludedWealthNote => excludedEgp > Decimal.zero && totalWealthEgp >= nisabValueEgp;
+
   final ZakatBagResult gold;
   final ZakatBagResult silver;
   final Decimal cashValueEgp;

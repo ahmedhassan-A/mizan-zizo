@@ -39,6 +39,7 @@ ZakatRecord _rec(String id, ZakatReportData data) => ZakatRecord(
     );
 
 void main() {
+  excludedWealthTests();
   test('الحفظ والقراءة: التقرير يعود حرفيًّا كما حُفظ', () {
     final data = _data();
     final db = PortfolioDb.openAt(':memory:', ownerId: 'u:a');
@@ -74,5 +75,37 @@ void main() {
     expect(() => ZakatReportData.decode('{"v":2}'), throwsFormatException);
     expect(() => ZakatReportData.decode('not json'), throwsFormatException);
     expect(() => ZakatReportData.decode('{"v":1,"title":3}'), throwsFormatException);
+  });
+}
+
+void excludedWealthTests() {
+  test('مال خارج الحساب رغم بلوغ الإجمالي النصاب يُعلن في النتيجة والتقرير', () {
+    final inputs = ZakatInputs(goldGramsByKarat: {21: d('100')}, silverGramsByPurity: const {}, cashEgp: d('50000'));
+    final r = ZakatEngine().compute(inputs,
+        gold24GramPriceEgp: d('4000'),
+        goldGramPriceByKarat: {24: d('4000'), 21: d('3500'), 18: d('3000'), 14: d('2300')},
+        silverGramPriceByPurity: {999: d('50'), 925: d('46'), 800: d('40')});
+    expect(r.excludedEgp, d('50000'));
+    expect(r.hasExcludedWealthNote, isTrue);
+    final data = buildZakatReportData(
+        inputs: inputs,
+        result: r,
+        format: MizanFormat(MizanNumerals.latn),
+        stamp: SourceStamp.demo,
+        capturedAt: DateTime(2026, 11, 22),
+        date: DateTime(2026, 11, 22));
+    expect(data.allText.any((t) => t.contains('مال خارج الحساب: 50,000')), isTrue);
+    expect(data.allText.any((t) => t.contains('مسألة ضم الأنواع')), isTrue);
+  });
+
+  test('لا ملحوظة حين لا يخرج شيء من الحساب أو حين الإجمالي دون النصاب', () {
+    final gold = ZakatInputs(goldGramsByKarat: {24: d('100')}, silverGramsByPurity: const {}, cashEgp: null);
+    final low = ZakatInputs(goldGramsByKarat: const {}, silverGramsByPurity: const {}, cashEgp: d('1000'));
+    ZakatResult run(ZakatInputs i) => ZakatEngine().compute(i,
+        gold24GramPriceEgp: d('4000'),
+        goldGramPriceByKarat: {24: d('4000'), 21: d('3500'), 18: d('3000'), 14: d('2300')},
+        silverGramPriceByPurity: {999: d('50'), 925: d('46'), 800: d('40')});
+    expect(run(gold).hasExcludedWealthNote, isFalse);
+    expect(run(low).hasExcludedWealthNote, isFalse);
   });
 }

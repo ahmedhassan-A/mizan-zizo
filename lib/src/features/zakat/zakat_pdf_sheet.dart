@@ -172,7 +172,10 @@ class _ZakatPdfSheetState extends ConsumerState<_ZakatPdfSheet> {
       await ref.read(zakatRecordsProvider.notifier).save(ZakatRecord(
             id: 'zr_${now.microsecondsSinceEpoch}',
             savedAt: now,
-            dueText: data.sections.last.rows.last.value,
+            dueText: data.sections
+                .expand((s) => s.rows)
+                .firstWhere((r) => r.label.startsWith('الزكاة المستحقة'))
+                .value,
             reached: widget.result.reached,
             reportJson: data.encode(),
           ));

@@ -78,8 +78,13 @@ void main() {
     expect(text, contains(fmt(r.totalWealthEgp)));
     expect(text, contains(fmt(r.nisabValueEgp)));
     expect(text, contains(fmt(r.zakatableEgp)));
-    expect(text, contains('الزكاة المستحقة (٢٫٥٪): 9,537.50 ج'));
-    expect(text, isNot(contains('9,538')));
+    // بقاعدة «كل نوع لوحده» يخرج النقد والفضة من الحساب رغم بلوغ الإجمالي النصاب:
+    // الحساب قيد المراجعة فلا يُعرض رقم مستحق ولا ملحوظة وحدها تكفي.
+    expect(r.hasExcludedWealthNote, isTrue);
+    expect(text, contains('الزكاة المستحقة (٢٫٥٪): قيد المراجعة — الحساب غير نهائي'));
+    expect(text, isNot(contains('9,537.50')));
+    expect(text, contains('مال خارج الحساب: '));
+    expect(text, contains('مسألة ضم الأنواع'));
     expect(text, contains('تاريخ التقرير: 2026/11/22'));
     expect(text, contains('لقطة الأسعار: بيانات تجريبية — 2026/11/22، الساعة 12:30'));
     // لا رقم من نتيجة مخالفة للمدخلات: 96.50 كان من كائن مركب يدويًّا.
@@ -131,15 +136,21 @@ void main() {
     );
   });
 
-  test('نفس المبلغ المحسوب بنفس الصيغة في بطاقة المشاركة والـPDF (بلا تقريب صامت)', () {
+  test('قيد المراجعة: لا رقم مستحق في بطاقة المشاركة ولا في PDF، والمبلغ الصافي يبقى دقيقًا حين لا يخرج شيء', () {
     final r = engineResult(inputs);
-    expect(r.dueEgp, Decimal.parse('9537.5'));
+    expect(r.dueEgp, Decimal.parse('9537.5')); // رقم المحرك الجزئي ليس نتيجة موثوقة
     final share = zakatShareLines(r, showWealth: true, showBags: true, format: format, date: date).join('\n');
     final pdf = data().allText.join('\n');
     for (final t in [share, pdf]) {
-      expect(t, contains('9,537.50 ج'));
-      expect(t, isNot(contains('9,538')));
+      expect(t, contains('قيد المراجعة'));
+      expect(t, isNot(contains('9,537.50')));
     }
+    // سيناريو بلا خروج: ذهب فقط فوق النصاب، يُعرض بدقة بلا تقريب صامت.
+    final clean = ZakatInputs(goldGramsByKarat: {24: Decimal.parse('85.5')});
+    final c = engineResult(clean);
+    expect(c.hasExcludedWealthNote, isFalse);
+    final cs = zakatShareLines(c, showWealth: true, showBags: true, format: format, date: date).join('\n');
+    expect(cs, contains(fmt(c.dueEgp)));
     expect(format.egpExact(Decimal.parse('340000')), '340,000 ج');
   });
 }

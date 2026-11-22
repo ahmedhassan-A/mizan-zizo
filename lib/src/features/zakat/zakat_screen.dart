@@ -14,6 +14,7 @@ import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
 import '../widgets/mizan_widgets.dart';
 import 'zakat_history.dart';
+import 'zakat_pdf.dart' show kZakatExcludedNote;
 import 'zakat_pdf_sheet.dart';
 import 'zakat_share.dart';
 
@@ -110,7 +111,16 @@ class _ZakatScreenState extends ConsumerState<ZakatScreen> {
                       Text('النصاب النهارده: ${format.egpExact(result.nisabValueEgp)}',
                           style: TextStyle(color: p.muted, fontSize: MizanType.s14)),
                       const SizedBox(height: MizanSpacing.x2),
-                      if (result.reached)
+                      if (result.hasExcludedWealthNote) ...[
+                        Text(
+                            'ملحوظة: ${format.egpExact(result.excludedEgp)} من مالك مدخلتش الحساب. $kZakatExcludedNote',
+                            style: TextStyle(color: p.warn, fontSize: MizanType.s12, height: 1.5)),
+                        const SizedBox(height: MizanSpacing.x2),
+                      ],
+                      if (result.hasExcludedWealthNote)
+                        Text('حساب الزكاة قيد المراجعة ومش نهائي — راجع جهة الفتوى',
+                            style: TextStyle(color: p.warn, fontSize: MizanType.s16, fontWeight: FontWeight.w600))
+                      else if (result.reached)
                         Text('مالك بلغ النصاب، زكاتك: ${format.egpExact(result.dueEgp)}',
                             style: TextStyle(
                                 color: p.up,

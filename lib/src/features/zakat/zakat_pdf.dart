@@ -15,6 +15,14 @@ const kZakatReportBasis =
     'الأساس على نصي إسلام ويب (فتويا 514738 و205648). '
     'الخلاف موثق: موقع ابن باز يذكر 92 جرامًا، وورد الرقمان في نصوص ابن عثيمين.';
 
+/// بدل رقم الزكاة حين يكون الحساب جزئيًّا بقاعدة قيد المراجعة.
+const kZakatUnderReview = 'قيد المراجعة — الحساب غير نهائي';
+
+/// تنبيه يظهر حين يخرج جزء من المال من الحساب رغم أن الإجمالي بلغ النصاب.
+const kZakatExcludedNote =
+    'الحاسبة تقارن كل نوع (ذهب، فضة، نقد) بنصابه منفردًا، فلم يدخل الحساب المال المذكور لأن نوعه لم يبلغ نصابه وحده. '
+    'مسألة ضم الأنواع بعضها إلى بعض لتكميل النصاب مسألة فقهية مفتوحة هنا، فراجع جهة الفتوى.';
+
 /// التنويه الثابت في كل تقرير.
 const kZakatReportDisclaimer = 'للاسترشاد، راجع جهة الفتوى.';
 
@@ -162,8 +170,13 @@ ZakatReportData buildZakatReportData({
         ZakatReportRow('المال الخاضع للزكاة', format.egpExact(result.zakatableEgp)),
         ZakatReportRow(
             result.reached ? 'الزكاة المستحقة (٢٫٥٪)' : 'الزكاة المستحقة',
-            result.reached ? format.egpExact(result.dueEgp) : 'لا زكاة مستحقة — المال دون النصاب'),
+            result.hasExcludedWealthNote
+                ? kZakatUnderReview
+                : (result.reached ? format.egpExact(result.dueEgp) : 'لا زكاة مستحقة — المال دون النصاب')),
+        if (result.hasExcludedWealthNote)
+          ZakatReportRow('مال خارج الحساب', format.egpExact(result.excludedEgp)),
       ]),
+      if (result.hasExcludedWealthNote) const ZakatReportSection('تنبيه', [ZakatReportRow(kZakatExcludedNote, '')]),
     ],
     basis: kZakatReportBasis,
     disclaimer: kZakatReportDisclaimer,

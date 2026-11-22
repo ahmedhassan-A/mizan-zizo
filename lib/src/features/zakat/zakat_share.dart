@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'zakat_pdf.dart' show kZakatUnderReview;
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -35,9 +36,11 @@ List<String> zakatShareLines(
       'نقد: ${format.egpExact(result.cashValueEgp)}',
     ],
     'النصاب: ${format.egpExact(result.nisabValueEgp)}',
-    result.reached
-        ? 'الزكاة المستحقة: ${format.egpExact(result.dueEgp)}'
-        : 'لا زكاة مستحقة — المال دون النصاب',
+    result.hasExcludedWealthNote
+        ? 'الزكاة: $kZakatUnderReview'
+        : result.reached
+            ? 'الزكاة المستحقة: ${format.egpExact(result.dueEgp)}'
+            : 'لا زكاة مستحقة — المال دون النصاب',
     'التاريخ: $d',
   ];
 }
