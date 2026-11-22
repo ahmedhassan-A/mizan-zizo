@@ -219,14 +219,14 @@ Future<Uint8List> buildZakatPdf(ZakatReportData data, {Future<ByteData> Function
   const faint = PdfColors.grey700;
   final doc = pw.Document(title: data.title, author: 'ميزان');
   doc.addPage(
-    pw.Page(
+    pw.MultiPage(
       pageFormat: PdfPageFormat.a4,
-      margin: const pw.EdgeInsets.all(40),
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
+      margin: const pw.EdgeInsets.all(32),
       textDirection: pw.TextDirection.rtl,
       theme: pw.ThemeData.withFont(base: regular, bold: bold),
-      build: (ctx) => pw.Column(
-        crossAxisAlignment: pw.CrossAxisAlignment.start,
-        children: [
+      // MultiPage: الزيادة تنتقل لصفحة تانية بدل ما تتقطع بصمت (التنويه والحول لازم يظهروا دايمًا).
+      build: (ctx) => [
           pw.Row(
             mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
             children: [
@@ -247,11 +247,12 @@ Future<Uint8List> buildZakatPdf(ZakatReportData data, {Future<ByteData> Function
             pw.SizedBox(height: 4),
             for (final r in s.rows)
               pw.Padding(
-                padding: const pw.EdgeInsets.symmetric(vertical: 3),
+                padding: const pw.EdgeInsets.symmetric(vertical: 2),
                 child: pw.Row(
                   mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                   children: [
-                    pw.Text(r.label, style: pw.TextStyle(fontSize: 12, color: ink)),
+                    pw.Expanded(child: pw.Text(r.label, style: pw.TextStyle(fontSize: 12, color: ink, lineSpacing: 3))),
+                    if (r.value.isNotEmpty) pw.SizedBox(width: 12),
                     pw.Text(r.value, style: pw.TextStyle(font: bold, fontSize: 12, color: ink)),
                   ],
                 ),
@@ -264,11 +265,10 @@ Future<Uint8List> buildZakatPdf(ZakatReportData data, {Future<ByteData> Function
           pw.Text(data.basis, style: pw.TextStyle(fontSize: 11, color: ink, lineSpacing: 4)),
           pw.SizedBox(height: 8),
           pw.Text(data.priceLine, style: pw.TextStyle(fontSize: 11, color: faint)),
-          pw.Spacer(),
+          pw.SizedBox(height: 14),
           pw.Divider(color: PdfColors.grey500),
           pw.Text(data.disclaimer, style: pw.TextStyle(font: bold, fontSize: 12, color: ink)),
-        ],
-      ),
+      ],
     ),
   );
   return doc.save();

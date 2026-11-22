@@ -129,6 +129,34 @@ void main() {
     expect(belowText, isNot(contains('الزكاة المستحقة (٢٫٥٪)')));
   });
 
+  test('PDF بمرجع الصرف: التاريخ يظهر في الملف نفسه للسوق العالمي', () async {
+    final d = buildZakatReportData(
+      inputs: inputs,
+      result: engineResult(inputs),
+      format: format,
+      stamp: SourceStamp.global,
+      capturedAt: captured,
+      date: date,
+      fxAsOf: DateTime.utc(2026, 11, 20),
+    );
+    final bytes = await buildZakatPdf(
+      d,
+      loadFont: () async => File('assets/fonts/IBMPlexSansArabic-Regular.ttf').readAsBytes().then((b) => b.buffer.asByteData()),
+    );
+    File('/tmp/zakat_report_fx.pdf').writeAsBytesSync(bytes);
+    final txt = await Process.run('pdftotext', ['/tmp/zakat_report_fx.pdf', '-']);
+    expect(txt.stdout.toString().replaceAll(RegExp(r'\s+'), ''), contains('2026/11/20'));
+    // التنويه الأخير (الحول) لازم يوجد في الملف ولا يتقطع بصمت: pdftotext يطلع أشكال العرض العربية فنطبّعها.
+    File('/tmp/zakat_report_fx.txt').writeAsStringSync(txt.stdout.toString());
+    final norm = await Process.run('python3', [
+      '-c',
+      "import unicodedata;print(unicodedata.normalize('NFKC',open('/tmp/zakat_report_fx.txt').read()))",
+    ]);
+    final flat = norm.stdout.toString().replaceAll(RegExp(r'[\s\u200e\u200f\u202a-\u202e]+'), '');
+    expect(flat, contains('تمامالحول'));
+    expect(flat, contains('راجعجهةالفتوى'));
+  });
+
   test('توليد PDF: ملف صالح بصفحة A4 واحدة بالخط المرفق', () async {
     final bytes = await buildZakatPdf(
       data(),
@@ -142,7 +170,8 @@ void main() {
     // فحص البنية بأداة خارجية: صفحة واحدة بمقاس A4 (595×842 نقطة).
     final info = await Process.run('pdfinfo', ['/tmp/zakat_report_sample.pdf']);
     expect(info.exitCode, 0);
-    expect(info.stdout.toString(), contains('Pages:           1'));
+    // لو زادت الصفحات يكمل التقرير في صفحة تانية؛ المهم ما يتقطعش (التنويه الأخير يتحقق منه الاختبار تحت).
+    expect(RegExp(r'Pages:\s+[12]\b').hasMatch(info.stdout.toString()), isTrue);
     expect(info.stdout.toString(), contains('A4'));
     // النص قابل للاستخراج من الملف نفسه (ليس صورة).
     final txt = await Process.run('pdftotext', ['/tmp/zakat_report_sample.pdf', '-']);
