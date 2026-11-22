@@ -363,6 +363,19 @@ void main() {
       expect(r.hasExcludedWealthNote, isFalse);
     });
 
+    test('فضة وحدها دون 595 جم حتى لو قيمتها فوق قيمة 85 جم ذهب: دون النصاب لا قيد المراجعة', () {
+      final r = engine.compute(
+        ZakatInputs(silverGramsByPurity: {999: d('500')}),
+        gold24GramPriceEgp: d('10'), // سعر ذهب مصطنع منخفض ليتجاوز مجموع الفضة قيمة النصاب
+        goldGramPriceByKarat: {24: d('10'), 21: d('9'), 18: d('8'), 14: d('6')},
+        silverGramPriceByPurity: {999: d('50'), 925: d('46'), 800: d('40')},
+      );
+      expect(r.totalWealthEgp >= r.nisabValueEgp, isTrue);
+      expect(r.silver.reached, isFalse);
+      expect(r.reached, isFalse);
+      expect(r.hasExcludedWealthNote, isFalse);
+    });
+
     test('فضة بلغت نصابها + ذهب ونقد بلغ وعاؤهما: كلاهما خاضع بلا خلاف', () {
       final r = engine.compute(
         ZakatInputs(

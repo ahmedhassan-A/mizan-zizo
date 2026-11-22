@@ -54,7 +54,11 @@ class ZakatResult {
 
   /// الإجمالي بلغ قيمة النصاب لكن جزءًا منه (فضة لم تبلغ نصابها أو وعاء لم يبلغ)
   /// خارج الحساب: ضمّ الفضة مع غيرها غير محسوم فيُعلَّق الرقم للمراجعة.
-  bool get hasExcludedWealthNote => excludedEgp > Decimal.zero && totalWealthEgp >= nisabValueEgp;
+  bool get hasExcludedWealthNote =>
+      excludedEgp > Decimal.zero &&
+      totalWealthEgp >= nisabValueEgp &&
+      // فضة وحدها (بلا ذهب ولا نقد) لها قاعدتها المستقلة 595 جرامًا: لا مراجعة، بل «دون النصاب».
+      (gold.valueEgp + cashValueEgp) > Decimal.zero;
 
   final ZakatBagResult gold;
   final ZakatBagResult silver;
