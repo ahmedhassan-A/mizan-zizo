@@ -70,6 +70,18 @@ class AccountPanel extends ConsumerWidget {
                   style: TextStyle(color: sync.phase == SyncPhase.failed ? p.down : p.faint, fontSize: MizanType.s12)),
           onTap: canSync ? () => ref.read(syncProvider.notifier).syncNow() : null,
         ),
+        if ((ref.watch(conflictsProvider).value ?? const []).any((c) => !c.seen))
+          ListTile(
+            key: const Key('conflicts-entry'),
+            leading: Icon(Icons.rule_folder_outlined, color: p.down, size: 20),
+            title: Text(
+                'تعارضات للمراجعة (${(ref.watch(conflictsProvider).value ?? const []).where((c) => !c.seen).length})',
+                style: TextStyle(color: p.text)),
+            subtitle: Text('نسختك اللي خسرت محفوظة، راجعها أو رجّعها.',
+                style: TextStyle(color: p.faint, fontSize: MizanType.s12)),
+            trailing: Icon(Icons.chevron_left, color: p.faint, size: 20),
+            onTap: () => context.push('/sync-conflicts'),
+          ),
         ListTile(
           leading: Icon(Icons.logout, color: p.gold, size: 20),
           title: Text('تسجيل الخروج', style: TextStyle(color: p.text)),

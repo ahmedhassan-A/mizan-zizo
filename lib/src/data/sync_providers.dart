@@ -47,7 +47,8 @@ class SyncController extends Notifier<SyncStatus> {
         ..invalidate(goalsProvider)
         ..invalidate(salesProvider)
         ..invalidate(zakatRecordsProvider)
-        ..invalidate(alertRulesProvider);
+        ..invalidate(alertRulesProvider)
+        ..invalidate(conflictsProvider);
       if (ref.read(currentOwnerProvider) != owner) return;
       if (rep.ok) {
         state = SyncStatus(
@@ -55,7 +56,7 @@ class SyncController extends Notifier<SyncStatus> {
           lastOkAt: DateTime.now(),
           message: 'اتزامن: ${rep.pushed} اترفع، ${rep.pulledNew + rep.pulledUpdated} اتسحب'
               '${rep.deletedLocal + rep.deletedRemote > 0 ? '، ${rep.deletedLocal + rep.deletedRemote} حذف' : ''}'
-              '${rep.conflicts > 0 ? '، ${rep.conflicts} تعارض اتحسم بالأحدث' : ''}',
+              '${rep.conflicts > 0 ? '، ${rep.conflicts} تعارض اتحسم لصالح نسخة السيرفر ونسختك محفوظة للمراجعة' : ''}',
         );
       } else {
         state = SyncStatus(
@@ -75,5 +76,14 @@ class SyncController extends Notifier<SyncStatus> {
     }
   }
 }
+
+/// التعارضات المحفوظة للحساب الحالي (فارغة للضيف).
+final conflictsProvider = FutureProvider<List<SavedConflict>>((ref) async {
+  final owner = ref.watch(currentOwnerProvider);
+  if (!owner.startsWith('u:')) return const [];
+  final db = await ref.watch(portfolioDbProvider.future);
+  if (db.ownerId != owner) return const [];
+  return SyncEngine.listConflicts(db.connection, owner);
+});
 
 final syncProvider = NotifierProvider<SyncController, SyncStatus>(SyncController.new);

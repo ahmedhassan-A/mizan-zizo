@@ -23,6 +23,7 @@ import 'features/prices/asset_screen.dart';
 import 'features/prices/prices_screen.dart';
 import 'features/wallet/wallet_screen.dart';
 import 'features/zakat/zakat_screen.dart';
+import 'features/more/sync_conflicts_screen.dart';
 import 'nav/wave_nav.dart';
 import 'theme/app_theme.dart';
 
@@ -141,6 +142,7 @@ final _routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/zakat', builder: (c, s) => const ZakatScreen()),
       GoRoute(path: '/compare', builder: (c, s) => const CompareScreen()),
       GoRoute(path: '/jewelry', builder: (c, s) => const JewelryScreen()),
+      GoRoute(path: '/sync-conflicts', builder: (c, s) => const SyncConflictsScreen()),
       GoRoute(path: '/login', builder: (c, s) => const LoginScreen()),
       GoRoute(path: '/register', builder: (c, s) => const LoginScreen(startRegister: true)),
       GoRoute(path: '/forgot-password', builder: (c, s) => const ForgotPasswordScreen()),

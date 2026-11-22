@@ -244,7 +244,8 @@ class SyncEngine {
         local_json TEXT,
         remote_json TEXT,
         at TEXT NOT NULL,
-        seen INTEGER NOT NULL DEFAULT 0
+        seen INTEGER NOT NULL DEFAULT 0,
+        resolution TEXT
       )''');
     for (final t in _tables) {
       final exists = db.select("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", [t.name]).isNotEmpty;
@@ -271,6 +272,69 @@ class SyncEngine {
     if (!exists) return 0;
     return db.select('SELECT COUNT(*) c FROM sync_conflicts WHERE owner_id = ? AND seen = 0', [ownerId]).first['c'] as int;
   }
+
+  /// كل التعارضات المحفوظة (الأحدث أولًا). الأصول لا تُحذف أبدًا: المراجعة تعلّم فقط.
+  static List<SavedConflict> listConflicts(Database db, String ownerId) {
+    final exists = db.select("SELECT 1 FROM sqlite_master WHERE type='table' AND name='sync_conflicts'").isNotEmpty;
+    if (!exists) return const [];
+    return [
+      for (final r in db.select('SELECT * FROM sync_conflicts WHERE owner_id = ? ORDER BY id DESC', [ownerId]))
+        SavedConflict(
+          id: r['id'] as int,
+          table: r['tbl'] as String,
+          rowId: r['row_id'] as String,
+          kind: r['kind'] as String,
+          local: r['local_json'] == null ? null : Map<String, Object?>.from(jsonDecode(r['local_json'] as String) as Map),
+          remote: r['remote_json'] == null ? null : Map<String, Object?>.from(jsonDecode(r['remote_json'] as String) as Map),
+          at: DateTime.parse(r['at'] as String),
+          seen: (r['seen'] as int) == 1,
+          resolution: r['resolution'] as String?,
+        ),
+    ];
+  }
+
+  /// مراجعة بلا تغيير في البيانات: تعلّم التعارض «تمت مراجعته» والنسخة الأصلية تبقى.
+  static void markConflictReviewed(Database db, String ownerId, int id) => db.execute(
+      "UPDATE sync_conflicts SET seen = 1, resolution = COALESCE(resolution, 'kept-server') WHERE owner_id = ? AND id = ?",
+      [ownerId, id]);
+
+  /// يعيد نسخة المستخدم المحلية الخاسرة كتعديل جديد عادي (يُرفع بشرط نسخة الخادم الحالية في المزامنة التالية).
+  /// لا يُعاد بيع تم التراجع عنه أبدًا: البيع يحتاج إدخالًا يدويًّا يطابق رصيد الكيس الحالي.
+  /// يعيد false إن لم يكن هناك ما يُستعاد.
+  static bool restoreLocalVersion(Database db, String ownerId, int conflictId) {
+    final rows = db.select('SELECT * FROM sync_conflicts WHERE owner_id = ? AND id = ?', [ownerId, conflictId]);
+    if (rows.isEmpty) return false;
+    final c = rows.first;
+    final kind = c['kind'] as String;
+    if (c['local_json'] == null || kind == 'sale-rolled-back' || kind == 'snapshot-differs') return false;
+    final t = _tables.firstWhere((x) => x.name == c['tbl']);
+    if (!t.mutable) return false;
+    final local = Map<String, Object?>.from(jsonDecode(c['local_json'] as String) as Map);
+    final id = c['row_id'] as String;
+    final other = db.select('SELECT owner_id FROM ${t.name} WHERE id = ?', [id]);
+    if (other.isNotEmpty && other.first['owner_id'] != ownerId) return false;
+    final tmp = SyncEngine._forRestore(db, ownerId);
+    final vals = tmp._fromRemote(t, local);
+    final cols = ['id', 'owner_id', ...vals.keys];
+    final args = [id, ownerId, ...vals.values];
+    final sets = vals.keys.map((k) => '$k = excluded.$k').join(', ');
+    db.execute('BEGIN IMMEDIATE');
+    try {
+      db.execute(
+        'INSERT INTO ${t.name} (${cols.join(',')}) VALUES (${List.filled(cols.length, '?').join(',')}) '
+        'ON CONFLICT(id) DO UPDATE SET $sets, updated_at = strftime(\'%Y-%m-%dT%H:%M:%fZ\',\'now\')',
+        args,
+      );
+      db.execute("UPDATE sync_conflicts SET seen = 1, resolution = 'restored-local' WHERE id = ?", [conflictId]);
+      db.execute('COMMIT');
+    } catch (_) {
+      db.execute('ROLLBACK');
+      rethrow;
+    }
+    return true;
+  }
+
+  SyncEngine._forRestore(this._db, this.ownerId) : _remote = _NoRemote();
 
   // ---- تحويل الصفوف ----
 
@@ -584,4 +648,38 @@ class SyncEngine {
       }
     }
   }
+}
+
+class _NoRemote implements RemoteStore {
+  @override
+  Future<RemoteSnapshot> pull() => throw UnsupportedError('restore only');
+  @override
+  Future<PushResult> push(List<PushOp> ops) => throw UnsupportedError('restore only');
+}
+
+/// تعارض محفوظ: ما خسره المستخدم محليًّا أمام الخادم (أو بيع تم التراجع عنه).
+class SavedConflict {
+  const SavedConflict({
+    required this.id,
+    required this.table,
+    required this.rowId,
+    required this.kind,
+    required this.local,
+    required this.remote,
+    required this.at,
+    required this.seen,
+    required this.resolution,
+  });
+  final int id;
+  final String table;
+  final String rowId;
+  final String kind;
+  final Map<String, Object?>? local;
+  final Map<String, Object?>? remote;
+  final DateTime at;
+  final bool seen;
+  final String? resolution;
+
+  bool get canRestore =>
+      local != null && kind != 'sale-rolled-back' && kind != 'snapshot-differs' && table != 'sales' && table != 'zakat_records' && resolution != 'restored-local';
 }
