@@ -58,7 +58,7 @@ void main() {
     await tester.pumpWidget(ProviderScope(
       overrides: [
         lockProvider.overrideWith(() => _Unlocked()),
-        spotProviderProvider.overrideWithValue(MockProvider(capturedAt: DateTime.utc(2026, 11, 22, 12))),
+        spotProviderProvider.overrideWithValue(MockProvider()),
         portfolioDbProvider.overrideWith((ref) async => portfolioDb),
         alertsDbProvider.overrideWith((ref) async => alertsDb),
       ],

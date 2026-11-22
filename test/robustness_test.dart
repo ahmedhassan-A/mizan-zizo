@@ -40,7 +40,7 @@ void main() {
   Widget wrap(Widget child, {ThemeData? theme, double textScale = 1.0}) {
     return ProviderScope(
       overrides: [
-        spotProviderProvider.overrideWithValue(MockProvider(capturedAt: DateTime.utc(2026, 11, 22, 12))),
+        spotProviderProvider.overrideWithValue(MockProvider()),
       ],
       child: MaterialApp(
         theme: theme ?? MizanTheme.dark(),

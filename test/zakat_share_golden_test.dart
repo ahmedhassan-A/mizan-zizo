@@ -78,7 +78,7 @@ void main() {
                     context,
                     result: result,
                     stamp: SourceStamp.demo,
-                    capturedAt: DateTime.utc(2026, 11, 22, 12),
+                    capturedAt: DateTime.now().toUtc(),
                     date: DateTime.utc(2026, 11, 22),
                   ),
                   child: const Text('افتح'),

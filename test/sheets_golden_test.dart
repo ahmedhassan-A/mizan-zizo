@@ -72,7 +72,7 @@ void main() {
       overrides: [
         authProvider.overrideWith(_SignedIn.new),
         portfolioDbProvider.overrideWith((ref) async => db),
-        spotProviderProvider.overrideWithValue(MockProvider(capturedAt: DateTime.utc(2026, 11, 22, 12))),
+        spotProviderProvider.overrideWithValue(MockProvider()),
       ],
       child: _frame(const WalletHome()),
     ));
@@ -98,7 +98,7 @@ void main() {
       overrides: [
         authProvider.overrideWith(_SignedIn.new),
         alertsDbProvider.overrideWith((ref) async => db),
-        spotProviderProvider.overrideWithValue(MockProvider(capturedAt: DateTime.utc(2026, 11, 22, 12))),
+        spotProviderProvider.overrideWithValue(MockProvider()),
       ],
       child: _frame(const AlertsHome()),
     ));
@@ -127,7 +127,7 @@ void main() {
       overrides: [
         authProvider.overrideWith(_SignedIn.new),
         portfolioDbProvider.overrideWith((ref) async => db),
-        spotProviderProvider.overrideWithValue(MockProvider(capturedAt: DateTime.utc(2026, 11, 22, 12))),
+        spotProviderProvider.overrideWithValue(MockProvider()),
       ],
       child: _frame(const WalletHome()),
     ));
@@ -158,7 +158,7 @@ void main() {
       overrides: [
         authProvider.overrideWith(_SignedIn.new),
         portfolioDbProvider.overrideWith((ref) async => db),
-        spotProviderProvider.overrideWithValue(MockProvider(capturedAt: DateTime.utc(2026, 11, 22, 12))),
+        spotProviderProvider.overrideWithValue(MockProvider()),
       ],
       child: _frame(const WalletHome()),
     ));

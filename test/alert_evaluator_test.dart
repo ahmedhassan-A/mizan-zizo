@@ -28,8 +28,8 @@ void main() {
     );
   }
 
-  PriceBoard boardAt(DateTime t) => PriceDeriver(PricingConfig.defaults)
-      .derive(spotAt(t), prevCloseEgp: const <String, Decimal>{});
+  PriceBoard boardAt(DateTime t, {DateTime? now}) => PriceDeriver(PricingConfig.defaults)
+      .derive(spotAt(t), prevCloseEgp: const <String, Decimal>{}, now: now ?? t);
 
   test('معيار القبول 1: تجاوز الحد يطلق حدثًا واحدًا فقط خلال التهدئة', () {
     final t0 = DateTime.utc(2026, 11, 22, 12);
@@ -61,7 +61,7 @@ void main() {
       direction: AlertDirection.above,
       thresholdEgp: Decimal.parse('3000'),
     ));
-    final fired = evaluator.evaluateAll(boardAt(old), now: DateTime.utc(2026, 11, 22, 12));
+    final fired = evaluator.evaluateAll(boardAt(old, now: DateTime.utc(2026, 11, 22, 12)), now: DateTime.utc(2026, 11, 22, 12));
     expect(fired, isEmpty);
     expect(db.loadEvents(), isEmpty);
   });

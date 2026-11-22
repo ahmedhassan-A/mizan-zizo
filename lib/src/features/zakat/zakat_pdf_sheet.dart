@@ -1,0 +1,166 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:share_plus/share_plus.dart';
+
+import '../../data/settings.dart';
+import '../../engines/zakat_engine.dart';
+import '../../pricing/models.dart';
+import '../../theme/app_theme.dart';
+import '../../theme/tokens.dart';
+import 'zakat_pdf.dart';
+
+/// المعاينة الإلزامية قبل الحفظ/المشاركة (19.8): الورقة بيضاء دائمًا (ورق)،
+/// وتُرسم من نفس بيانات التقرير التي يُولَّد منها الـPDF.
+Future<void> showZakatPdfSheet(
+  BuildContext context, {
+  required ZakatInputs inputs,
+  required ZakatResult result,
+  required SourceStamp stamp,
+  required DateTime capturedAt,
+  DateTime? date,
+}) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    builder: (ctx) => _ZakatPdfSheet(
+        inputs: inputs, result: result, stamp: stamp, capturedAt: capturedAt, date: date),
+  );
+}
+
+class ZakatPaperPreview extends StatelessWidget {
+  const ZakatPaperPreview({super.key, required this.data});
+
+  final ZakatReportData data;
+
+  @override
+  Widget build(BuildContext context) {
+    const ink = Color(0xFF212121);
+    const faint = Color(0xFF616161);
+    return Container(
+      padding: const EdgeInsets.all(MizanSpacing.x4),
+      color: const Color(0xFFFFFFFF),
+      child: DefaultTextStyle(
+        style: const TextStyle(color: ink, fontSize: 12, height: 1.5),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                    child: Text(data.title,
+                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(border: Border.all(color: faint)),
+                  child: Text(data.estimatedStamp, style: const TextStyle(color: faint)),
+                ),
+              ],
+            ),
+            Text(data.dateLine, style: const TextStyle(color: faint)),
+            const Divider(),
+            for (final s in data.sections) ...[
+              Text(s.title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+              for (final r in s.rows)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  child: Row(
+                    children: [
+                      Expanded(child: Text(r.label)),
+                      Text(r.value, style: const TextStyle(fontWeight: FontWeight.w600)),
+                    ],
+                  ),
+                ),
+              const Divider(),
+            ],
+            const Text('الأساس الشرعي', style: TextStyle(fontWeight: FontWeight.w600)),
+            Text(data.basis),
+            const SizedBox(height: 6),
+            Text(data.priceLine, style: const TextStyle(color: faint)),
+            const Divider(),
+            Text(data.disclaimer, style: const TextStyle(fontWeight: FontWeight.w600)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ZakatPdfSheet extends ConsumerStatefulWidget {
+  const _ZakatPdfSheet(
+      {required this.inputs, required this.result, required this.stamp, required this.capturedAt, this.date});
+
+  final ZakatInputs inputs;
+  final ZakatResult result;
+  final SourceStamp stamp;
+  final DateTime capturedAt;
+  final DateTime? date;
+
+  @override
+  ConsumerState<_ZakatPdfSheet> createState() => _ZakatPdfSheetState();
+}
+
+class _ZakatPdfSheetState extends ConsumerState<_ZakatPdfSheet> {
+  bool _busy = false;
+  String? _error;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final format = ref.watch(formatProvider);
+    final data = buildZakatReportData(
+      inputs: widget.inputs,
+      result: widget.result,
+      format: format,
+      stamp: widget.stamp,
+      capturedAt: widget.capturedAt,
+      date: widget.date ?? DateTime.now(),
+    );
+    return Padding(
+      padding: const EdgeInsets.all(MizanSpacing.x5),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('معاينة التقرير قبل الحفظ',
+                style: TextStyle(color: p.text, fontSize: 18, fontWeight: FontWeight.w600)),
+            const SizedBox(height: MizanSpacing.x3),
+            ZakatPaperPreview(data: data),
+            const SizedBox(height: MizanSpacing.x3),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: MizanSpacing.x2),
+                child: Text(_error!, style: TextStyle(color: p.warn)),
+              ),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(
+                    backgroundColor: p.gold, foregroundColor: const Color(0xFF17140E)),
+                onPressed: _busy ? null : () => _export(data),
+                icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
+                label: Text(_busy ? 'بيتولّد…' : (_error == null ? 'احفظ أو شارك PDF' : 'حاول تاني')),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _export(ZakatReportData data) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final bytes = await buildZakatPdf(data);
+      await SharePlus.instance.share(
+        ShareParams(files: [XFile.fromData(bytes, mimeType: 'application/pdf', name: 'zakat-report.pdf')]),
+      );
+    } catch (_) {
+      if (mounted) setState(() => _error = 'التقرير ماتولدش. جرّب تاني.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+}

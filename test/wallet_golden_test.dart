@@ -86,7 +86,7 @@ void main() {
       overrides: [
         authProvider.overrideWith(_SignedIn.new),
         portfolioDbProvider.overrideWith((ref) async => db),
-        spotProviderProvider.overrideWithValue(MockProvider(capturedAt: DateTime.utc(2026, 11, 22, 12))),
+        spotProviderProvider.overrideWithValue(MockProvider()),
       ],
       child: MaterialApp(
         theme: MizanTheme.dark(),

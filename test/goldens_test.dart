@@ -41,7 +41,7 @@ Widget _wrap(Widget child) {
   return ProviderScope(
     overrides: [
       spotProviderProvider.overrideWithValue(
-        MockProvider(capturedAt: DateTime.utc(2026, 11, 22, 12, 0)),
+        MockProvider(),
       ),
     ],
     child: MaterialApp(
