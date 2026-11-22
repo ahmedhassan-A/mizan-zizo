@@ -105,6 +105,15 @@ class PortfolioDb {
     return openAt(p.join(dir.path, 'mizan.db'), ownerId: ownerId);
   }
 
+  /// المعرف عام عبر المالكين في المخطط الحالي: كتابة معرف يخص مالكًا آخر ترمي بدل أن
+  /// تعدّل صفه أو تتجاهل صامتة. (مفتاح مركّب بالمالك يلزمه ترحيل مخطط لاحق.)
+  void _guardOwner(String table, String id) {
+    final r = _db.select('SELECT owner_id FROM $table WHERE id = ?', [id]);
+    if (r.isNotEmpty && r.first['owner_id'] != ownerId) {
+      throw StateError('المعرف مستخدم عند مالك آخر');
+    }
+  }
+
   /// الاتصال الخام: للاستعادة الذرية عبر المحفظة والتنبيهات فقط.
   Database get connection => _db;
 
@@ -253,6 +262,7 @@ class PortfolioDb {
     final ownTx = _db.autocommit;
     if (ownTx) _db.execute('BEGIN IMMEDIATE');
     try {
+      _guardOwner('bags', bag.id);
       _db.execute(
         '''INSERT INTO bags (id, owner_id, asset_code, weight_grams, paid_egp_per_gram, making_paid_egp, bought_at, note, updated_at)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ','now'))
@@ -312,6 +322,7 @@ class PortfolioDb {
     final ownTx = _db.autocommit;
     if (ownTx) _db.execute('BEGIN IMMEDIATE');
     try {
+      _guardOwner('goals', goal.id);
       _db.execute(
         '''INSERT INTO goals (id, owner_id, metal, target_grams, name, updated_at)
            VALUES (?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ','now'))
@@ -363,6 +374,7 @@ class PortfolioDb {
   /// إدراج سجل بيع كما هو من نسخة احتياطية دون المساس بالقطع (الاستعادة لا تعيد حساب شيء).
   /// يتجاهل المعرف الموجود. يرجع true إن أُدرج.
   bool restoreSale(Sale sale) {
+    _guardOwner('sales', sale.id);
     _db.execute(
       '''INSERT OR IGNORE INTO sales (id, owner_id, bag_id, asset_code, sold_grams, gross_egp, fees_egp, cost_basis_egp, realized_profit_egp, sold_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
@@ -391,6 +403,7 @@ class PortfolioDb {
     final ownTx = _db.autocommit;
     if (ownTx) _db.execute('BEGIN IMMEDIATE');
     try {
+      _guardOwner('sales', sale.id);
       _db.execute(
         '''INSERT INTO sales (id, owner_id, bag_id, asset_code, sold_grams, gross_egp, fees_egp, cost_basis_egp, realized_profit_egp, sold_at)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',

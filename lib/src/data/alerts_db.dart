@@ -152,6 +152,10 @@ class AlertsDb {
     final ownTx = _db.autocommit;
     if (ownTx) _db.execute('BEGIN IMMEDIATE');
     try {
+      final existing = _db.select('SELECT owner_id FROM alerts WHERE id = ?', [rule.id]);
+      if (existing.isNotEmpty && existing.first['owner_id'] != ownerId) {
+        throw StateError('المعرف مستخدم عند مالك آخر');
+      }
       _db.execute(
         '''INSERT INTO alerts (id, owner_id, asset_code, kind, direction, threshold_egp, change_pct, basis, cooldown_min, active, last_triggered_at, updated_at)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ','now'))
