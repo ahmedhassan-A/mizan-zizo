@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../data/portfolio_providers.dart';
+import '../../data/pricing_service.dart';
 import '../../data/settings.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
@@ -53,7 +54,9 @@ class _WeeklySummaryCardState extends ConsumerState<WeeklySummaryCard> {
     final dbAsync = ref.watch(portfolioDbProvider);
     final db = dbAsync.value;
     if (db == null) return const SizedBox.shrink();
-    final old = db.oldestSnapshot();
+    // نفس ختم المصدر فقط: لا يُخلط تاريخ تجريبي بمقارنة حقيقية أبدًا.
+    final stamp = ref.watch(priceBoardProvider).value?.stamp.name ?? 'demo';
+    final old = db.oldestSnapshot(stamp: stamp);
     if (old == null) return const SizedBox.shrink();
 
     final p = context.palette;
@@ -82,12 +85,14 @@ class _WeeklySummaryCardState extends ConsumerState<WeeklySummaryCard> {
                         style: TextStyle(
                             color: p.text, fontSize: MizanType.s14, fontWeight: FontWeight.w600)),
                     const SizedBox(height: 2),
+                    // فرق قيمة تقديرية عن لقطة قديمة — ليس عائدًا: الإضافة والبيع والتعديل تؤثر فيه.
                     Text(
                       pct == null
-                          ? 'قيمة محفظتك النهارده ${format.egp(widget.currentTotal)}'
-                          : 'قيمة محفظتك النهارده ${format.egp(widget.currentTotal)} — تغير الأسبوع '
+                          ? 'قيمة محفظتك التقديرية النهارده ${format.egp(widget.currentTotal)}'
+                          : 'قيمة محفظتك التقديرية النهارده ${format.egp(widget.currentTotal)} — فرق عن لقطة قديمة '
                               '${delta >= Decimal.zero ? '+' : '−'}${format.egp(delta.abs())}'
-                              ' (${delta >= Decimal.zero ? '+' : '−'}${format.number(pct.abs(), decimals: 1)}%)',
+                              ' (${delta >= Decimal.zero ? '+' : '−'}${format.number(pct.abs(), decimals: 1)}%)'
+                              ' — مش عائد: الإضافة والبيع بيأثروا',
                       style: TextStyle(color: p.muted, fontSize: MizanType.s12, height: 1.5),
                     ),
                   ],

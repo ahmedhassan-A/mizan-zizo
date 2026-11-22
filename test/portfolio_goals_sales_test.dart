@@ -139,5 +139,19 @@ void main() {
       db.recordSnapshot(Decimal.parse('95000'), now: t0.subtract(const Duration(days: 8)));
       expect(db.oldestSnapshot(now: t0)!.totalEgp, Decimal.parse('95000'));
     });
+
+    test('لا خلط بين الأختام: التاريخ التجريبي لا يدخل مقارنة حقيقية', () {
+      final t0 = DateTime.utc(2026, 11, 22, 10);
+      db.recordSnapshot(Decimal.parse('100000'),
+          now: t0.subtract(const Duration(days: 8)), stamp: 'demo');
+      // لقطة تجريبية قديمة لا تظهر لمقارنة ختمها global
+      expect(db.oldestSnapshot(now: t0, stamp: 'global'), isNull);
+      expect(db.oldestSnapshot(now: t0, stamp: 'demo')!.totalEgp, Decimal.parse('100000'));
+      // تحديث نفس اليوم بختم مختلف يستبدل الختم
+      db.recordSnapshot(Decimal.parse('99000'),
+          now: t0.subtract(const Duration(days: 8)), stamp: 'global');
+      expect(db.oldestSnapshot(now: t0, stamp: 'demo'), isNull);
+      expect(db.oldestSnapshot(now: t0, stamp: 'global')!.totalEgp, Decimal.parse('99000'));
+    });
   });
 }

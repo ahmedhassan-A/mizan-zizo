@@ -162,7 +162,7 @@ class _WalletBodyState extends ConsumerState<_WalletBody> {
     // لقطة يومية للملخص الأسبوعي (19.6): تخزين محلي صادق، بلا تاريخ مُصطنع.
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final db = await ref.read(portfolioDbProvider.future);
-      db.recordSnapshot(total);
+      db.recordSnapshot(total, stamp: board.stamp.name);
     });
 
     return ListView(
