@@ -137,7 +137,7 @@ void main() {
         final inks = t.widgetList<InkWell>(find.byType(InkWell)).length;
         expect(inks, 5);
         for (final r in [for (final e in find.byType(InkWell).evaluate()) t.getRect(find.byWidget(e.widget))]) {
-          expect(r.height >= 48, isTrue);
+          expect(r.height >= 48 && r.width >= 47.99, isTrue, reason: "tap target ${r.width}x${r.height}");
         }
         if (compact) {
           final ys = [for (var k = 0; k < 5; k++) t.getCenter(find.byIcon(i == k ? WaveNav.tabs[k].activeIcon : WaveNav.tabs[k].icon)).dy];
@@ -149,6 +149,14 @@ void main() {
         matchesGoldenFile(
           'goldens/wave_nav_narrow_${c.$1.toInt()}_x${c.$2}.png',
         ),
+      );
+      // أطول تسمية (التنبيهات) نشطة أيضًا.
+      await t.pumpWidget(host(3, unread: 12, width: c.$1, scale: c.$2));
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+      await expectLater(
+        find.byKey(const ValueKey('nav')),
+        matchesGoldenFile('goldens/wave_nav_alerts_${c.$1.toInt()}_x${c.$2}.png'),
       );
       await t.binding.setSurfaceSize(null);
       sem.dispose();

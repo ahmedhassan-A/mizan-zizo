@@ -20,7 +20,10 @@ class WaveNav extends StatelessWidget {
   final int unreadAlerts;
 
   /// هامش طرفي: القوس المحيط بالأيقونة النشطة يبقى كاملًا حتى في التبويب الأول والأخير (لا قص عند زوايا الكبسولة).
-  static const double endInset = 34;
+  static const double maxEndInset = 34;
+
+  /// أصغر عرض لمنطقة اللمس (48).
+  static const double minTap = 48;
 
   static const tabs = [
     (icon: Icons.home_outlined, activeIcon: Icons.home, label: 'الرئيسية'),
@@ -73,27 +76,47 @@ class WaveNav extends StatelessWidget {
           clipBehavior: Clip.antiAlias,
           child: LayoutBuilder(
             builder: (context, constraints) {
+              // الهوامش الطرفية تتقلص في الشاشة الضيقة كي لا ينزل عرض اللمس عن 48.
+              final endInset =
+                  ((constraints.maxWidth - tabs.length * minTap) / 2).clamp(
+                    8.0,
+                    maxEndInset,
+                  );
               final tabWidth =
                   (constraints.maxWidth - 2 * endInset) / tabs.length;
               // تخطيط متكيّف: إن لم تتسع كل التسميات بعرض التبويب (خط كبير أو شاشة ضيقة)
               // تظهر تسمية التبويب النشط وحدها بحجمها الكامل، وتبقى تسميات الباقين
               // في Semantics (قارئ الشاشة) والأيقونات في صف واحد.
               final scaler = MediaQuery.textScalerOf(context);
-              final compact = tabs.any((t) {
-                final tp = TextPainter(
-                  text: TextSpan(
-                    text: t.label,
-                    style: DefaultTextStyle.of(context).style.copyWith(
-                        fontSize: 12,
-                        height: 1.2,
-                      ),
-                  ),
-                  textDirection: TextDirection.rtl,
-                  textScaler: scaler,
-                  maxLines: 1,
-                )..layout();
-                  return tp.width > tabWidth - 6;
-              });
+              final textStyle = DefaultTextStyle.of(context).style
+                  .copyWith(fontSize: 12, height: 1.2);
+              double labelWidth(String l) => (TextPainter(
+                text: TextSpan(text: l, style: textStyle),
+                textDirection: TextDirection.rtl,
+                textScaler: scaler,
+                maxLines: 1,
+              )..layout()).width;
+              final compact = tabs.any(
+                (t) => labelWidth(t.label) > tabWidth - 6,
+              );
+              // نصف عرض القوس: يحيط بتسمية النشط كاملة، ولا يتجاوز المتاح من طرف الشريط.
+              final fromRight = endInset + tabWidth * (currentIndex + 0.5);
+              final fromLeft = constraints.maxWidth - fromRight;
+              final edgeRoom =
+                  (fromRight < fromLeft ? fromRight : fromLeft) - 6;
+              final activeLabelW = compact
+                  ? labelWidth(tabs[currentIndex].label)
+                        .clamp(0.0, (2 * (edgeRoom - 24)).clamp(20.0, 400.0))
+                  : tabWidth;
+              final half = compact
+                  ? (activeLabelW / 2 + 26).clamp(
+                      tabWidth * 0.74,
+                      edgeRoom < tabWidth * 0.74 ? tabWidth * 0.74 : edgeRoom,
+                    )
+                  : (labelWidth(tabs[currentIndex].label) / 2 + 18).clamp(
+                      tabWidth * 0.74,
+                      tabWidth * 1.2,
+                    );
               return Stack(
                 children: [
                   // التلّة الذهبية المنزلقة تحت التبويب النشط.
@@ -107,12 +130,15 @@ class WaveNav extends StatelessWidget {
                     height: barH,
                     child: IgnorePointer(
                       child: CustomPaint(
-                        painter: _BumpPainter(color: MizanPalette.dark.navGold),
+                        painter: _BumpPainter(
+                          color: MizanPalette.dark.navGold,
+                          half: half,
+                        ),
                       ),
                     ),
                   ),
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: endInset),
+                    padding: EdgeInsets.symmetric(horizontal: endInset),
                     child: Row(
                       children: [
                         for (var i = 0; i < tabs.length; i++)
@@ -128,6 +154,7 @@ class WaveNav extends StatelessWidget {
                               compact: compact,
                               barH: barH,
                               tabWidth: tabWidth,
+                              labelMaxWidth: activeLabelW,
                               onTap: () => onTap(i),
                             ),
                           ),
@@ -153,6 +180,7 @@ class _WaveTab extends StatelessWidget {
     required this.reduceMotion,
     required this.compact,
     required this.tabWidth,
+    required this.labelMaxWidth,
     required this.barH,
     required this.onTap,
   });
@@ -161,6 +189,7 @@ class _WaveTab extends StatelessWidget {
   final bool compact;
   final double barH;
   final double tabWidth;
+  final double labelMaxWidth;
   final IconData icon;
   final String label;
   final bool active;
@@ -231,7 +260,8 @@ class _WaveTab extends StatelessWidget {
                   width: tabWidth,
                   height: MediaQuery.textScalerOf(context).scale(12) * 1.2,
                   child: OverflowBox(
-                    maxWidth: compact ? tabWidth * 1.4 : tabWidth,
+                    minWidth: 0,
+                    maxWidth: compact ? labelMaxWidth : tabWidth,
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
                       child: Text(
@@ -263,16 +293,16 @@ class _WaveTab extends StatelessWidget {
 /// يرتفع في قوس جرسي شبه كامل الارتفاع يحيط بأيقونة التبويب النشط واسمه، بتوهج ناعم وتدرج داخلي.
 /// اللون ذهب ميزان لا الأحمر. الخط يمتد خارج حدود التبويب ويُقص بزوايا الكبسولة.
 class _BumpPainter extends CustomPainter {
-  _BumpPainter({required this.color});
+  _BumpPainter({required this.color, required this.half});
 
   final Color color;
+  final double half;
 
   @override
   void paint(Canvas canvas, Size size) {
     final base = size.height - 1.5;
     final top = 4.0;
     final c = size.width / 2;
-    final half = size.width * 0.74;
     final far = size.width * 8;
 
     final contour = Path()
@@ -316,5 +346,6 @@ class _BumpPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_BumpPainter old) => old.color != color;
+  bool shouldRepaint(_BumpPainter old) =>
+      old.color != color || old.half != half;
 }
