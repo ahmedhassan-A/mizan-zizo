@@ -44,6 +44,49 @@ class Bag {
   }
 }
 
+/// هدف ادخار بالوزن (19.3): معدن ووزن مستهدف بالجرام، اسم اختياري.
+/// لا تاريخ مستهدف ولا عائد متوقع — بالتصميم.
+class Goal {
+  Goal({
+    required this.id,
+    required this.metal,
+    required this.targetGrams,
+    this.name = '',
+  });
+
+  final String id;
+
+  /// 'GOLD' أو 'SILVER' — الهدف على المعدن لا على عيار بعينه.
+  final String metal;
+  final Decimal targetGrams;
+  final String name;
+}
+
+/// عملية بيع مسجلة (19.7): تُخزن محسوبة بالكامل (تكلفة وربح محقق) لحظة البيع.
+class Sale {
+  Sale({
+    required this.id,
+    required this.bagId,
+    required this.assetCode,
+    required this.soldGrams,
+    required this.grossEgp,
+    required this.costBasisEgp,
+    required this.realizedProfitEgp,
+    required this.soldAt,
+    Decimal? feesEgp,
+  }) : feesEgp = feesEgp ?? Decimal.zero;
+
+  final String id;
+  final String bagId;
+  final String assetCode;
+  final Decimal soldGrams;
+  final Decimal grossEgp;
+  final Decimal feesEgp;
+  final Decimal costBasisEgp;
+  final Decimal realizedProfitEgp;
+  final DateTime soldAt;
+}
+
 /// مخزن المحفظة المحلي على SQLite (لا shared_preferences لسجلات مالية):
 /// معاملات ذرية، قيود سلامة CHECK على المدخلات، وWAL للاتساق عند الإيقاف المفاجئ.
 /// المزامنة مع سوبا بيز لاحقًا فوق نفس المخطط بعد قرار المالك.
@@ -84,7 +127,33 @@ class PortfolioDb {
         )
       ''')
       ..execute(
-          'CREATE INDEX IF NOT EXISTS idx_bags_bought_at ON bags (bought_at)');
+          'CREATE INDEX IF NOT EXISTS idx_bags_bought_at ON bags (bought_at)')
+      ..execute('''
+        CREATE TABLE IF NOT EXISTS goals (
+          id TEXT PRIMARY KEY,
+          metal TEXT NOT NULL CHECK (metal IN ('GOLD','SILVER')),
+          target_grams TEXT NOT NULL CHECK (CAST(target_grams AS REAL) > 0),
+          name TEXT NOT NULL DEFAULT '',
+          created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+          updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+        )
+      ''')
+      ..execute('''
+        CREATE TABLE IF NOT EXISTS sales (
+          id TEXT PRIMARY KEY,
+          bag_id TEXT NOT NULL,
+          asset_code TEXT NOT NULL CHECK (asset_code IN ('GOLD_24','GOLD_22','GOLD_21','GOLD_18','GOLD_14','SILVER_999','SILVER_925','SILVER_800')),
+          sold_grams TEXT NOT NULL CHECK (CAST(sold_grams AS REAL) > 0),
+          gross_egp TEXT NOT NULL CHECK (CAST(gross_egp AS REAL) >= 0),
+          fees_egp TEXT NOT NULL DEFAULT '0' CHECK (CAST(fees_egp AS REAL) >= 0),
+          cost_basis_egp TEXT NOT NULL,
+          realized_profit_egp TEXT NOT NULL,
+          sold_at TEXT NOT NULL,
+          created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+        )
+      ''')
+      ..execute(
+          'CREATE INDEX IF NOT EXISTS idx_sales_sold_at ON sales (sold_at)');
   }
 
   List<Bag> loadAll() => _db
@@ -131,6 +200,103 @@ class PortfolioDb {
       final changed = _db.updatedRows > 0;
       _db.execute('COMMIT');
       return changed;
+    } catch (_) {
+      _db.execute('ROLLBACK');
+      rethrow;
+    }
+  }
+
+  // — الأهداف (19.3) —
+
+  List<Goal> loadGoals() => _db
+      .select('SELECT * FROM goals ORDER BY rowid')
+      .map((r) => Goal(
+            id: r['id'] as String,
+            metal: r['metal'] as String,
+            targetGrams: Decimal.parse(r['target_grams'] as String),
+            name: r['name'] as String,
+          ))
+      .toList(growable: false);
+
+  void upsertGoal(Goal goal) {
+    _db.execute('BEGIN IMMEDIATE');
+    try {
+      _db.execute(
+        '''INSERT INTO goals (id, metal, target_grams, name, updated_at)
+           VALUES (?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+           ON CONFLICT(id) DO UPDATE SET
+             metal = excluded.metal,
+             target_grams = excluded.target_grams,
+             name = excluded.name,
+             updated_at = excluded.updated_at''',
+        [goal.id, goal.metal, goal.targetGrams.toString(), goal.name],
+      );
+      _db.execute('COMMIT');
+    } catch (_) {
+      _db.execute('ROLLBACK');
+      rethrow;
+    }
+  }
+
+  bool removeGoal(String id) {
+    _db.execute('BEGIN IMMEDIATE');
+    try {
+      _db.execute('DELETE FROM goals WHERE id = ?', [id]);
+      final changed = _db.updatedRows > 0;
+      _db.execute('COMMIT');
+      return changed;
+    } catch (_) {
+      _db.execute('ROLLBACK');
+      rethrow;
+    }
+  }
+
+  // — عمليات البيع (19.7) —
+
+  List<Sale> loadSales() => _db
+      .select('SELECT * FROM sales ORDER BY sold_at DESC, rowid DESC')
+      .map((r) => Sale(
+            id: r['id'] as String,
+            bagId: r['bag_id'] as String,
+            assetCode: r['asset_code'] as String,
+            soldGrams: Decimal.parse(r['sold_grams'] as String),
+            grossEgp: Decimal.parse(r['gross_egp'] as String),
+            feesEgp: Decimal.parse(r['fees_egp'] as String),
+            costBasisEgp: Decimal.parse(r['cost_basis_egp'] as String),
+            realizedProfitEgp: Decimal.parse(r['realized_profit_egp'] as String),
+            soldAt: DateTime.parse(r['sold_at'] as String),
+          ))
+      .toList(growable: false);
+
+  /// تسجيل بيع ذري: يُدخل العملية ويحدّث وزن القطعة أو يحذفها عند البيع الكلي،
+  /// في معاملة واحدة — لا يُسجَّل بيع بلا أثره على القطعة ولا العكس.
+  void applySale(Sale sale, {Decimal? remainingGrams}) {
+    _db.execute('BEGIN IMMEDIATE');
+    try {
+      _db.execute(
+        '''INSERT INTO sales (id, bag_id, asset_code, sold_grams, gross_egp, fees_egp, cost_basis_egp, realized_profit_egp, sold_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)''',
+        [
+          sale.id,
+          sale.bagId,
+          sale.assetCode,
+          sale.soldGrams.toString(),
+          sale.grossEgp.toString(),
+          sale.feesEgp.toString(),
+          sale.costBasisEgp.toString(),
+          sale.realizedProfitEgp.toString(),
+          sale.soldAt.toUtc().toIso8601String(),
+        ],
+      );
+      if (remainingGrams == null) {
+        _db.execute('DELETE FROM bags WHERE id = ?', [sale.bagId]);
+      } else {
+        _db.execute(
+          "UPDATE bags SET weight_grams = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?",
+          [remainingGrams.toString(), sale.bagId],
+        );
+      }
+      _db.execute('COMMIT');
     } catch (_) {
       _db.execute('ROLLBACK');
       rethrow;

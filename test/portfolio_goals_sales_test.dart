@@ -1,0 +1,125 @@
+import 'package:decimal/decimal.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mizan/src/data/portfolio_db.dart';
+import 'package:mizan/src/engines/sale_engine.dart';
+import 'package:sqlite3/sqlite3.dart';
+
+/// جداول الأهداف والمبيعات (19.3 و19.7): قيود السلامة، الذرية، والترتيب.
+void main() {
+  late PortfolioDb db;
+  setUp(() => db = PortfolioDb.openAt(':memory:'));
+  tearDown(() => db.close());
+
+  Bag bag(String id, String grams) => Bag(
+        id: id,
+        assetCode: 'GOLD_21',
+        weightGrams: Decimal.parse(grams),
+        paidEgpPerGram: Decimal.parse('3000'),
+        makingPaidEgp: Decimal.parse('500'),
+        boughtAt: DateTime.utc(2026, 10, 1),
+      );
+
+  group('الأهداف', () {
+    test('حفظ واسترجاع وتحديث وحذف', () {
+      db.upsertGoal(Goal(id: 'g1', metal: 'GOLD', targetGrams: Decimal.parse('100'), name: 'جهاز'));
+      db.upsertGoal(Goal(id: 'g2', metal: 'SILVER', targetGrams: Decimal.parse('500')));
+      expect(db.loadGoals().length, 2);
+
+      db.upsertGoal(Goal(id: 'g1', metal: 'GOLD', targetGrams: Decimal.parse('120'), name: 'جهاز'));
+      expect(db.loadGoals().length, 2);
+      expect(db.loadGoals().first.targetGrams, Decimal.parse('120'));
+
+      expect(db.removeGoal('g2'), isTrue);
+      expect(db.loadGoals().length, 1);
+    });
+
+    test('قيد السلامة يرفض معدنًا غير معروف أو وزنًا سالبًا', () {
+      expect(
+        () => db.upsertGoal(Goal(id: 'g1', metal: 'PLATINUM', targetGrams: Decimal.parse('10'))),
+        throwsA(isA<SqliteException>()),
+      );
+      expect(
+        () => db.upsertGoal(Goal(id: 'g1', metal: 'GOLD', targetGrams: Decimal.parse('-1'))),
+        throwsA(isA<SqliteException>()),
+      );
+      expect(db.loadGoals(), isEmpty);
+    });
+  });
+
+  group('المبيعات', () {
+    test('بيع جزئي يحدث الوزن ويسجل العملية ذريًّا', () {
+      db.upsert(bag('b1', '50'));
+      const engine = SaleEngine();
+      final b = db.loadAll().single;
+      final comp = engine.sell(
+        holdingGrams: b.weightGrams,
+        unitCostEgpPerGram: b.paidEgpPerGram,
+        makingPaidEgp: b.makingPaidEgp,
+        soldGrams: Decimal.parse('20'),
+        grossEgp: Decimal.parse('75000'),
+      );
+      db.applySale(
+        Sale(
+          id: 's1',
+          bagId: b.id,
+          assetCode: b.assetCode,
+          soldGrams: Decimal.parse('20'),
+          grossEgp: comp.grossEgp,
+          feesEgp: comp.feesEgp,
+          costBasisEgp: comp.costBasisEgp,
+          realizedProfitEgp: comp.realizedProfitEgp,
+          soldAt: DateTime.utc(2026, 11, 20),
+        ),
+        remainingGrams: comp.remainingGrams,
+      );
+
+      expect(db.loadAll().single.weightGrams, Decimal.parse('30'));
+      final sale = db.loadSales().single;
+      expect(sale.realizedProfitEgp, comp.realizedProfitEgp);
+      // تكلفة الجرام مع نصيب المصنعية: (50×3000+500)/50 = 3010 → أساس 20 جم = 60,200
+      expect(sale.costBasisEgp, Decimal.parse('60200'));
+      // الربح: 75,000 − 60,200 = 14,800
+      expect(sale.realizedProfitEgp, Decimal.parse('14800'));
+    });
+
+    test('بيع كلي يحذف القطعة (remainingGrams غائب)', () {
+      db.upsert(bag('b1', '10'));
+      db.applySale(
+        Sale(
+          id: 's1',
+          bagId: 'b1',
+          assetCode: 'GOLD_21',
+          soldGrams: Decimal.parse('10'),
+          grossEgp: Decimal.parse('40000'),
+          costBasisEgp: Decimal.parse('30500'),
+          realizedProfitEgp: Decimal.parse('9500'),
+          soldAt: DateTime.utc(2026, 11, 20),
+        ),
+      );
+      expect(db.loadAll(), isEmpty);
+      expect(db.loadSales().length, 1);
+    });
+
+    test('قيد السلامة يرفض كمية مباعة سالبة أو صفرًا ويرجع المعاملة', () {
+      db.upsert(bag('b1', '10'));
+      expect(
+        () => db.applySale(
+          Sale(
+            id: 's1',
+            bagId: 'b1',
+            assetCode: 'GOLD_21',
+            soldGrams: Decimal.zero,
+            grossEgp: Decimal.parse('100'),
+            costBasisEgp: Decimal.zero,
+            realizedProfitEgp: Decimal.parse('100'),
+            soldAt: DateTime.utc(2026, 11, 20),
+          ),
+        ),
+        throwsA(isA<SqliteException>()),
+      );
+      // رجوع المعاملة: القطعة سليمة ولا عملية مسجلة
+      expect(db.loadAll().single.weightGrams, Decimal.parse('10'));
+      expect(db.loadSales(), isEmpty);
+    });
+  });
+}
