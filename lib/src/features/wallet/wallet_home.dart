@@ -159,6 +159,14 @@ class _WalletBodyState extends ConsumerState<_WalletBody> {
     }
     final pnl = total - totalCost;
 
+    // 19.7: الربح المحقق من المبيعات سطر صغير يميّزه عن ربح الورق.
+    final sales = ref.watch(salesProvider).value ?? const <Sale>[];
+    var realized = Decimal.zero;
+    for (final s0 in sales) {
+      realized += s0.realizedProfitEgp;
+    }
+    final hasRealized = sales.isNotEmpty;
+
     // لقطة يومية للملخص الأسبوعي (19.6): تخزين محلي صادق، بلا تاريخ مُصطنع.
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final db = await ref.read(portfolioDbProvider.future);
@@ -240,6 +248,14 @@ class _WalletBodyState extends ConsumerState<_WalletBody> {
               ),
             ),
           ),
+          if (hasRealized)
+            Padding(
+              padding: const EdgeInsets.only(top: MizanSpacing.x2, right: MizanSpacing.x2),
+              child: Text(
+                'ربح محقق من مبيعات: ${realized >= Decimal.zero ? '+' : ''}${format.egp(realized)} — غير الربح الورقي فوق',
+                style: TextStyle(color: p.muted, fontSize: MizanType.s12),
+              ),
+            ),
         ],
         const SizedBox(height: MizanSpacing.x3),
         Center(child: _buildDonut()),

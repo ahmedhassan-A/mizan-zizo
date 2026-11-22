@@ -1,3 +1,4 @@
+import 'package:decimal/decimal.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -10,18 +11,27 @@ class SettingsState {
   const SettingsState({
     this.themeMode = MizanThemeMode.dark,
     this.numerals = MizanNumerals.latn,
+    this.hideAmounts = false,
   });
 
   final MizanThemeMode themeMode;
   final MizanNumerals numerals;
 
-  SettingsState copyWith({MizanThemeMode? themeMode, MizanNumerals? numerals}) =>
-      SettingsState(themeMode: themeMode ?? this.themeMode, numerals: numerals ?? this.numerals);
+  /// إخفاء الأرقام الحساسة (19.5): وضع «إخفاء سريع» مستقل يستبدل المبالغ بنقاط.
+  final bool hideAmounts;
+
+  SettingsState copyWith({MizanThemeMode? themeMode, MizanNumerals? numerals, bool? hideAmounts}) =>
+      SettingsState(
+        themeMode: themeMode ?? this.themeMode,
+        numerals: numerals ?? this.numerals,
+        hideAmounts: hideAmounts ?? this.hideAmounts,
+      );
 }
 
 class SettingsController extends Notifier<SettingsState> {
   static const _kTheme = 'settings.theme';
   static const _kNumerals = 'settings.numerals';
+  static const _kHideAmounts = 'settings.hideAmounts';
 
   @override
   SettingsState build() {
@@ -36,6 +46,7 @@ class SettingsController extends Notifier<SettingsState> {
     state = SettingsState(
       themeMode: MizanThemeMode.values.asNameMap()[t] ?? MizanThemeMode.dark,
       numerals: n == 'arab' ? MizanNumerals.arab : MizanNumerals.latn,
+      hideAmounts: prefs.getBool(_kHideAmounts) ?? false,
     );
   }
 
@@ -43,6 +54,12 @@ class SettingsController extends Notifier<SettingsState> {
     state = state.copyWith(themeMode: mode);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_kTheme, mode.name);
+  }
+
+  Future<void> setHideAmounts(bool hide) async {
+    state = state.copyWith(hideAmounts: hide);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_kHideAmounts, hide);
   }
 
   Future<void> setNumerals(MizanNumerals numerals) async {
@@ -54,4 +71,15 @@ class SettingsController extends Notifier<SettingsState> {
 
 final settingsProvider = NotifierProvider<SettingsController, SettingsState>(SettingsController.new);
 
-final formatProvider = Provider<MizanFormat>((ref) => MizanFormat(ref.watch(settingsProvider).numerals));
+/// صيغة تُخفي كل الأرقام الحساسة (وضع «إخفاء سريع» 19.5).
+class MaskedFormat extends MizanFormat {
+  MaskedFormat(super.numerals);
+
+  @override
+  String number(Decimal value, {int? decimals, bool alwaysSign = false}) => '•••';
+}
+
+final formatProvider = Provider<MizanFormat>((ref) {
+  final s = ref.watch(settingsProvider);
+  return s.hideAmounts ? MaskedFormat(s.numerals) : MizanFormat(s.numerals);
+});
