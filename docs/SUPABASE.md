@@ -22,7 +22,7 @@ The default Supabase mailer sends a **link**, not a code, and templates cannot b
 Status:
 - Tested: forgot screen (neutral reply, failure message), reset screen (short/mismatch rejected, success signs in, no-session state) with a fake gateway.
 - **Not verified**: the link actually returning to the app on Android/iOS (URL scheme is declared in AndroidManifest.xml and Info.plist but no native build was run); real email delivery.
-- To do in the dashboard (Authentication, URL Configuration): add `app.mizan.mizan://reset-callback` to Redirect URLs. Without it the link falls back to the Site URL.
+- Dashboard (dev project): `app.mizan.mizan://reset-callback` is in Redirect URLs (added; Site URL is still the default localhost). Whether the link then opens the app is unverified.
 - Default mailer: only delivers to project team addresses and is capped at about 2 messages per hour, so real users get no reset email until custom SMTP is set up.
 
 ### Free custom SMTP feasibility (researched, nothing created)
@@ -32,3 +32,11 @@ Status:
 
 ## Sync tests
 `test/live_sync_test.dart` is skipped unless SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, TEST_A_EMAIL, TEST_B_EMAIL and TEST_PASSWORD_FILE are set. Create two users in the dashboard (Auth, Add user, Auto confirm, address ending @example.invalid), run it, then delete the users (their rows go with them).
+
+
+## Isolation checks (rerun after migrations 0003/0004, dev project)
+- `supabase/tests/live_session_check.py`: two real sessions over HTTP on every table (direct insert/read/update/delete, forged owner_id, same-id collision, anon). 70/70 passed.
+- `supabase/tests/live_sync_isolation_check.py`: sync RPCs and tombstones. anon denied on sync_pull/sync_push and trigger functions not callable by anon or authenticated; forged owner_id/rev inside rows and at top level ignored; B cannot update/delete/read A's rows or tombstones through the RPC; stale or missing base_rev never writes; snapshot tables insert-only; tombstones cannot be written directly; sequence usable by authenticated (empty push and inserts succeed). 32/32 passed.
+- Not rerun this round: `rls_check_all.sql` in the SQL editor (the HTTP checks above cover the same operations with real sessions).
+- Test users were created with the dashboard (reserved domain, confirmed by SQL), then deleted; bags, sales, goals, alerts, zakat and tombstones verified at 0.
+- Known and accepted: a user can set `rev` on their own rows directly; this only affects their own rows' compare-and-swap, never another user's.
