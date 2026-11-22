@@ -42,7 +42,7 @@ class ZakatPaperPreview extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(MizanSpacing.x4),
       color: const Color(0xFFFFFFFF),
-      child: DefaultTextStyle(
+      child: DefaultTextStyle.merge(
         style: const TextStyle(color: ink, fontSize: 12, height: 1.5),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
