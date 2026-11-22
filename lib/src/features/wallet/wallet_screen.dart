@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/auth_state.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
+import 'wallet_home.dart';
 
 /// المحفظة (7.4): خلف حساب بقرار المالك المحسوم (19.1) —
 /// لا كتابة محلية للضيف في البيانات الشخصية. الربط بسوبا بيز قيد التجهيز.
@@ -14,7 +15,6 @@ class WalletScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final auth = ref.watch(authProvider);
-    final p = context.palette;
 
     if (auth.isGuest) {
       return _LoginGate(
@@ -25,10 +25,7 @@ class WalletScreen extends ConsumerWidget {
       );
     }
 
-    // تُبنى شاشة المحفظة الكاملة مع تفعيل الحسابات.
-    return Center(
-      child: Text('المحفظة', style: TextStyle(color: p.muted)),
-    );
+    return const WalletHome();
   }
 }
 

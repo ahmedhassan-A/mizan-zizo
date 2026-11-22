@@ -11,7 +11,7 @@ class WalletCsvExport {
   static const List<String> headers = [
     'id',
     'weight_grams',
-    'karat',
+    'asset_code',
     'paid_egp_per_gram',
     'making_paid_egp',
     'bought_at',
@@ -25,9 +25,9 @@ class WalletCsvExport {
       sb.writeln([
         _cell(b.id),
         _num(b.weightGrams),
-        b.karat.toString(),
+        b.assetCode,
         _num(b.paidEgpPerGram),
-        _num(Decimal.zero),
+        _num(b.makingPaidEgp),
         b.boughtAt.toUtc().toIso8601String(),
         _cell(b.note),
       ].join(','));

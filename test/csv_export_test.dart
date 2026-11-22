@@ -7,7 +7,7 @@ void main() {
   Bag bag({String id = 'b1', String note = ''}) => Bag(
         id: id,
         weightGrams: Decimal.parse('21.5'),
-        karat: 21,
+        assetCode: 'GOLD_21',
         paidEgpPerGram: Decimal.parse('3600.75'),
         boughtAt: DateTime.utc(2026, 11, 1),
         note: note,
@@ -15,7 +15,7 @@ void main() {
 
   test('يبدأ بـ BOM وترويسات إنجليزية', () {
     final out = WalletCsvExport().export([bag()]);
-    expect(out.startsWith('﻿id,weight_grams,karat,'), isTrue);
+    expect(out.startsWith('﻿id,weight_grams,asset_code,'), isTrue);
   });
 
   test('يحصن الخلايا ضد حقن المعادلات', () {

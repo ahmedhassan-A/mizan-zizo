@@ -9,17 +9,17 @@ void main() {
   setUp(() => db = PortfolioDb.openAt(':memory:'));
   tearDown(() => db.close());
 
-  Bag bag(String id, {String weight = '21.5', int karat = 21, String paid = '3600.75'}) => Bag(
+  Bag bag(String id, {String weight = '21.5', String asset = 'GOLD_21', String paid = '3600.75'}) => Bag(
         id: id,
+        assetCode: asset,
         weightGrams: Decimal.parse(weight),
-        karat: karat,
         paidEgpPerGram: Decimal.parse(paid),
         boughtAt: DateTime.utc(2026, 11, 1),
       );
 
   test('حفظ واسترجاع بلا فقد دقة عشرية', () {
     db.upsert(bag('b1', weight: '21.5', paid: '3600.75'));
-    db.upsert(bag('b2', weight: '10', karat: 24, paid: '4180'));
+    db.upsert(bag('b2', weight: '10', asset: 'GOLD_24', paid: '4180'));
     final all = db.loadAll();
     expect(all.length, 2);
     final b1 = all.firstWhere((b) => b.id == 'b1');
@@ -41,8 +41,13 @@ void main() {
     expect(db.count, 0); // رُجعت المعاملة، لم يُكتب شيء جزئي
   });
 
-  test('قيد السلامة يرفض عيارًا غير معروف', () {
-    expect(() => db.upsert(bag('bad', karat: 20)), throwsA(isA<SqliteException>()));
+  test('قيد السلامة يرفض أصلًا خارج الكتالوج', () {
+    expect(() => db.upsert(bag('bad', asset: 'PLATINUM')), throwsA(isA<SqliteException>()));
+  });
+
+  test('الخالص يحسب بمعامل النقاء للفضة', () {
+    db.upsert(bag('s1', weight: '100', asset: 'SILVER_925'));
+    expect(db.loadAll().single.pureGrams, Decimal.parse('92.5'));
   });
 
   test('الحذف يخبر إن كان المعرف موجودًا', () {
