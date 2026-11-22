@@ -42,7 +42,8 @@ Status:
 - Direct `rev` writes: tested live. Updates already bump rev (trigger from 0003). Direct INSERT with a chosen rev WAS possible (3 live checks failed) and is fixed by `0005_force_rev_on_insert.sql` (applied to the dev project; 45/45 live checks pass after). nextval/setval/currval are not reachable by anon or authenticated over REST.
 - Live two-device regression (status: NOT REPRODUCED, cause of the earlier failure unidentified): after 0005 the live test once failed at its first pull assertion (second device pulled 1 new row, expected 2) on accounts used by earlier aborted runs. On two brand-new isolated users (created by SQL in the dev project, auto-confirmed, reserved non-deliverable addresses) `test/live_sync_test.dart` passed on the first run and again on an immediate re-run with the same users. All test users and data were removed afterwards (0 users, bags, goals, sales, tombstones). Likely contributor is leftover state from the aborted runs (not proven; those accounts were deleted before it could be inspected). No 'safe sync' claim: the original failure was never explained, so it stays open until a failure with state capture either reproduces or is ruled out.
 
-## فحص مسار المرسل للبريد (2026-11-23، بحث فقط)
-- لم يُعثر في ذاكرة المالك ولا في بريده المتزامن على نطاق يملكه أو مزوّد نطاق/DNS. لم يُنشأ أي حساب ولم يُرسل أي بريد.
-- بلا نطاق موثّق لا يصلح مرسل مجاني للإنتاج (متطلبات Gmail/Yahoo للمرسلين، انظر روابط Brevo أعلاه)، واستعمال Gmail المالك كمرسل للتطبيق ممنوع بلا تفويض صريح.
-- يبقى قرار المالك: نطاق (له تكلفة) أو بديل. لا التزام ماليًّا دون موافقته. حتى ذلك الحين التسجيل ببريد حقيقي مؤجل ولا يُدّعى أن رابط الاستعادة يعمل من طرف لطرف.
+## فحص مسار المرسل للبريد (2026-11-23، بحث فقط، غير مكتمل)
+- المفحوص: ذاكرة المالك وبريده المتزامن (بحث نصي محدود) لم يُظهرا نطاقًا أو مزوّد نطاق/DNS. هذا لا يثبت عدم وجود نطاق أو حساب يملكه، فملكية النطاق **غير محسومة**.
+- المتحقق منه من مصادر المزوّدين المذكورة أعلاه (Brevo وResend فقط): شروطهم وحدودهم كما وُثّقت. لم تُفحص مزودات أخرى ولا مسارات بديلة، فتغطية المسارات **ناقصة** ولا تُقدَّم قائمة الخيارات كاملة.
+- لم يُنشأ حساب ولم يُرسل بريد، ولا يُستعمل Gmail المالك مرسلًا للتطبيق بلا تفويض صريح. نطاق التوثيق (تسجيل ببريد) لم يتغيّر.
+- الحالة: إعداد مرسل/نطاق غير محسوم، غير عاجل، ينتظر سؤال المالك وفحصًا أوسع قبل أي قرار أو تكلفة.
