@@ -39,6 +39,8 @@ void main() {
       goldGramPriceByKarat: goldPrices,
       silverGramPriceByPurity: silverPrices);
 
+  String fmt(Decimal v) => format.egp(v, decimals: v == v.floor() ? 0 : 2);
+
   ZakatInputs scaled(Decimal k) => ZakatInputs(
         goldGramsByKarat: {21: Decimal.parse('100') * k, 18: Decimal.parse('10.5') * k},
         silverGramsByPurity: {925: Decimal.parse('200') * k},
@@ -71,11 +73,12 @@ void main() {
     expect(text, contains('ذهب عيار 18: 10.50 جم'));
     expect(text, contains('فضة نقاء 925: 200.00 جم'));
     expect(text, contains('نقد: 50,000 ج'));
-    expect(text, contains('ذهب خالص: ${format.number(r.gold.pureGrams, decimals: 2)} جم (${format.egp(r.gold.valueEgp)})'));
-    expect(text, contains(format.egp(r.totalWealthEgp)));
-    expect(text, contains(format.egp(r.nisabValueEgp)));
-    expect(text, contains(format.egp(r.zakatableEgp)));
-    expect(text, contains(format.egp(r.dueEgp)));
+    expect(text, contains('ذهب خالص: ${format.number(r.gold.pureGrams, decimals: 2)} جم (${fmt(r.gold.valueEgp)})'));
+    expect(text, contains(fmt(r.totalWealthEgp)));
+    expect(text, contains(fmt(r.nisabValueEgp)));
+    expect(text, contains(fmt(r.zakatableEgp)));
+    expect(text, contains('الزكاة المستحقة (٢٫٥٪): 9,537.50 ج'));
+    expect(text, isNot(contains('9,538')));
     expect(text, contains('تاريخ التقرير: 2026/11/22'));
     expect(text, contains('لقطة الأسعار: بيانات تجريبية — 2026/11/22، الساعة 12:30'));
     // لا رقم من نتيجة مخالفة للمدخلات: 96.50 كان من كائن مركب يدويًّا.
