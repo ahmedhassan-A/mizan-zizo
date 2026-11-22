@@ -139,7 +139,7 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'أرقام من التاريخ المسجل، ماضٍ مش توقع — من غير «كان الأفضل» ولا توصية',
+                      'أرقام من التاريخ المسجل، ماضٍ مش توقع — من غير «كان الأفضل» ولا توصية\nالتاريخ محفوظ على جهازك بس: مش بيتنسخ احتياطيًّا ومش بيتزامن مع أجهزة تانية، وبيبدأ من أول مرة شغّلت فيها التطبيق.',
                       style: TextStyle(color: p.muted, fontSize: MizanType.s12),
                     ),
                   ),

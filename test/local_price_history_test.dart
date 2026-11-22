@@ -80,6 +80,39 @@ void main() {
     addTearDown(c2.dispose);
     expect((await c2.read(priceBoardProvider.future))['GOLD_21'], isNotNull);
   });
+
+  group('حدود اليوم المحلي (القاهرة)', () {
+    // يومان بإزاحتين: شتاء +2، صيف +3 (الإزاحة تُحقن؛ الإنتاج يأخذها من نظام الجهاز).
+    for (final off in [2, 3]) {
+      test('منتصف الليل بتوقيت القاهرة +$off: ٢٢:٣٠/٢١:٣٠ UTC هو بعد منتصف الليل محليًّا', () async {
+        final h = LocalPriceHistory.openAt(':memory:', offsetFor: (_) => Duration(hours: off));
+        // لحظة المصدر: 00:30 محليًّا يوم 23، أي (24-off+0:30) UTC من يوم 22.
+        final at = DateTime.utc(2026, 11, 22, 24 - off, 30);
+        mizanClock = () => at.add(const Duration(minutes: 1));
+        addTearDown(() => mizanClock = () => DateTime.utc(2026, 11, 22, 15));
+        h.record(board(spot(at: at)), now: at.add(const Duration(minutes: 1)));
+        expect(await h.priceOn('GOLD_21', DateTime(2026, 11, 23)), isNotNull, reason: 'اليوم المحلي 23');
+        expect(await h.priceOn('GOLD_21', DateTime(2026, 11, 22)), isNull, reason: 'ليس 22 (يوم UTC)');
+        // قبل منتصف الليل المحلي بدقيقة يخص يوم 22.
+        final before = DateTime.utc(2026, 11, 22, 24 - off - 1, 59);
+        mizanClock = () => before.add(const Duration(minutes: 1));
+        h.record(board(spot(at: before)), now: before.add(const Duration(minutes: 1)));
+        expect(await h.priceOn('GOLD_21', DateTime(2026, 11, 22)), isNotNull);
+      });
+    }
+
+    test('لحظة المصدر الأصلية والإزاحة والعملة والوحدة محفوظة صراحة', () async {
+      final h = LocalPriceHistory.openAt(':memory:', offsetFor: (_) => const Duration(hours: 2));
+      final at = mizanNow().toUtc();
+      h.record(board(spot(at: at)));
+      final d = await h.priceOn('GOLD_21', at.add(const Duration(hours: 2)));
+      expect(d!.capturedAt.toUtc(), at);
+      final rows = h.debugRows();
+      expect(rows.first['currency'], 'EGP');
+      expect(rows.first['unit'], 'gram');
+      expect(rows.first['utc_offset_min'], 120);
+    });
+  });
 }
 
 class _Fixed implements SpotProvider {

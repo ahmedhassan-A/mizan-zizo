@@ -10,31 +10,39 @@ import 'price_history.dart';
 ///
 /// ما يُسجَّل: لقطة حية «عالمي» فقط، طازجة (حتى 15 دقيقة)، بطابع مصدر غير مستقبلي
 /// (ضمن [kMaxClockSkew])، لأصول بسعر جرام. لا تجريبي ولا قديم ولا مخترع ولا تعبئة رجعية.
-/// اليوم = تاريخ UTC لوقت التقاط المصدر، وتبقى آخر لقطة طازجة في اليوم. السجل يبدأ
+/// اليوم = اليوم التقويمي المحلي للجهاز وقت التقاط المصدر (تاريخ يختاره المستخدم في المنتقي
+/// يطابق نفس اليوم؛ مصر بتوقيتها الصيفي والشتوي يحسبه نظام الجهاز). يُخزَّن معه لحظة المصدر
+/// الأصلية (UTC) وإزاحة التوقيت المستخدمة والعملة والوحدة صراحةً. تبقى آخر لقطة طازجة في اليوم. السجل يبدأ
 /// من أول تشغيل على هذا الجهاز؛ ما قبله «مفيش بيانات». هو في ملف مستقل عن قاعدة المحفظة
 /// فلا يتأثر بالمالك ولا بالنسخ الاحتياطي ولا بالمزامنة.
 class LocalPriceHistory implements PriceHistorySource {
-  LocalPriceHistory._(this._db);
+  LocalPriceHistory._(this._db, this._offsetFor);
 
   final Database _db;
+  final Duration Function(DateTime utc) _offsetFor;
 
-  static LocalPriceHistory openAt(String path) {
+  /// [offsetFor]: إزاحة التوقيت المحلي عند لحظة معينة؛ الافتراضي توقيت الجهاز الفعلي.
+  static LocalPriceHistory openAt(String path, {Duration Function(DateTime utc)? offsetFor}) {
     final db = path == ':memory:' ? sqlite3.openInMemory() : sqlite3.open(path);
     db.execute('''
       CREATE TABLE IF NOT EXISTS price_snapshots (
         asset_code TEXT NOT NULL,
         day TEXT NOT NULL,
         price TEXT NOT NULL,
+        currency TEXT NOT NULL,
+        unit TEXT NOT NULL,
+        utc_offset_min INTEGER NOT NULL,
         stamp TEXT NOT NULL,
         captured_at TEXT NOT NULL,
         fx_as_of TEXT,
         PRIMARY KEY (asset_code, day)
       )''');
-    return LocalPriceHistory._(db);
+    return LocalPriceHistory._(db, offsetFor ?? (u) => u.toLocal().timeZoneOffset);
   }
 
+  /// اليوم المحلي لتاريخ مثبَّت على الحائط (سنة/شهر/يوم) كما اختاره المستخدم.
   static String dayKey(DateTime d) {
-    final u = d.toUtc();
+    final u = DateTime.utc(d.year, d.month, d.day);
     return '${u.year.toString().padLeft(4, '0')}-${u.month.toString().padLeft(2, '0')}-${u.day.toString().padLeft(2, '0')}';
   }
 
@@ -49,11 +57,12 @@ class LocalPriceHistory implements PriceHistorySource {
       if (q.stamp != SourceStamp.global || q.stale != StaleLevel.fresh) continue;
       final cap = q.capturedAt.toUtc();
       if (cap.isAfter(t.add(kMaxClockSkew))) continue;
-      final day = dayKey(cap);
+      final offset = _offsetFor(cap);
+      final day = dayKey(cap.add(offset));
       // لا نستبدل لقطة أحدث بأقدم.
       _db.execute('''
-        INSERT INTO price_snapshots (asset_code, day, price, stamp, captured_at, fx_as_of)
-        VALUES (?, ?, ?, ?, ?, ?)
+        INSERT INTO price_snapshots (asset_code, day, price, currency, unit, utc_offset_min, stamp, captured_at, fx_as_of)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(asset_code, day) DO UPDATE SET
           price = excluded.price, stamp = excluded.stamp,
           captured_at = excluded.captured_at, fx_as_of = excluded.fx_as_of
@@ -61,6 +70,9 @@ class LocalPriceHistory implements PriceHistorySource {
         q.asset.code,
         day,
         price.toString(),
+        'EGP',
+        'gram',
+        offset.inMinutes,
         q.stamp.name,
         cap.toIso8601String(),
         (q.fxAsOf ?? board.fxAsOf)?.toUtc().toIso8601String(),
@@ -74,16 +86,18 @@ class LocalPriceHistory implements PriceHistorySource {
   Future<DatedPrice?> priceOn(String assetCode, DateTime date) async {
     final r = _db.select(
       'SELECT * FROM price_snapshots WHERE asset_code = ? AND day = ?',
-      [assetCode, dayKey(DateTime.utc(date.year, date.month, date.day))],
+      [assetCode, dayKey(date)],
     );
     if (r.isEmpty) return null;
     final row = r.first;
     final price = Decimal.tryParse(row['price'] as String);
     final stamp = SourceStamp.values.where((s) => s.name == row['stamp']).firstOrNull;
     final cap = DateTime.tryParse(row['captured_at'] as String);
+    // الوحدة والعملة صريحتان: أي صف غير جنيه/جرام يُرفض بدل أن يُفسَّر.
+    if (row['currency'] != 'EGP' || row['unit'] != 'gram') return null;
     if (price == null || stamp != SourceStamp.global || cap == null) return null;
     return DatedPrice(
-      date: DateTime.utc(date.year, date.month, date.day),
+      date: DateTime(date.year, date.month, date.day),
       priceEgpPerGram: price,
       stamp: stamp!,
       capturedAt: cap,
@@ -100,8 +114,16 @@ class LocalPriceHistory implements PriceHistorySource {
     final a = r.first['a'] as String?;
     final b = r.first['b'] as String?;
     if (a == null || b == null) return null;
-    return (DateTime.parse(a), DateTime.parse(b));
+    DateTime ymd(String x) {
+      final d = DateTime.parse(x);
+      return DateTime(d.year, d.month, d.day);
+    }
+
+    return (ymd(a), ymd(b));
   }
+
+  /// للاختبارات فقط: الصفوف الخام.
+  List<Map<String, Object?>> debugRows() => _db.select('SELECT * FROM price_snapshots').map((r) => Map<String, Object?>.from(r)).toList();
 
   void close() => _db.close();
 }
