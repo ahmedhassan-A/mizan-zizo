@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'data/alerts_providers.dart';
 import 'data/settings.dart';
 import 'features/alerts/alerts_screen.dart';
 import 'features/auth/login_screen.dart';
@@ -27,6 +28,8 @@ class MizanApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(settingsProvider);
     final router = ref.watch(_routerProvider);
+    // يُبقي سلك تقييم التنبيهات حيًّا طوال عمر التطبيق (11.2).
+    ref.watch(alertEvaluationProvider);
     return MaterialApp.router(
       title: 'ميزان',
       debugShowCheckedModeBanner: false,

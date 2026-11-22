@@ -1,7 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../engines/alert_engine.dart';
+import 'alert_evaluator.dart';
 import 'alerts_db.dart';
+import 'pricing_service.dart';
 
 final alertsDbProvider = FutureProvider<AlertsDb>((ref) => AlertsDb.open());
 
@@ -54,4 +56,19 @@ final alertRulesProvider = AsyncNotifierProvider<AlertRulesController, List<Aler
 final alertEventsProvider = FutureProvider<List<AlertEvent>>((ref) async {
   final db = await ref.watch(alertsDbProvider.future);
   return db.loadEvents();
+});
+
+/// سلك التقييم (11.2): عند وصول لوحة أسعار جديدة تُقيَّم القواعد النشطة وتُسجل
+/// الأحداث، ثم تُحدَّث قائمة «اتفعلت». يُفعَّل من واجهة التطبيق الرئيسة حتى يظل
+/// حيًّا أثناء التشغيل. التجميد عند القِدم والتهدئة داخل المحرك النقي.
+final alertEvaluationProvider = Provider<void>((ref) {
+  ref.listen(priceBoardProvider, (prev, next) {
+    final board = next.value;
+    if (board == null || board.quotes.isEmpty) return;
+    Future(() async {
+      final db = await ref.read(alertsDbProvider.future);
+      final fired = AlertEvaluator(db).evaluateAll(board);
+      if (fired.isNotEmpty) ref.invalidate(alertEventsProvider);
+    });
+  });
 });
