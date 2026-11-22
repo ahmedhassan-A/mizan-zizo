@@ -13,6 +13,7 @@ import '../../pricing/models.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
 import '../widgets/mizan_widgets.dart';
+import 'zakat_share.dart';
 
 /// شاشة الزكاة (7.6): حساب لحظي بلا زر «احسب»، الأساس الشرعي ظاهر دائمًا.
 /// الضيف يحسب بلا حفظ (19.1)؛ الحفظ خلف حساب.
@@ -123,6 +124,29 @@ class _ZakatScreenState extends ConsumerState<ZakatScreen> {
                         style: TextStyle(color: p.faint, fontSize: MizanType.s12, height: 1.6),
                       ),
                       StampBadge(stamp: b.stamp, capturedAt: b.capturedAt),
+                      const SizedBox(height: MizanSpacing.x2),
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: result.totalWealthEgp > Decimal.zero
+                            ? TextButton.icon(
+                                onPressed: () => showZakatShareSheet(
+                                  context,
+                                  result: result,
+                                  stamp: b.stamp,
+                                  capturedAt: b.capturedAt,
+                                ),
+                                icon: Icon(Icons.share_outlined, size: 18, color: p.gold),
+                                label: Text('شارك النتيجة', style: TextStyle(color: p.gold)),
+                              )
+                            : Tooltip(
+                                message: 'احسب الأول',
+                                child: TextButton.icon(
+                                  onPressed: null,
+                                  icon: const Icon(Icons.share_outlined, size: 18),
+                                  label: const Text('شارك النتيجة'),
+                                ),
+                              ),
+                      ),
                     ],
                   ),
                 ),
