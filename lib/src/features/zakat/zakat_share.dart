@@ -105,7 +105,7 @@ class ZakatShareCard extends StatelessWidget {
           Text(kZakatShareBasisLine,
               style: TextStyle(color: p.faint, fontSize: MizanType.s12, height: 1.6)),
           const SizedBox(height: MizanSpacing.x2),
-          StampBadge(stamp: stamp, capturedAt: capturedAt, fxAsOf: fxAsOf),
+          StampBadge(stamp: stamp, capturedAt: capturedAt, fxAsOf: fxAsOf, now: date),
         ],
       ),
     );

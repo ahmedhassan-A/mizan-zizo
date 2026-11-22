@@ -81,7 +81,7 @@ void main() {
                     stamp: SourceStamp.global,
                     capturedAt: DateTime.utc(2026, 11, 22, 12, 0),
                     fxAsOf: DateTime.utc(2026, 11, 20),
-                    date: DateTime.utc(2026, 11, 22),
+                    date: DateTime.utc(2026, 11, 22, 15, 0),
                   ),
                   child: const Text('افتح'),
                 ),
