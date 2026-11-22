@@ -98,7 +98,20 @@ class _HeroCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    return Card(
+    // سطح متدرج هادئ بلمسة ذهبية خافتة في الزاوية (مرجع «Ember» بهوية ميزان)، يبقى النص بتباين كامل.
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(MizanRadii.lg),
+        border: Border.all(color: p.gold.withValues(alpha: 0.28)),
+        gradient: LinearGradient(
+          begin: AlignmentDirectional.topStart,
+          end: AlignmentDirectional.bottomEnd,
+          colors: [
+            Color.alphaBlend(p.gold.withValues(alpha: 0.10), p.surface),
+            p.surface,
+          ],
+        ),
+      ),
       child: Padding(
         padding: const EdgeInsets.all(MizanSpacing.x4),
         child: Column(
