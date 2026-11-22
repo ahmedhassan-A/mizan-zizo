@@ -38,6 +38,38 @@ void main() {
     expect(b.fxToEgp['SAR']!.toDouble(), closeTo(14.3616, 1e-9));
     expect(b.fxToEgp['EUR']!.toDouble(), closeTo(53.856 / 0.91024, 1e-6));
     expect(b.fxToEgp.keys.toSet(), {'EUR', 'SAR', 'GBP', 'AED', 'KWD'});
+    // العملات مرجعية يومية: يُسجَّل تاريخ أقدم سعر ولا يُنسب للحظة المعدن.
+    expect(b.fxAsOf, DateTime.utc(2026, 11, 22));
+  });
+
+  test('عملات أقدم من 5 أيام تُرفض ولا تُوسم حية', () async {
+    final old = _fx.replaceAll('2026-11-22', '2026-11-10').replaceAll('2026-11-23', '2026-11-10');
+    expect(() => LiveSpotProvider(get: fake(fx: old), now: () => _now).fetch(), throwsA(isA<SpotUnavailable>()));
+  });
+
+  test('429: يتوقف المصدر طوال مهلة الانتظار دون طلبات جديدة ثم يعود', () async {
+    var calls = 0;
+    var clock = _now;
+    final inner = fake();
+    final p = LiveSpotProvider(
+      get: (uri) async {
+        calls++;
+        if (uri.host == 'api.gold-api.com' && calls <= 2) {
+          throw const SpotUnavailable('HTTP 429', retryAfter: Duration(seconds: 120));
+        }
+        return inner(uri);
+      },
+      now: () => clock,
+    );
+    await expectLater(p.fetch(), throwsA(isA<SpotUnavailable>()));
+    final after = calls;
+    clock = clock.add(const Duration(seconds: 60));
+    await expectLater(p.fetch(), throwsA(isA<SpotUnavailable>()));
+    // المضيف الموقوف لم يستقبل طلبات جديدة خلال المهلة.
+    expect(calls - after <= 1, true); // فقط طلب العملات (مضيف آخر)
+    clock = clock.add(const Duration(seconds: 120));
+    final b = await p.fetch();
+    expect(b.stamp, SourceStamp.global);
   });
 
   test('رفض: رمز مخالف، عملة غير دولار، سعر صفر/سالب/نص، طابع ناقص، عملة ناقصة، JSON تالف', () async {

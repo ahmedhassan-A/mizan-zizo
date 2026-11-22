@@ -60,3 +60,13 @@
 - عند الفشل: آخر لقطة حية محفوظة على الجهاز بوقتها الأصلي (تظهر قديمة بحسب 9.9)، وإن لم توجد فالخطأ يصل للواجهة. لا أرقام تجريبية في التطبيق الفعلي.
 - مجرَّب: اختبارات وحدة بمزود وهمي، وتشغيل حي واحد من بيئة التطوير أعاد XAU 3539 وXAG 41.08 وUSDEGP 53.856. لم يُجرَّب على جهاز.
 - لم يتغير: أسعار الصاغة المحلية (بلا مصدر مرخص)، والتاريخ لأداة المقارنة (لا تجميع يومي بعد).
+
+## Live source terms and semantics (checked Nov 22, 2026)
+
+- gold-api.com terms (https://gold-api.com/terms, section 9) say commercial use of the API is permitted, including mobile apps. Section 4 bans abusive request rates. llms.txt asks for a 30 second cache; the app enforces that.
+- Units: XAU and XAG are USD per troy ounce. Response `updatedAt` is the metal timestamp. Metals older than 6 hours are rejected, not shown as live.
+- Frankfurter rates are daily reference rates, not live. Each quote carries its own `date`; the bundle records the oldest as `fxAsOf`. Quotes older than 5 days are rejected (weekends and holidays are covered). The price stamp's "captured" time is the metal time only; `fxAsOf` is kept separately. The UI does not yet show `fxAsOf` (open gap).
+- Weekends and closed markets: metal prices stop moving, `updatedAt` ages, and the app reports stale then unavailable past 6 hours. No synthetic price.
+- Throttling: HTTP 429 or 503 stops requests to that host for max(Retry-After, 120s). The app does not rotate headers to get around it.
+- User-Agent: a manual check showed the server answered 429 to Dart's default User-Agent and 200 to curl and to a descriptive Mizan User-Agent. The source documents no such requirement, so the cause is observed, not documented. The app sends an honest descriptive User-Agent; it does not impersonate other clients.
+- Still untested: behavior on a real device and over a long period.

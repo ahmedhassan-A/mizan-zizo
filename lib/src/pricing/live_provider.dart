@@ -11,8 +11,11 @@ import 'provider.dart';
 
 /// فشل جلب أسعار حية صالحة. لا تُركَّب أرقام بديلة: المستدعي يعرض الحالة بصدق.
 class SpotUnavailable implements Exception {
-  const SpotUnavailable(this.reason);
+  const SpotUnavailable(this.reason, {this.retryAfter});
   final String reason;
+
+  /// عند تقييد المصدر (429/503): أقل مدة انتظار قبل أي طلب جديد لهذا المصدر.
+  final Duration? retryAfter;
   @override
   String toString() => 'SpotUnavailable: $reason';
 }
@@ -24,13 +27,22 @@ Future<String> defaultHttpGetText(Uri uri) async {
   final client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
   try {
     final req = await client.getUrl(uri).timeout(const Duration(seconds: 10));
-    // مصدر المعادن يرد 429 على وكيل المستخدم الافتراضي لـ Dart: نعرّف التطبيق باسمه.
+    // وكيل مستخدم وصفي صادق للتطبيق. (في فحص يدوي رفض المصدر وكيل Dart الافتراضي بـ 429 وقبل
+    // غيره؛ لا توثيق للمصدر يطلب ذلك. لا نتحايل: عند أي 429 نتوقف وفق Retry-After.)
     req.headers.set(HttpHeaders.userAgentHeader, 'Mizan/1.0 (Flutter; gold and silver price tracker)');
     req.headers.set(HttpHeaders.acceptHeader, 'application/json');
     final res = await req.close().timeout(const Duration(seconds: 10));
     if (res.statusCode != 200) {
       await res.drain<void>();
-      throw SpotUnavailable('HTTP ${res.statusCode} من ${uri.host}');
+      Duration? wait;
+      if (res.statusCode == 429 || res.statusCode == 503) {
+        final ra = res.headers.value(HttpHeaders.retryAfterHeader);
+        final secs = int.tryParse(ra ?? '');
+        // Retry-After بالثواني (نتجاهل صيغة التاريخ)؛ وإلا نوقف المصدر دقيقتين على الأقل.
+        wait = Duration(seconds: (secs != null && secs > 0) ? secs : 120);
+        if (wait < const Duration(seconds: 120)) wait = const Duration(seconds: 120);
+      }
+      throw SpotUnavailable('HTTP ${res.statusCode} من ${uri.host}', retryAfter: wait);
     }
     return await res.transform(utf8.decoder).join().timeout(const Duration(seconds: 10));
   } on SpotUnavailable {
@@ -66,8 +78,24 @@ class LiveSpotProvider implements SpotProvider {
   /// أقدم عمر مقبول لطابع المعدن قبل رفض اللقطة كلها (الأقدم من هذا لا يُسمى حيًّا).
   static const maxMetalAge = Duration(hours: 6);
 
+  /// حتى هذا الوقت لا نرسل أي طلب لهذا المضيف (بعد 429/503).
+  final Map<String, DateTime> _blockedUntil = {};
+
+  Future<String> _guarded(Uri uri) async {
+    final until = _blockedUntil[uri.host];
+    if (until != null && _now().isBefore(until)) {
+      throw SpotUnavailable('المصدر ${uri.host} طلب التمهل؛ لا طلبات حتى انتهاء المهلة');
+    }
+    try {
+      return await _get(uri);
+    } on SpotUnavailable catch (e) {
+      if (e.retryAfter != null) _blockedUntil[uri.host] = _now().add(e.retryAfter!);
+      rethrow;
+    }
+  }
+
   Future<(Decimal, DateTime)> _metal(String symbol) async {
-    final body = await _get(Uri.https(_metalsHost, '/price/$symbol'));
+    final body = await _guarded(Uri.https(_metalsHost, '/price/$symbol'));
     final Object? j;
     try {
       j = jsonDecode(body);
@@ -107,7 +135,7 @@ class LiveSpotProvider implements SpotProvider {
     final results = await Future.wait<Object>([
       _metal('XAU'),
       _metal('XAG'),
-      _get(Uri.https('api.frankfurter.dev', '/v2/rates', {'base': 'USD', 'quotes': _fxQuotes.join(',')})),
+      _guarded(Uri.https('api.frankfurter.dev', '/v2/rates', {'base': 'USD', 'quotes': _fxQuotes.join(',')})),
     ]);
     final (xau, xauTs) = results[0] as (Decimal, DateTime);
     final (xag, xagTs) = results[1] as (Decimal, DateTime);
@@ -120,9 +148,14 @@ class LiveSpotProvider implements SpotProvider {
     }
     if (fx is! List) throw const SpotUnavailable('رد غير متطابق لأسعار العملات');
     final perUsd = <String, Decimal>{};
+    DateTime? fxAsOf;
     for (final e in fx) {
       if (e is Map && e['base'] == 'USD' && e['quote'] is String && _fxQuotes.contains(e['quote'])) {
         perUsd[e['quote'] as String] = _positive(e['rate'], 'USD/${e['quote']}');
+        final d = DateTime.tryParse('${e['date']}');
+        if (d == null) throw SpotUnavailable('تاريخ غير صالح لسعر ${e['quote']}');
+        final du = DateTime.utc(d.year, d.month, d.day);
+        if (fxAsOf == null || du.isBefore(fxAsOf)) fxAsOf = du;
       }
     }
     for (final q in _fxQuotes) {
@@ -136,6 +169,10 @@ class LiveSpotProvider implements SpotProvider {
     };
 
     final now = _now().toUtc();
+    // أسعار العملات مرجعية يومية: نرفض ما هو أقدم من 5 أيام (عطلة نهاية الأسبوع والأعياد تُغطّى).
+    if (fxAsOf == null || now.difference(fxAsOf) > const Duration(days: 5)) {
+      throw const SpotUnavailable('أسعار العملات قديمة جدًّا');
+    }
     var captured = xauTs.isBefore(xagTs) ? xauTs : xagTs;
     if (captured.isAfter(now)) captured = now; // ساعة الخادم أسبق من ساعة الجهاز: لا طابع من المستقبل.
     if (now.difference(captured) > maxMetalAge) {
@@ -148,6 +185,7 @@ class LiveSpotProvider implements SpotProvider {
       fxToEgp: fxToEgp,
       capturedAt: captured,
       stamp: SourceStamp.global,
+      fxAsOf: fxAsOf,
     );
   }
 }
@@ -176,6 +214,7 @@ class PrefsSpotCache implements SpotCache {
         fxToEgp: {for (final e in (m['fx'] as Map).entries) e.key as String: Decimal.parse(e.value as String)},
         capturedAt: DateTime.parse(m['at'] as String).toUtc(),
         stamp: SourceStamp.global,
+        fxAsOf: m['fxAsOf'] == null ? null : DateTime.tryParse(m['fxAsOf'] as String)?.toUtc(),
       );
     } catch (_) {
       return null;
@@ -195,6 +234,7 @@ class PrefsSpotCache implements SpotCache {
           'fx': {for (final e in b.fxToEgp.entries) e.key: e.value.toString()},
           'at': b.capturedAt.toIso8601String(),
           'stamp': 'global',
+          if (b.fxAsOf != null) 'fxAsOf': b.fxAsOf!.toIso8601String(),
         }));
   }
 }

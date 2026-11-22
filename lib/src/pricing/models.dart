@@ -42,6 +42,7 @@ class SpotBundle {
     required this.fxToEgp,
     required this.capturedAt,
     required this.stamp,
+    this.fxAsOf,
   });
 
   final Decimal xauUsd;
@@ -52,6 +53,9 @@ class SpotBundle {
   final Map<String, Decimal> fxToEgp;
   final DateTime capturedAt;
   final SourceStamp stamp;
+
+  /// تاريخ أقدم سعر عملة (مرجعي يومي، ليس لحظيًّا). null = غير معروف أو مزود تجريبي.
+  final DateTime? fxAsOf;
 }
 
 /// لقطة سعر أصل واحد بعد الاشتقاق.
