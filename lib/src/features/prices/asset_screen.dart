@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/assets/catalog.dart';
 import '../../data/pricing_service.dart';
 import '../../data/settings.dart';
 import '../../theme/app_theme.dart';
