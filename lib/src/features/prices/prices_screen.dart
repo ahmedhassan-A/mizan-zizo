@@ -190,7 +190,7 @@ class _AssetRow extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(color: p.text, fontSize: MizanType.s14)),
                   if (quote != null)
-                    Text(stalenessText(mizanNow().difference(quote!.capturedAt)),
+                    Text(ageLabel(quote!.capturedAt, mizanNow()),
                         style: TextStyle(color: p.faint, fontSize: MizanType.s12)),
                 ],
               ),

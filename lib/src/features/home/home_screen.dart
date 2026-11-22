@@ -163,7 +163,7 @@ class _MiniAssetCard extends StatelessWidget {
       child: ListTile(
         title: Text(quote.asset.nameAr, style: TextStyle(color: p.text)),
         subtitle: Text(
-          stalenessText(mizanNow().difference(quote.capturedAt)),
+          ageLabel(quote.capturedAt, mizanNow()),
           style: TextStyle(color: p.faint, fontSize: MizanType.s12),
         ),
         trailing: Row(

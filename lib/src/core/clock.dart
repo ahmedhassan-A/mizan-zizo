@@ -4,3 +4,7 @@
 DateTime Function() mizanClock = DateTime.now;
 
 DateTime mizanNow() => mizanClock();
+
+/// أقصى انحراف ساعة مقبول بين طابع مصدر وساعة الجهاز. ما بعده طابع «مستقبلي» غير موثوق:
+/// لا يُعرض طازجًا، ويُعامل كغير محدّث (يُخفي أسطر الشراء/البيع ويوقف التنبيهات).
+const Duration kMaxClockSkew = Duration(minutes: 5);

@@ -34,8 +34,20 @@ void main() {
       expect(stalenessText(const Duration(days: 40)), 'منذ 40 يومًا');
     });
 
-    test('زمن مستقبلي (انحراف ساعة) لا يظهر سالبًا', () {
+    test('زمن مستقبلي لا يظهر سالبًا، ومستقبل بعيد يُرفض', () {
       expect(stalenessText(const Duration(hours: -3)), 'الآن');
+      final n = kTestNow;
+      expect(ageLabel(n.add(const Duration(minutes: 5)), n), 'الآن');
+      expect(ageLabel(n.add(const Duration(minutes: 5, seconds: 1)), n), 'وقت المصدر غير صالح');
+    });
+
+    test('مستوى القِدم: مستقبلي بعيد = غير محدّث، ضمن الانحراف = طازج', () {
+      final n = kTestNow;
+      expect(staleLevelOf(n.add(kMaxClockSkew), n), StaleLevel.fresh);
+      expect(staleLevelOf(n.add(kMaxClockSkew + const Duration(seconds: 1)), n), StaleLevel.outdated);
+      expect(staleLevelOf(n.subtract(const Duration(minutes: 15)), n), StaleLevel.fresh);
+      expect(staleLevelOf(n.subtract(const Duration(minutes: 16)), n), StaleLevel.stale);
+      expect(staleLevelOf(n.subtract(const Duration(hours: 6, seconds: 1)), n), StaleLevel.outdated);
     });
   });
 
@@ -66,9 +78,12 @@ void main() {
       expect(find.text('منذ 40 يومًا'), findsOneWidget);
     });
 
-    testWidgets('طابع مستقبلي يُعرض «الآن» لا قيمة سالبة', (t) async {
-      await t.pumpWidget(badge(kTestNow.add(const Duration(hours: 5))));
+    testWidgets('انحراف ضمن الحد يُعرض «الآن»، وما بعده «غير صالح» لا «الآن»', (t) async {
+      await t.pumpWidget(badge(kTestNow.add(kMaxClockSkew)));
       expect(find.text('الآن'), findsOneWidget);
+      await t.pumpWidget(badge(kTestNow.add(kMaxClockSkew + const Duration(seconds: 1))));
+      expect(find.text('وقت المصدر غير صالح'), findsOneWidget);
+      expect(find.text('الآن'), findsNothing);
     });
   });
 }

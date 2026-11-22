@@ -104,7 +104,7 @@ class StampBadge extends StatelessWidget {
           if (capturedAt != null) ...[
             const SizedBox(width: 6),
             Text(
-              stalenessText(mizanNow().difference(capturedAt!)),
+              ageLabel(capturedAt!, mizanNow()),
               style: TextStyle(color: p.faint, fontSize: MizanType.s12),
             ),
           ],

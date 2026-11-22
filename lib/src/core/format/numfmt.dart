@@ -1,3 +1,4 @@
+import 'package:mizan/src/core/clock.dart';
 import 'package:decimal/decimal.dart';
 import 'package:intl/intl.dart' as intl;
 
@@ -61,7 +62,14 @@ class MizanFormat {
   }
 }
 
-/// نص القِدم (9.9): «الآن»، دقائق، ساعات، ثم أيام. زمن مستقبلي (انحراف ساعة) يُعرض «الآن».
+/// قِدم طابع مصدر: انحراف حتى [kMaxClockSkew] يُعرض «الآن»، وما بعده «وقت المصدر غير صالح» لا «الآن».
+String ageLabel(DateTime captured, DateTime now) {
+  final age = now.difference(captured);
+  if (age < -kMaxClockSkew) return 'وقت المصدر غير صالح';
+  return stalenessText(age);
+}
+
+/// نص القِدم (9.9): «الآن»، دقائق، ساعات، ثم أيام. الاستدعاء المباشر يعامل السالب كـ«الآن»؛ استعمل ageLabel لطوابع المصادر.
 String stalenessText(Duration age) {
   final m = age.inMinutes;
   if (m < 1) return 'الآن';

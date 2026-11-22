@@ -93,7 +93,7 @@ String _basisLabel(AlertBasis b) => switch (b) {
 
 String _sinceText(DateTime? ts, MizanFormat format) {
   if (ts == null) return 'لم يتفعل';
-  return stalenessText(mizanNow().difference(ts));
+  return ageLabel(ts, mizanNow());
 }
 
 class _ActiveTab extends ConsumerWidget {
@@ -219,7 +219,7 @@ class _FiredTab extends ConsumerWidget {
                   style: TextStyle(color: p.text, fontSize: MizanType.s14),
                 ),
                 subtitle: Text(
-                  stalenessText(mizanNow().difference(e.firedAt)),
+                  ageLabel(e.firedAt, mizanNow()),
                   style: TextStyle(color: p.faint, fontSize: MizanType.s12),
                 ),
               ),

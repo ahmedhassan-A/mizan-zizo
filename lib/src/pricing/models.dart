@@ -1,3 +1,4 @@
+import 'package:mizan/src/core/clock.dart';
 import 'package:decimal/decimal.dart';
 
 import '../core/assets/catalog.dart';
@@ -28,6 +29,7 @@ enum StaleLevel {
 
 StaleLevel staleLevelOf(DateTime capturedAt, DateTime now) {
   final age = now.difference(capturedAt);
+  if (age < -kMaxClockSkew) return StaleLevel.outdated;
   if (age <= const Duration(minutes: 15)) return StaleLevel.fresh;
   if (age <= const Duration(hours: 6)) return StaleLevel.stale;
   return StaleLevel.outdated;
