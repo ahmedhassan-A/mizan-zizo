@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../data/portfolio_providers.dart';
+import '../../engines/zakat_engine.dart';
 import '../../data/zakat_record.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
@@ -65,9 +66,13 @@ class _Row extends ConsumerWidget {
     return ListTile(
       title: Text(_day(rec.savedAt.toLocal()), style: TextStyle(color: p.text)),
       subtitle: Text(
-          rec.dueText == kZakatUnderReview
-              ? rec.dueText
-              : (rec.reached ? 'الزكاة المستحقة: ${rec.dueText}' : 'دون النصاب'),
+          [
+            rec.dueText == kZakatUnderReview
+                ? rec.dueText
+                : (rec.reached ? 'الزكاة المستحقة: ${rec.dueText}' : 'دون النصاب'),
+            if ((ZakatReportData.methodVersionOf(rec.reportJson) ?? ZakatEngine.methodVersion) < ZakatEngine.methodVersion)
+              'حُسب بطريقة سابقة',
+          ].join(' · '),
           style: TextStyle(color: p.muted)),
       trailing: IconButton(
         tooltip: 'احذف السجل',
@@ -126,6 +131,11 @@ class _SavedRecordViewState extends State<SavedRecordView> {
             : Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  if (data.methodVersion < ZakatEngine.methodVersion)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: MizanSpacing.x3),
+                      child: Text(kZakatEarlierMethod, style: TextStyle(color: p.warn)),
+                    ),
                   ZakatPaperPreview(data: data),
                   if (_error != null) Text(_error!, style: TextStyle(color: p.warn)),
                   const SizedBox(height: MizanSpacing.x3),

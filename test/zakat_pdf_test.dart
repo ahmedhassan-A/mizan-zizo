@@ -138,12 +138,14 @@ void main() {
 
   test('قيد المراجعة: لا رقم مستحق في بطاقة المشاركة ولا في PDF، والمبلغ الصافي يبقى دقيقًا حين لا يخرج شيء', () {
     final r = engineResult(inputs);
-    expect(r.dueEgp, Decimal.parse('9537.5')); // رقم المحرك الجزئي ليس نتيجة موثوقة
+    // بيانات تجريبية: ذهب + نقد في الوعاء، والفضة 185 جم خالص لم تبلغ 595 فضمّها غير محسوم.
+    // 10,787.50 هو زكاة الوعاء وحده، وليس نتيجة موثوقة ما دامت الفضة خارج الحساب.
+    expect(r.dueEgp, Decimal.parse('10787.5'));
     final share = zakatShareLines(r, showWealth: true, showBags: true, format: format, date: date).join('\n');
     final pdf = data().allText.join('\n');
     for (final t in [share, pdf]) {
       expect(t, contains('قيد المراجعة'));
-      expect(t, isNot(contains('9,537.50')));
+      expect(t, isNot(contains('10,787.50')));
     }
     // سيناريو بلا خروج: ذهب فقط فوق النصاب، يُعرض بدقة بلا تقريب صامت.
     final clean = ZakatInputs(goldGramsByKarat: {24: Decimal.parse('85.5')});
@@ -151,6 +153,15 @@ void main() {
     expect(c.hasExcludedWealthNote, isFalse);
     final cs = zakatShareLines(c, showWealth: true, showBags: true, format: format, date: date).join('\n');
     expect(cs, contains(fmt(c.dueEgp)));
+    // عينة المالك (بيانات تجريبية): ذهب 381,500 + نقد 50,000 بلا فضة → رقم نهائي على الكل.
+    final pooled = ZakatInputs(goldGramsByKarat: {21: Decimal.parse('100'), 18: Decimal.parse('10.5')}, cashEgp: Decimal.parse('50000'));
+    final p = engineResult(pooled);
+    expect(p.zakatableEgp, Decimal.parse('431500'));
+    expect(p.hasExcludedWealthNote, isFalse);
+    expect(p.dueEgp, Decimal.parse('10787.5'));
+    final ps = zakatShareLines(p, showWealth: true, showBags: true, format: format, date: date).join('\n');
+    expect(ps, contains(fmt(p.dueEgp)));
+    expect(ps, isNot(contains('قيد المراجعة')));
     expect(format.egpExact(Decimal.parse('340000')), '340,000 ج');
   });
 }

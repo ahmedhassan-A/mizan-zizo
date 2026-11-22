@@ -79,13 +79,24 @@ void main() {
 }
 
 void excludedWealthTests() {
+  test('إصدار الطريقة: سجل قديم بلا الحقل = 1 ولا يتغير، والجديد = 2', () {
+    const old = '{"v":1,"title":"t","dateLine":"d","sections":[],"basis":"b","disclaimer":"x","estimatedStamp":"e","priceLine":"p"}';
+    expect(ZakatReportData.methodVersionOf(old), 1);
+    expect(ZakatReportData.decode(old).methodVersion, 1);
+    expect(ZakatReportData.methodVersionOf('تالف'), isNull);
+    final fresh = ZakatReportData(
+        title: 't', dateLine: 'd', sections: const [], basis: 'b', disclaimer: 'x', estimatedStamp: 'e', priceLine: 'p');
+    expect(fresh.methodVersion, ZakatEngine.methodVersion);
+    expect(ZakatReportData.decode(fresh.encode()).methodVersion, 2);
+  });
+
   test('مال خارج الحساب رغم بلوغ الإجمالي النصاب يُعلن في النتيجة والتقرير', () {
-    final inputs = ZakatInputs(goldGramsByKarat: {21: d('100')}, silverGramsByPurity: const {}, cashEgp: d('50000'));
+    final inputs = ZakatInputs(goldGramsByKarat: {21: d('100')}, silverGramsByPurity: {999: d('100')}, cashEgp: null);
     final r = ZakatEngine().compute(inputs,
         gold24GramPriceEgp: d('4000'),
         goldGramPriceByKarat: {24: d('4000'), 21: d('3500'), 18: d('3000'), 14: d('2300')},
         silverGramPriceByPurity: {999: d('50'), 925: d('46'), 800: d('40')});
-    expect(r.excludedEgp, d('50000'));
+    expect(r.excludedEgp, d('5000'));
     expect(r.hasExcludedWealthNote, isTrue);
     final data = buildZakatReportData(
         inputs: inputs,
@@ -94,7 +105,7 @@ void excludedWealthTests() {
         stamp: SourceStamp.demo,
         capturedAt: DateTime(2026, 11, 22),
         date: DateTime(2026, 11, 22));
-    expect(data.allText.any((t) => t.contains('مال خارج الحساب: 50,000')), isTrue);
+    expect(data.allText.any((t) => t.contains('مال خارج الحساب: 5,000')), isTrue);
     expect(data.allText.any((t) => t.contains('مسألة ضم الأنواع')), isTrue);
   });
 

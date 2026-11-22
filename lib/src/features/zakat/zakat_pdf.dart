@@ -13,18 +13,22 @@ import '../../pricing/models.dart';
 const kZakatReportBasis =
     'النصاب = 85 جرامًا من الذهب الخالص (عيار 24)، والعيارات تُحسب بخالصها (الوزن × العيار ÷ 24). '
     'الأساس على نصي إسلام ويب (فتويا 514738 و205648). '
-    'الخلاف موثق: موقع ابن باز يذكر 92 جرامًا، وورد الرقمان في نصوص ابن عثيمين.';
+    'الخلاف موثق: موقع ابن باز يذكر 92 جرامًا، وورد الرقمان في نصوص ابن عثيمين. '
+    'النقد يُضم إلى الذهب ونصاب مجموعهما قيمة 85 جرام ذهب خالص (اختيار المالك)؛ وفي المصادر قول بالأقل من نصابي الذهب والفضة.';
 
 /// بدل رقم الزكاة حين يكون الحساب جزئيًّا بقاعدة قيد المراجعة.
 const kZakatUnderReview = 'قيد المراجعة — الحساب غير نهائي';
 
 /// تنبيه يظهر حين يخرج جزء من المال من الحساب رغم أن الإجمالي بلغ النصاب.
 const kZakatExcludedNote =
-    'الحاسبة تقارن كل نوع (ذهب، فضة، نقد) بنصابه منفردًا، فلم يدخل الحساب المال المذكور لأن نوعه لم يبلغ نصابه وحده. '
-    'مسألة ضم الأنواع بعضها إلى بعض لتكميل النصاب مسألة فقهية مفتوحة هنا، فراجع جهة الفتوى.';
+    'الذهب والنقد يُضمّان في وعاء واحد نصابه قيمة 85 جرام ذهب خالص. أما الفضة أو الوعاء الذي لم يبلغ نصابه وحده فلا حكم معتمدًا في الحاسبة لضمّه مع غيره، فلم يدخل الحساب المال المذكور. '
+    'مسألة ضم الأنواع هنا مفتوحة، فراجع جهة الفتوى.';
 
 /// التنويه الثابت في كل تقرير.
 const kZakatReportDisclaimer = 'للاسترشاد، راجع جهة الفتوى.';
+
+/// تنبيه سجل حُسب بطريقة سابقة: لا يُعاد حسابه ولا يُغيَّر، والحساب الجديد سجل جديد.
+const kZakatEarlierMethod = 'حُسب بطريقة سابقة (كان النقد يُستبعد إن لم يبلغ نصابه وحده). السجل محفوظ كما هو، واحسب من جديد للنتيجة بالطريقة الحالية.';
 
 /// ختم «تقديري» الثابت.
 const kZakatReportEstimatedStamp = 'تقديري';
@@ -52,7 +56,22 @@ class ZakatReportData {
     required this.disclaimer,
     required this.estimatedStamp,
     required this.priceLine,
+    this.methodVersion = ZakatEngine.methodVersion,
   });
+
+  /// إصدار طريقة الحساب وقت الحفظ. سجل بلا هذا الحقل حُفظ بالإصدار 1 (قبل ضم الذهب والنقد).
+  final int methodVersion;
+
+  /// إصدار الطريقة في نص سجل محفوظ دون فك كامل، أو null إن كان تالفًا.
+  static int? methodVersionOf(String source) {
+    try {
+      final m = jsonDecode(source) as Map<String, Object?>;
+      final v = m['m'];
+      return v is int ? v : 1;
+    } catch (_) {
+      return null;
+    }
+  }
 
   final String title;
   final String dateLine;
@@ -64,6 +83,7 @@ class ZakatReportData {
 
   Map<String, Object?> toJson() => {
         'v': 1,
+        'm': methodVersion,
         'title': title,
         'dateLine': dateLine,
         'sections': [
@@ -100,6 +120,7 @@ class ZakatReportData {
         disclaimer: m['disclaimer'] as String,
         estimatedStamp: m['estimatedStamp'] as String,
         priceLine: m['priceLine'] as String,
+        methodVersion: (m['m'] is int) ? m['m'] as int : 1,
       );
     } on FormatException {
       rethrow;

@@ -52,8 +52,8 @@ class ZakatResult {
   /// المال الذي لم يدخل الحساب لأن نوعه لم يبلغ نصابه منفردًا.
   Decimal get excludedEgp => totalWealthEgp - zakatableEgp;
 
-  /// الإجمالي بلغ قيمة النصاب لكن جزءًا منه خارج الحساب بقاعدة «كل نوع لوحده»:
-  /// مسألة ضم الأنواع مفتوحة فتُعلن ولا تُخفى.
+  /// الإجمالي بلغ قيمة النصاب لكن جزءًا منه (فضة لم تبلغ نصابها أو وعاء لم يبلغ)
+  /// خارج الحساب: ضمّ الفضة مع غيرها غير محسوم فيُعلَّق الرقم للمراجعة.
   bool get hasExcludedWealthNote => excludedEgp > Decimal.zero && totalWealthEgp >= nisabValueEgp;
 
   final ZakatBagResult gold;
@@ -65,7 +65,7 @@ class ZakatResult {
   final bool cashReached;
   final Decimal totalWealthEgp;
 
-  /// مجموع القيم الخاضعة (الباقات التي بلغت نصابها فقط).
+  /// المال الخاضع: وعاء الذهب والنقد إن بلغ نصابه، مضافًا إليه الفضة إن بلغت نصابها وحدها.
   final Decimal zakatableEgp;
 
   /// الزكاة = 2.5% من مجموع القيم الخاضعة.
@@ -82,6 +82,9 @@ class ZakatResult {
 /// (عيار 24) على نص إسلام ويب، والعيارات تُحوَّل بخالصها (الوزن × العيار ÷ 24).
 /// قاعدتا الحلي والديون لم تُعتمدا بعد ولا مكان لهما هنا.
 class ZakatEngine {
+  /// إصدار طريقة الحساب. 1: كل نوع بنصابه وحده (النقد يُستبعد). 2: ضم الذهب والنقد بنصاب قيمة 85 جرام ذهب.
+  static const methodVersion = 2;
+
   ZakatEngine({
     Decimal? nisabGoldGrams,
     Decimal? nisabSilverGrams,
@@ -125,11 +128,18 @@ class ZakatEngine {
     final nisabValue = nisabGoldGrams * gold24GramPriceEgp;
     final cashReached = cash >= nisabValue && cash > zero;
 
-    // كل باقة تُزكى فقط إن بلغت نصابها هي.
+    // الذهب والنقد يُضمّان في وعاء واحد نصابه قيمة 85 جرام ذهب خالص بسعر السوق
+    // (اختيار المالك في 22 نوفمبر 2026 لمسألة النقد والمجموع). الذهب وحده يبقى
+    // بقاعدة 85 جرام خالص بالوزن. إن بلغ الوعاء فالزكاة 2.5٪ على كل ما فيه.
+    final poolValue = goldValue + cash;
+    final poolHasWealth = poolValue > zero;
+    final poolReached = poolHasWealth && (goldReached || poolValue >= nisabValue);
+
+    // الفضة وحدها بقاعدة 595 جرامًا. أما ضمّها مع الذهب والنقد حين لا يبلغ أحدهما
+    // نصابه فلا حكم معتمدًا له هنا: يظهر مالًا خارج الحساب فيُعلَّق الرقم للمراجعة.
     var zakatable = zero;
-    if (goldReached) zakatable += goldValue;
+    if (poolReached) zakatable += poolValue;
     if (silverReached) zakatable += silverValue;
-    if (cashReached) zakatable += cash;
 
     final due = (zakatable * zakatRatePct / hundred).toDecimal(scaleOnInfinitePrecision: 28);
 
@@ -152,7 +162,7 @@ class ZakatEngine {
       totalWealthEgp: goldValue + silverValue + cash,
       zakatableEgp: zakatable,
       dueEgp: due,
-      reached: goldReached || silverReached || cashReached,
+      reached: poolReached || silverReached,
       nisabValueEgp: nisabValue,
     );
   }

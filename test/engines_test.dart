@@ -310,20 +310,83 @@ void main() {
       expectClose(above.dueEgp, (nisabValue * d('0.025')).toString(), tolerance: '0.01');
     });
 
-    test('كل باقة تُزكى فقط إن بلغت نصابها هي', () {
-      // ذهب تحت النصاب + نقد فوقه: النقد وحده خاضع.
+    test('ضم الذهب والنقد: ذهب تحت النصاب + نقد يكمل قيمة 85 جرام ذهب → 2.5٪ على الكل', () {
+      // عينة المالك: ذهب 381,500 + نقد 50,000 = 431,500 والنقد لا يُستبعد.
       final r = engine.compute(
-        ZakatInputs(
-          goldGramsByKarat: {21: d('50')},
-          cashEgp: d('85') * d('4179.58'),
-        ),
-        gold24GramPriceEgp: d('4179.58'),
-        goldGramPriceByKarat: prices24,
+        ZakatInputs(goldGramsByKarat: {24: d('76')}, cashEgp: d('50000')),
+        gold24GramPriceEgp: d('5000'),
+        goldGramPriceByKarat: {24: d('5019.7368421052631578947368421'), 21: d('4000'), 18: d('3500'), 14: d('2700')},
         silverGramPriceByPurity: silverPrices,
       );
       expect(r.gold.reached, isFalse);
-      expect(r.cashReached, isTrue);
-      expect(r.zakatableEgp, r.cashValueEgp);
+      expect(r.cashReached, isFalse);
+      expectClose(r.zakatableEgp, '431500', tolerance: '0.01');
+      expectClose(r.dueEgp, '10787.5', tolerance: '0.01');
+      expect(r.reached, isTrue);
+      expect(r.excludedEgp, Decimal.zero);
+      expect(r.hasExcludedWealthNote, isFalse);
+    });
+
+    test('نقد دون النصاب مع ذهب لا يبلغ الوعاء كله: لا زكاة ولا استبعاد صامت', () {
+      final r = engine.compute(
+        ZakatInputs(goldGramsByKarat: {24: d('10')}, cashEgp: d('20000')),
+        gold24GramPriceEgp: d('5000'),
+        goldGramPriceByKarat: {24: d('5000'), 21: d('4375'), 18: d('3750'), 14: d('2917')},
+        silverGramPriceByPurity: silverPrices,
+      );
+      expect(r.reached, isFalse);
+      expect(r.zakatableEgp, Decimal.zero);
+      expect(r.dueEgp, Decimal.zero);
+      expect(r.hasExcludedWealthNote, isFalse);
+    });
+
+    test('ذهب فوق النصاب بوزنه + نقد صغير: الزكاة على الذهب والنقد معًا', () {
+      final r = engine.compute(
+        ZakatInputs(goldGramsByKarat: {24: d('100')}, cashEgp: d('1000')),
+        gold24GramPriceEgp: d('5000'),
+        goldGramPriceByKarat: {24: d('5000'), 21: d('4375'), 18: d('3750'), 14: d('2917')},
+        silverGramPriceByPurity: silverPrices,
+      );
+      expect(r.zakatableEgp, d('501000'));
+      expectClose(r.dueEgp, '12525', tolerance: '0.01');
+    });
+
+    test('فضة وحدها تبقى بقاعدة 595 جرامًا، ولا تُضم وحدها لبلوغ نصاب الذهب', () {
+      final r = engine.compute(
+        ZakatInputs(silverGramsByPurity: {999: d('500')}),
+        gold24GramPriceEgp: d('5000'),
+        goldGramPriceByKarat: {24: d('5000'), 21: d('4375'), 18: d('3750'), 14: d('2917')},
+        silverGramPriceByPurity: {999: d('50'), 925: d('46'), 800: d('40')},
+      );
+      expect(r.silver.reached, isFalse);
+      expect(r.reached, isFalse);
+      expect(r.hasExcludedWealthNote, isFalse);
+    });
+
+    test('فضة بلغت نصابها + ذهب ونقد بلغ وعاؤهما: كلاهما خاضع بلا خلاف', () {
+      final r = engine.compute(
+        ZakatInputs(
+          goldGramsByKarat: {24: d('50')},
+          silverGramsByPurity: {999: d('600')},
+          cashEgp: d('200000'),
+        ),
+        gold24GramPriceEgp: d('5000'),
+        goldGramPriceByKarat: {24: d('5000'), 21: d('4375'), 18: d('3750'), 14: d('2917')},
+        silverGramPriceByPurity: {999: d('50'), 925: d('46'), 800: d('40')},
+      );
+      expect(r.zakatableEgp, d('450000') + d('30000'));
+      expect(r.hasExcludedWealthNote, isFalse);
+    });
+
+    test('فضة لم تبلغ نصابها مع وعاء بلغ: تُعلَّق للمراجعة ولا يُعرض رقم نهائي', () {
+      final r = engine.compute(
+        ZakatInputs(goldGramsByKarat: {24: d('100')}, silverGramsByPurity: {999: d('100')}),
+        gold24GramPriceEgp: d('5000'),
+        goldGramPriceByKarat: {24: d('5000'), 21: d('4375'), 18: d('3750'), 14: d('2917')},
+        silverGramPriceByPurity: {999: d('50'), 925: d('46'), 800: d('40')},
+      );
+      expect(r.excludedEgp, d('5000'));
+      expect(r.hasExcludedWealthNote, isTrue);
     });
   });
 
