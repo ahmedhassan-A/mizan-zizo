@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/format/numfmt.dart';
+import '../../data/lock_state.dart';
 import '../../data/settings.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
@@ -67,6 +68,8 @@ class MoreScreen extends ConsumerWidget {
           ],
         ),
         const SizedBox(height: MizanSpacing.x3),
+        const _LockSection(),
+        const SizedBox(height: MizanSpacing.x3),
         _Section(
           title: 'القانونية',
           children: [
@@ -96,6 +99,155 @@ class MoreScreen extends ConsumerWidget {
       title: Text(label, style: TextStyle(color: p.text)),
       trailing: Icon(Icons.chevron_left, color: p.faint, size: 20),
       onTap: onTap,
+    );
+  }
+}
+
+/// قسم القفل والخصوصية (19.5): مفعّل اختياري (خاملة افتراضيًّا)، مهلة،
+/// و«إخفاء الأرقام الحساسة» مستقل لا يحتاج تفعيل القفل.
+class _LockSection extends ConsumerWidget {
+  const _LockSection();
+
+  Future<void> _onLockToggle(BuildContext context, WidgetRef ref, bool turningOn) async {
+    if (turningOn) {
+      final pin = await _showSetPinSheet(context);
+      if (pin != null) {
+        await ref.read(lockProvider.notifier).setPinAndEnable(pin);
+      }
+    } else {
+      await ref.read(lockProvider.notifier).disable();
+    }
+  }
+
+  /// ورقة تعيين الرقم السري: إدخال مرتين + تحذير «لا استعادة محلية» (19.5).
+  Future<String?> _showSetPinSheet(BuildContext context) async {
+    final p = context.palette;
+    final first = TextEditingController();
+    final second = TextEditingController();
+    String? error;
+    final result = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, setSheetState) => Padding(
+          padding: EdgeInsets.only(
+            left: MizanSpacing.x4,
+            right: MizanSpacing.x4,
+            top: MizanSpacing.x4,
+            bottom: MediaQuery.of(sheetContext).viewInsets.bottom + MizanSpacing.x4,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('عيّن رقم سري', style: TextStyle(color: p.text, fontSize: MizanType.s16, fontWeight: FontWeight.w600)),
+              const SizedBox(height: MizanSpacing.x2),
+              // تحذير واضح وقت التفعيل (19.5): لو نسيت الرقم، القفل بيتعاد ضبطه بالكامل.
+              Row(
+                children: [
+                  Icon(Icons.warning_amber_rounded, color: p.down, size: 18),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'لو نسيت الرقم السري مفيش استعادة محلية — هتحتاج تعيد تسجيل الدخول وضبط القفل من الأول',
+                      style: TextStyle(color: p.down, fontSize: MizanType.s12),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: MizanSpacing.x3),
+              TextField(
+                controller: first,
+                keyboardType: TextInputType.number,
+                obscureText: true,
+                maxLength: 8,
+                textDirection: TextDirection.ltr,
+                decoration: const InputDecoration(counterText: '', labelText: 'الرقم السري (4 أرقام على الأقل)'),
+              ),
+              TextField(
+                controller: second,
+                keyboardType: TextInputType.number,
+                obscureText: true,
+                maxLength: 8,
+                textDirection: TextDirection.ltr,
+                decoration: InputDecoration(counterText: '', labelText: 'أكد الرقم السري', errorText: error),
+              ),
+              const SizedBox(height: MizanSpacing.x3),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: () {
+                    final a = first.text.trim();
+                    final b = second.text.trim();
+                    if (a.length < 4) {
+                      setSheetState(() => error = 'الرقم السري 4 أرقام على الأقل');
+                      return;
+                    }
+                    if (a != b) {
+                      setSheetState(() => error = 'الرقمان مش متطابقين');
+                      return;
+                    }
+                    Navigator.of(sheetContext).pop(a);
+                  },
+                  child: const Text('فعّل القفل'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    return result;
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = context.palette;
+    final lock = ref.watch(lockProvider);
+    final settings = ref.watch(settingsProvider);
+    return _Section(
+      title: 'القفل والخصوصية',
+      children: [
+        SwitchListTile(
+          title: Text('قفل التطبيق', style: TextStyle(color: p.text)),
+          subtitle: Text(
+            lock.enabled ? 'مفعّل — حماية عرض محلية مش تشفير' : 'خامل — الرقم السري بيتحفظ مشتقًا مش نصًا صريحًا',
+            style: TextStyle(color: p.faint, fontSize: MizanType.s12),
+          ),
+          value: lock.enabled,
+          onChanged: (v) => _onLockToggle(context, ref, v),
+        ),
+        if (lock.enabled)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+                MizanSpacing.x4, MizanSpacing.x2, MizanSpacing.x4, MizanSpacing.x3),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('مهلة القفل', style: TextStyle(color: p.text)),
+                const SizedBox(height: MizanSpacing.x2),
+                SizedBox(
+                  width: double.infinity,
+                  child: SegmentedButton<LockTimeout>(
+                    segments: [
+                      for (final t in LockTimeout.values)
+                        ButtonSegment(value: t, label: Text(t.labelAr, style: const TextStyle(fontSize: MizanType.s12))),
+                    ],
+                    selected: {lock.timeout},
+                    onSelectionChanged: (s) => ref.read(lockProvider.notifier).setTimeout(s.first),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        SwitchListTile(
+          title: Text('إخفاء الأرقام الحساسة', style: TextStyle(color: p.text)),
+          subtitle: Text('يستبدل المبالغ بنقاط في المحفظة والزكاة لحد ما تطفيها',
+              style: TextStyle(color: p.faint, fontSize: MizanType.s12)),
+          value: settings.hideAmounts,
+          onChanged: (v) => ref.read(settingsProvider.notifier).setHideAmounts(v),
+        ),
+      ],
     );
   }
 }

@@ -3,8 +3,10 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'data/alerts_providers.dart';
+import 'data/lock_state.dart';
 import 'data/settings.dart';
 import 'features/alerts/alerts_screen.dart';
+import 'features/auth/lock_screen.dart';
 import 'features/auth/login_screen.dart';
 import 'features/home/home_screen.dart';
 import 'features/jewelry/jewelry_screen.dart';
@@ -21,13 +23,50 @@ import 'nav/wave_nav.dart';
 import 'theme/app_theme.dart';
 
 /// التطبيق: RTL عربي بالكامل (5.8) مع الثيم الغامق افتراضيًّا.
-class MizanApp extends ConsumerWidget {
+class MizanApp extends ConsumerStatefulWidget {
   const MizanApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MizanApp> createState() => _MizanAppState();
+}
+
+class _MizanAppState extends ConsumerState<MizanApp> with WidgetsBindingObserver {
+  DateTime? _backgroundedAt;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// دورة الحياة (19.5): نسجّل وقت الخلفية، وعند العودة نطبّق مهلة القفل.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    switch (state) {
+      case AppLifecycleState.paused:
+      case AppLifecycleState.hidden:
+      case AppLifecycleState.inactive:
+        _backgroundedAt ??= DateTime.now();
+      case AppLifecycleState.resumed:
+        final away = _backgroundedAt == null ? Duration.zero : DateTime.now().difference(_backgroundedAt!);
+        _backgroundedAt = null;
+        ref.read(lockProvider.notifier).onResumedAfterBackground(away);
+      case AppLifecycleState.detached:
+        break;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final settings = ref.watch(settingsProvider);
     final router = ref.watch(_routerProvider);
+    final locked = ref.watch(lockProvider.select((l) => l.isLocked));
     // يُبقي سلك تقييم التنبيهات حيًّا طوال عمر التطبيق (11.2).
     ref.watch(alertEvaluationProvider);
     return MaterialApp.router(
@@ -44,6 +83,22 @@ class MizanApp extends ConsumerWidget {
       supportedLocales: const [Locale('ar')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       routerConfig: router,
+      // بوّابة القفل فوق التطبيق كله: تغطي كل المحتوى والأرقام حتى الفتح (19.5).
+      builder: (context, child) => Stack(
+        children: [
+          child ?? const SizedBox.shrink(),
+          if (locked)
+            Positioned.fill(
+              child: LockScreen(
+                onForgotPin: () {
+                  // لا استعادة محلية: إعادة ضبط القفل + توجيه لتسجيل الدخول (19.5).
+                  ref.read(lockProvider.notifier).resetAfterForgotten();
+                  router.go('/login');
+                },
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

@@ -1,0 +1,237 @@
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:crypto/crypto.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// قفل التطبيق (19.5): حماية عرض محلية اختيارية، وليست بديلًا عن تشفير البيانات.
+///
+/// - الرقم السري لا يُحفظ نصًا صريحًا أبدًا: نحفظ ملحًا عشوائيًا + SHA-256(ملح+PIN)
+///   داخل التخزين الآمن للمنصة (Keychain على iOS، EncryptedSharedPreferences/Keystore
+///   على Android).
+/// - محاولات خاطئة متكررة تُقيَّد بقفل مؤقت متصاعد.
+/// - التمكين والمهلة يُحفظان في SharedPreferences (ليست سرية).
+enum LockTimeout { immediate, fiveMinutes }
+
+extension LockTimeoutX on LockTimeout {
+  Duration get duration => switch (this) {
+        LockTimeout.immediate => Duration.zero,
+        LockTimeout.fiveMinutes => const Duration(minutes: 5),
+      };
+
+  String get labelAr => switch (this) {
+        LockTimeout.immediate => 'فورًا عند الإغلاق',
+        LockTimeout.fiveMinutes => 'بعد 5 دقائق',
+      };
+}
+
+class LockState {
+  const LockState({
+    this.enabled = false,
+    this.timeout = LockTimeout.immediate,
+    this.hasPin = false,
+    this.failedAttempts = 0,
+    this.lockedOutUntil,
+    this.isLocked = false,
+  });
+
+  final bool enabled;
+  final LockTimeout timeout;
+
+  /// هل يوجد رقم سري محفوظ في التخزين الآمن؟
+  final bool hasPin;
+  final int failedAttempts;
+  final DateTime? lockedOutUntil;
+
+  /// حالة العرض الحالية: هل الشاشة مقفلة الآن؟
+  final bool isLocked;
+
+  bool get isLockedOut {
+    final until = lockedOutUntil;
+    return until != null && DateTime.now().isBefore(until);
+  }
+
+  Duration get lockoutRemaining {
+    final until = lockedOutUntil;
+    if (until == null) return Duration.zero;
+    final d = until.difference(DateTime.now());
+    return d.isNegative ? Duration.zero : d;
+  }
+
+  LockState copyWith({
+    bool? enabled,
+    LockTimeout? timeout,
+    bool? hasPin,
+    int? failedAttempts,
+    DateTime? lockedOutUntil,
+    bool clearLockedOutUntil = false,
+    bool? isLocked,
+  }) =>
+      LockState(
+        enabled: enabled ?? this.enabled,
+        timeout: timeout ?? this.timeout,
+        hasPin: hasPin ?? this.hasPin,
+        failedAttempts: failedAttempts ?? this.failedAttempts,
+        lockedOutUntil: clearLockedOutUntil ? null : (lockedOutUntil ?? this.lockedOutUntil),
+        isLocked: isLocked ?? this.isLocked,
+      );
+}
+
+/// قاعدة تقييد المحاولات (19.5): بعد كل 5 محاولات خاطئة متتالية تتضاعف مدة الحظر.
+/// 5 → 30 ثانية، 10 → دقيقة، 15 → دقيقتان، وهكذا بحد أقصى 30 دقيقة.
+Duration lockoutForFailedAttempts(int failed) {
+  if (failed < 5) return Duration.zero;
+  final steps = failed ~/ 5; // 1, 2, 3, ...
+  final seconds = 30 * (1 << (steps - 1).clamp(0, 10)); // 30, 60, 120, ...
+  return Duration(seconds: seconds > 1800 ? 1800 : seconds);
+}
+
+String hashPin(String pin, List<int> salt) {
+  final bytes = <int>[...salt, ...utf8.encode(pin)];
+  return sha256.convert(bytes).toString();
+}
+
+List<int> randomSalt([int length = 16]) {
+  final rnd = Random.secure();
+  return List<int>.generate(length, (_) => rnd.nextInt(256));
+}
+
+class LockController extends Notifier<LockState> {
+  static const _kEnabled = 'lock.enabled';
+  static const _kTimeout = 'lock.timeout';
+  static const _kSalt = 'lock.salt_b64';
+  static const _kHash = 'lock.pin_sha256';
+  static const _kFailed = 'lock.failed';
+  static const _kLockedOutUntil = 'lock.locked_out_until_ms';
+
+  final FlutterSecureStorage _secure;
+
+  LockController({FlutterSecureStorage? secureStorage})
+      : _secure = secureStorage ?? const FlutterSecureStorage();
+
+  bool _disposed = false;
+
+  @override
+  LockState build() {
+    _disposed = false;
+    ref.onDispose(() => _disposed = true);
+    _load();
+    return const LockState();
+  }
+
+  Future<void> _load() async {
+    if (_disposed) return;
+    final prefs = await SharedPreferences.getInstance();
+    final enabled = prefs.getBool(_kEnabled) ?? false;
+    final t = prefs.getString(_kTimeout);
+    final timeout = t == LockTimeout.fiveMinutes.name ? LockTimeout.fiveMinutes : LockTimeout.immediate;
+    final hash = await _secure.read(key: _kHash);
+    final failed = int.tryParse(await _secure.read(key: _kFailed) ?? '') ?? 0;
+    final untilMs = int.tryParse(await _secure.read(key: _kLockedOutUntil) ?? '');
+    if (_disposed) return;
+    state = state.copyWith(
+      enabled: enabled,
+      timeout: timeout,
+      hasPin: hash != null,
+      failedAttempts: failed,
+      lockedOutUntil: untilMs == null ? null : DateTime.fromMillisecondsSinceEpoch(untilMs),
+    );
+  }
+
+  /// إنشاء/تغيير الرقم السري وتفعيل القفل.
+  Future<void> setPinAndEnable(String pin) async {
+    final salt = randomSalt();
+    await _secure.write(key: _kSalt, value: base64Encode(salt));
+    await _secure.write(key: _kHash, value: hashPin(pin, salt));
+    await _secure.write(key: _kFailed, value: '0');
+    await _secure.delete(key: _kLockedOutUntil);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_kEnabled, true);
+    state = state.copyWith(
+      enabled: true,
+      hasPin: true,
+      failedAttempts: 0,
+      clearLockedOutUntil: true,
+      isLocked: false,
+    );
+  }
+
+  /// إيقاف القفل: يحذف الرقم السري وكل بيانات القفل.
+  Future<void> disable() async {
+    await _secure.delete(key: _kSalt);
+    await _secure.delete(key: _kHash);
+    await _secure.delete(key: _kFailed);
+    await _secure.delete(key: _kLockedOutUntil);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_kEnabled, false);
+    state = const LockState(enabled: false);
+  }
+
+  Future<void> setTimeout(LockTimeout timeout) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_kTimeout, timeout.name);
+    state = state.copyWith(timeout: timeout);
+  }
+
+  /// يُقفل التطبيق الآن إن كان القفل مفعّلًا.
+  void lockNow() {
+    if (state.enabled && state.hasPin) {
+      state = state.copyWith(isLocked: true);
+    }
+  }
+
+  /// يُستدعى عند العودة للمقدمة بعد الخلفية؛ يقفل لو تجاوزت المدة المهلة.
+  void onResumedAfterBackground(Duration away) {
+    if (!state.enabled || !state.hasPin) return;
+    if (away >= state.timeout.duration) {
+      state = state.copyWith(isLocked: true);
+    }
+  }
+
+  /// التحقق من الرقم السري. يطبّق تقييد المحاولات.
+  /// يرجع true عند النجاح. عند الفشل يحدّث الحالة (عدّاد + حظر مؤقت).
+  Future<bool> verifyPin(String pin) async {
+    if (state.isLockedOut) return false;
+    final saltB64 = await _secure.read(key: _kSalt);
+    final storedHash = await _secure.read(key: _kHash);
+    if (saltB64 == null || storedHash == null) return false;
+    final salt = base64Decode(saltB64);
+    if (hashPin(pin, salt) == storedHash) {
+      await _secure.write(key: _kFailed, value: '0');
+      await _secure.delete(key: _kLockedOutUntil);
+      state = state.copyWith(
+        failedAttempts: 0,
+        clearLockedOutUntil: true,
+        isLocked: false,
+      );
+      return true;
+    }
+    final failed = state.failedAttempts + 1;
+    final lockout = lockoutForFailedAttempts(failed);
+    DateTime? until;
+    if (lockout > Duration.zero) {
+      until = DateTime.now().add(lockout);
+      await _secure.write(key: _kLockedOutUntil, value: until.millisecondsSinceEpoch.toString());
+    }
+    await _secure.write(key: _kFailed, value: '$failed');
+    state = state.copyWith(failedAttempts: failed, lockedOutUntil: until);
+    return false;
+  }
+
+  /// نجاح المصادقة البيومترية: يفتح القفل ويصفّر العدّاد.
+  Future<void> unlockWithBiometrics() async {
+    await _secure.write(key: _kFailed, value: '0');
+    await _secure.delete(key: _kLockedOutUntil);
+    state = state.copyWith(failedAttempts: 0, clearLockedOutUntil: true, isLocked: false);
+  }
+
+  /// «نسيت الرقم السري»: لا توجد استعادة محلية (19.5) — يُعاد ضبط القفل بالكامل
+  /// ويُطلب تسجيل الدخول من جديد. يحذف بيانات القفل فقط، ولا يمس بيانات المحفظة.
+  Future<void> resetAfterForgotten() async {
+    await disable();
+  }
+}
+
+final lockProvider = NotifierProvider<LockController, LockState>(LockController.new);

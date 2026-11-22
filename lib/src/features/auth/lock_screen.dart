@@ -1,0 +1,195 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:local_auth/local_auth.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../data/lock_state.dart';
+import '../../theme/app_theme.dart';
+import '../../theme/tokens.dart';
+
+/// شاشة قفل التطبيق (19.5): هادئة وبسيطة — شعار، زر بصمة كبير (إن توفّر)،
+/// حقل رقم سري، وسطر صدق يوضح أن القفل حماية عرض محلية لا تشفير.
+/// تظهر كبوّابة فوق التطبيق كله عند isLocked، وتغطي الأرقام خلفها تمامًا.
+class LockScreen extends ConsumerStatefulWidget {
+  const LockScreen({super.key, required this.onForgotPin});
+
+  /// نسيت الرقم السري ← إعادة تسجيل الدخول ثم إعادة الضبط (لا استعادة محلية).
+  final VoidCallback onForgotPin;
+
+  @override
+  ConsumerState<LockScreen> createState() => _LockScreenState();
+}
+
+class _LockScreenState extends ConsumerState<LockScreen> {
+  final _pinController = TextEditingController();
+  final _auth = LocalAuthentication();
+  bool _biometricsAvailable = false;
+  String? _error;
+  Timer? _lockoutTicker;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkBiometrics();
+    _lockoutTicker = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted && ref.read(lockProvider).isLockedOut) {
+        setState(() {}); // تحديث عدّاد الحظر المؤقت
+        if (!ref.read(lockProvider).isLockedOut) setState(() {});
+      }
+    });
+  }
+
+  Future<void> _checkBiometrics() async {
+    try {
+      final can = await _auth.canCheckBiometrics;
+      final supported = await _auth.isDeviceSupported();
+      if (mounted) setState(() => _biometricsAvailable = can || supported);
+    } catch (_) {
+      // MissingPluginException في الاختبارات/المنصات غير المدعومة = بلا بصمة (19.5: رقم سري فقط).
+      if (mounted) setState(() => _biometricsAvailable = false);
+    }
+  }
+
+  Future<void> _tryBiometrics() async {
+    setState(() => _error = null);
+    try {
+      final ok = await _auth.authenticate(
+        localizedReason: 'افتح ميزان ببصمتك',
+        biometricOnly: true,
+      );
+      if (ok) {
+        await ref.read(lockProvider.notifier).unlockWithBiometrics();
+      }
+    } on PlatformException catch (e) {
+      // عدم تهيئة البصمة على أندرويد يُوجَّه لإعدادات النظام (19.5).
+      if (!mounted) return;
+      setState(() => _error = e.code == 'NotEnrolled'
+          ? 'مفيش بصمة متسجلة على الجهاز. سجّلها من إعدادات النظام الأول.'
+          : 'البصمة مش متاحة دلوقتي. جرّب الرقم السري.');
+    }
+  }
+
+  Future<void> _submitPin() async {
+    final pin = _pinController.text.trim();
+    if (pin.length < 4) {
+      setState(() => _error = 'الرقم السري 4 أرقام على الأقل');
+      return;
+    }
+    final ok = await ref.read(lockProvider.notifier).verifyPin(pin);
+    if (!mounted) return;
+    _pinController.clear();
+    if (!ok && !ref.read(lockProvider).isLockedOut) {
+      setState(() => _error = 'الرقم السري غلط');
+    } else {
+      setState(() => _error = null);
+    }
+  }
+
+  @override
+  void dispose() {
+    _lockoutTicker?.cancel();
+    _pinController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final lock = ref.watch(lockProvider);
+    final lockedOut = lock.isLockedOut;
+    final remaining = lock.lockoutRemaining;
+
+    return PopScope(
+      canPop: false, // القفل بوّابة كاملة: زر الرجوع لا يتجاوزه (19.5).
+      child: Scaffold(
+        backgroundColor: p.bg,
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(MizanSpacing.x6),
+            child: Column(
+              children: [
+                const Spacer(),
+                Icon(Icons.lock_outline, size: 56, color: p.gold),
+                const SizedBox(height: MizanSpacing.x4),
+                Text('ميزان مقفول', style: TextStyle(color: p.text, fontSize: MizanType.s20, fontWeight: FontWeight.w600)),
+                const SizedBox(height: MizanSpacing.x6),
+                if (lockedOut) ...[
+                  Icon(Icons.timer_outlined, color: p.down, size: 32),
+                  const SizedBox(height: MizanSpacing.x2),
+                  Text(
+                    'محاولات كتير غلط. استنى ${remaining.inMinutes > 0 ? '${remaining.inMinutes + 1} دقيقة' : '${remaining.inSeconds + 1} ثانية'} وجرب تاني',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: p.down, fontSize: MizanType.s14),
+                  ),
+                ] else ...[
+                  if (_biometricsAvailable) ...[
+                    SizedBox(
+                      width: double.infinity,
+                      height: 56,
+                      child: FilledButton.icon(
+                        style: FilledButton.styleFrom(backgroundColor: p.gold, foregroundColor: const Color(0xFF17140E)),
+                        onPressed: _tryBiometrics,
+                        icon: const Icon(Icons.fingerprint, size: 28),
+                        label: const Text('افتح بالبصمة', style: TextStyle(fontSize: MizanType.s16)),
+                      ),
+                    ),
+                    const SizedBox(height: MizanSpacing.x4),
+                    Text('أو', style: TextStyle(color: p.faint, fontSize: MizanType.s12)),
+                    const SizedBox(height: MizanSpacing.x4),
+                  ],
+                  TextField(
+                    controller: _pinController,
+                    keyboardType: TextInputType.number,
+                    obscureText: true,
+                    maxLength: 8,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    textDirection: TextDirection.ltr,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: MizanType.s20, letterSpacing: 8, fontFeatures: [FontFeature.tabularFigures()]),
+                    decoration: InputDecoration(
+                      counterText: '',
+                      hintText: 'الرقم السري',
+                      hintStyle: TextStyle(color: p.faint, letterSpacing: 0),
+                      errorText: _error,
+                    ),
+                    onSubmitted: (_) => _submitPin(),
+                  ),
+                  const SizedBox(height: MizanSpacing.x2),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton(
+                      onPressed: _submitPin,
+                      child: const Text('افتح بالرقم السري'),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: widget.onForgotPin,
+                    child: Text('نسيت الرقم السري؟', style: TextStyle(color: p.muted)),
+                  ),
+                ],
+                const Spacer(),
+                // سطر الصدق (19.5): القفل حماية عرض، ليس تشفيرًا.
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.info_outline, size: 14, color: p.faint),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        'القفل حماية عرض على جهازك بس، مش بديل عن تشفير البيانات وأمان حسابك',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: p.faint, fontSize: MizanType.s12),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
