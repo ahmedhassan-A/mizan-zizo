@@ -1,0 +1,208 @@
+import 'package:decimal/decimal.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+import 'package:sqlite3/sqlite3.dart';
+
+import '../engines/alert_engine.dart';
+
+/// حدث إطلاق تنبيه (تبويب «اتفعلت»).
+class AlertEvent {
+  const AlertEvent({
+    required this.id,
+    required this.alertId,
+    required this.priceEgp,
+    required this.firedAt,
+    this.read = false,
+  });
+
+  final String id;
+  final String alertId;
+  final Decimal priceEgp;
+  final DateTime firedAt;
+  final bool read;
+}
+
+/// مخزن التنبيهات المحلي على نفس قاعدة mizan.db بمعاملات وقيود سلامة.
+class AlertsDb {
+  AlertsDb._(this._db);
+
+  final Database _db;
+
+  static Future<AlertsDb> open() async {
+    final dir = await getApplicationDocumentsDirectory();
+    return openAt(p.join(dir.path, 'mizan.db'));
+  }
+
+  static AlertsDb openAt(String path) {
+    final db = path == ':memory:' ? sqlite3.openInMemory() : sqlite3.open(path);
+    final store = AlertsDb._(db);
+    store._init();
+    return store;
+  }
+
+  void _init() {
+    _db
+      ..execute('PRAGMA journal_mode=WAL')
+      ..execute('PRAGMA foreign_keys=ON')
+      ..execute('''
+        CREATE TABLE IF NOT EXISTS alerts (
+          id TEXT PRIMARY KEY,
+          asset_code TEXT NOT NULL,
+          kind TEXT NOT NULL CHECK (kind IN ('threshold','changePct')),
+          direction TEXT CHECK (direction IN ('above','below')),
+          threshold_egp TEXT CHECK (threshold_egp IS NULL OR CAST(threshold_egp AS REAL) > 0),
+          change_pct TEXT CHECK (change_pct IS NULL OR (CAST(change_pct AS REAL) > 0 AND CAST(change_pct AS REAL) <= 50)),
+          basis TEXT NOT NULL DEFAULT 'raw' CHECK (basis IN ('raw','buy','sell')),
+          cooldown_min INTEGER NOT NULL DEFAULT 60 CHECK (cooldown_min IN (15,30,60,1440)),
+          active INTEGER NOT NULL DEFAULT 1,
+          last_triggered_at TEXT,
+          created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+          updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+        )
+      ''')
+      ..execute('''
+        CREATE TABLE IF NOT EXISTS alert_events (
+          id TEXT PRIMARY KEY,
+          alert_id TEXT NOT NULL REFERENCES alerts(id) ON DELETE CASCADE,
+          price_egp TEXT NOT NULL,
+          fired_at TEXT NOT NULL,
+          read INTEGER NOT NULL DEFAULT 0
+        )
+      ''')
+      ..execute('CREATE INDEX IF NOT EXISTS idx_alert_events_fired ON alert_events (fired_at DESC)');
+  }
+
+  // ---- قواعد ----
+
+  List<AlertRule> loadRules() =>
+      _db.select('SELECT * FROM alerts ORDER BY created_at DESC, rowid DESC').map(_rowToRule).toList(growable: false);
+
+  /// 7.5: تطابق النوع والأصل والاتجاه والحد والأساس مع تنبيه نشط = 409 ودية.
+  AlertRule? findDuplicate(AlertRule rule) {
+    final rows = _db.select(
+      '''SELECT * FROM alerts WHERE active = 1 AND id != ? AND asset_code = ? AND kind = ?
+         AND IFNULL(direction,'') = IFNULL(?, '') AND IFNULL(threshold_egp,'') = IFNULL(?, '')
+         AND IFNULL(change_pct,'') = IFNULL(?, '') AND basis = ?''',
+      [
+        rule.id,
+        rule.assetCode,
+        rule.kind.name,
+        rule.direction?.name,
+        rule.thresholdEgp?.toString(),
+        rule.changePct?.toString(),
+        rule.basis.name,
+      ],
+    );
+    return rows.isEmpty ? null : _rowToRule(rows.first);
+  }
+
+  void upsertRule(AlertRule rule) {
+    _db.execute('BEGIN IMMEDIATE');
+    try {
+      _db.execute(
+        '''INSERT INTO alerts (id, asset_code, kind, direction, threshold_egp, change_pct, basis, cooldown_min, active, last_triggered_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+           ON CONFLICT(id) DO UPDATE SET
+             asset_code = excluded.asset_code, kind = excluded.kind, direction = excluded.direction,
+             threshold_egp = excluded.threshold_egp, change_pct = excluded.change_pct,
+             basis = excluded.basis, cooldown_min = excluded.cooldown_min, active = excluded.active,
+             last_triggered_at = excluded.last_triggered_at, updated_at = excluded.updated_at''',
+        [
+          rule.id,
+          rule.assetCode,
+          rule.kind.name,
+          rule.direction?.name,
+          rule.thresholdEgp?.toString(),
+          rule.changePct?.toString(),
+          rule.basis.name,
+          rule.cooldownMin,
+          rule.active ? 1 : 0,
+          rule.lastTriggeredAt?.toUtc().toIso8601String(),
+        ],
+      );
+      _db.execute('COMMIT');
+    } catch (_) {
+      _db.execute('ROLLBACK');
+      rethrow;
+    }
+  }
+
+  bool removeRule(String id) {
+    _db.execute('BEGIN IMMEDIATE');
+    try {
+      _db.execute('DELETE FROM alerts WHERE id = ?', [id]);
+      final changed = _db.updatedRows > 0;
+      _db.execute('COMMIT');
+      return changed;
+    } catch (_) {
+      _db.execute('ROLLBACK');
+      rethrow;
+    }
+  }
+
+  void setActive(String id, bool active) {
+    final rule = loadRules().where((r) => r.id == id).firstOrNull;
+    if (rule == null) return;
+    upsertRule(AlertRule(
+      id: rule.id,
+      assetCode: rule.assetCode,
+      kind: rule.kind,
+      direction: rule.direction,
+      thresholdEgp: rule.thresholdEgp,
+      changePct: rule.changePct,
+      basis: rule.basis,
+      cooldownMin: rule.cooldownMin,
+      lastTriggeredAt: rule.lastTriggeredAt,
+      active: active,
+    ));
+  }
+
+  // ---- أحداث ----
+
+  List<AlertEvent> loadEvents() => _db
+      .select('SELECT * FROM alert_events ORDER BY fired_at DESC')
+      .map((r) => AlertEvent(
+            id: r['id'] as String,
+            alertId: r['alert_id'] as String,
+            priceEgp: Decimal.parse(r['price_egp'] as String),
+            firedAt: DateTime.parse(r['fired_at'] as String),
+            read: (r['read'] as int) == 1,
+          ))
+      .toList(growable: false);
+
+  void recordEvent(AlertEvent event) {
+    _db.execute('BEGIN IMMEDIATE');
+    try {
+      _db.execute(
+        'INSERT INTO alert_events (id, alert_id, price_egp, fired_at) VALUES (?, ?, ?, ?)',
+        [event.id, event.alertId, event.priceEgp.toString(), event.firedAt.toUtc().toIso8601String()],
+      );
+      _db.execute(
+        "UPDATE alerts SET last_triggered_at = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?",
+        [event.firedAt.toUtc().toIso8601String(), event.alertId],
+      );
+      _db.execute('COMMIT');
+    } catch (_) {
+      _db.execute('ROLLBACK');
+      rethrow;
+    }
+  }
+
+  void markAllRead() => _db.execute('UPDATE alert_events SET read = 1');
+
+  void close() => _db.close();
+
+  static AlertRule _rowToRule(Row row) => AlertRule(
+        id: row['id'] as String,
+        assetCode: row['asset_code'] as String,
+        kind: AlertKind.values.byName(row['kind'] as String),
+        direction: (row['direction'] as String?) == null ? null : AlertDirection.values.byName(row['direction'] as String),
+        thresholdEgp: (row['threshold_egp'] as String?) == null ? null : Decimal.parse(row['threshold_egp'] as String),
+        changePct: (row['change_pct'] as String?) == null ? null : Decimal.parse(row['change_pct'] as String),
+        basis: AlertBasis.values.byName(row['basis'] as String),
+        cooldownMin: row['cooldown_min'] as int,
+        active: (row['active'] as int) == 1,
+        lastTriggeredAt:
+            (row['last_triggered_at'] as String?) == null ? null : DateTime.parse(row['last_triggered_at'] as String),
+      );
+}

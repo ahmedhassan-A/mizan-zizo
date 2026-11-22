@@ -129,6 +129,8 @@ class _WalletBody extends ConsumerWidget {
                     Text('قيمة محفظتك لو بعت كسر', style: TextStyle(color: p.muted, fontSize: MizanType.s14)),
                     const SizedBox(width: 8),
                     const EstimatedTag(),
+                    const Spacer(),
+                    StampBadge(stamp: board.stamp, capturedAt: board.capturedAt),
                   ],
                 ),
                 const SizedBox(height: 8),

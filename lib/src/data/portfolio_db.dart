@@ -88,7 +88,7 @@ class PortfolioDb {
   }
 
   List<Bag> loadAll() => _db
-      .select('SELECT * FROM bags ORDER BY bought_at DESC')
+      .select('SELECT * FROM bags ORDER BY bought_at DESC, rowid DESC')
       .map(_rowToBag)
       .toList(growable: false);
 

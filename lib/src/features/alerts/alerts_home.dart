@@ -1,0 +1,460 @@
+import 'package:decimal/decimal.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/assets/catalog.dart';
+import '../../core/format/numfmt.dart';
+import '../../core/money/money.dart';
+import '../../data/alerts_db.dart';
+import '../../data/alerts_providers.dart';
+import '../../data/pricing_service.dart';
+import '../../data/settings.dart';
+import '../../engines/alert_engine.dart';
+import '../../theme/app_theme.dart';
+import '../../theme/tokens.dart';
+
+/// التنبيهات بعد الدخول (7.5): نشطة/اتفعلت، إنشاء بمراعاة الأساس، 409 ودية، تجميد عند قِدم الأسعار.
+class AlertsHome extends ConsumerStatefulWidget {
+  const AlertsHome({super.key});
+
+  @override
+  ConsumerState<AlertsHome> createState() => _AlertsHomeState();
+}
+
+class _AlertsHomeState extends ConsumerState<AlertsHome> {
+  int _tab = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final rules = ref.watch(alertRulesProvider);
+    final events = ref.watch(alertEventsProvider);
+    final p = context.palette;
+
+    return Column(
+      children: [
+        // بطاقة الإشعارات: صادقة بلا محاكاة — الإشعارات الفعلية تنتظر نشر التطبيق.
+        Card(
+          margin: const EdgeInsets.all(MizanSpacing.x4).copyWith(bottom: 0),
+          child: Padding(
+            padding: const EdgeInsets.all(MizanSpacing.x4),
+            child: Row(
+              children: [
+                Icon(Icons.notifications_outlined, color: p.faint),
+                const SizedBox(width: MizanSpacing.x2),
+                Expanded(
+                  child: Text(
+                    'إشعارات الجهاز هتشتغل أول ما التطبيق يتنشر فعليًّا — دلوقتي التنبيهات بتتحفظ وتتقيم جوه التطبيق',
+                    style: TextStyle(color: p.muted, fontSize: MizanType.s12),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.all(MizanSpacing.x4),
+          child: Row(
+            children: [
+              Expanded(
+                child: SegmentedButton<int>(
+                  segments: const [
+                    ButtonSegment(value: 0, label: Text('نشطة')),
+                    ButtonSegment(value: 1, label: Text('اتفعلت')),
+                  ],
+                  selected: {_tab},
+                  onSelectionChanged: (s) => setState(() => _tab = s.first),
+                ),
+              ),
+              const SizedBox(width: MizanSpacing.x2),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(backgroundColor: p.gold, foregroundColor: const Color(0xFF17140E)),
+                onPressed: () => showAddAlertSheet(context),
+                icon: const Icon(Icons.add, size: 18),
+                label: const Text('تنبيه جديد'),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: _tab == 0 ? _ActiveTab(rules: rules) : _FiredTab(events: events),
+        ),
+      ],
+    );
+  }
+}
+
+String _basisLabel(AlertBasis b) => switch (b) {
+      AlertBasis.raw => 'خام',
+      AlertBasis.buy => 'لو هتشتري',
+      AlertBasis.sell => 'لو هتبيع كسر',
+    };
+
+String _sinceText(DateTime? ts, MizanFormat format) {
+  if (ts == null) return 'لم يتفعل';
+  return stalenessText(DateTime.now().difference(ts));
+}
+
+class _ActiveTab extends ConsumerWidget {
+  const _ActiveTab({required this.rules});
+
+  final AsyncValue<List<AlertRule>> rules;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = context.palette;
+    final format = ref.watch(formatProvider);
+    return switch (rules) {
+      AsyncData(:final value) when value.isEmpty => Center(
+          child: Text('مفيش تنبيهات لسه — اعمل أول تنبيه', style: TextStyle(color: p.muted))),
+      AsyncData(:final value) => ListView.builder(
+          padding: const EdgeInsets.symmetric(horizontal: MizanSpacing.x4),
+          itemCount: value.length,
+          itemBuilder: (ctx, i) => _RuleRow(rule: value[i], format: format),
+        ),
+      AsyncError() => Center(
+          child: TextButton(
+              onPressed: () => ref.invalidate(alertRulesProvider), child: const Text('حاول تاني'))),
+      _ => const Center(child: CircularProgressIndicator()),
+    };
+  }
+}
+
+class _RuleRow extends ConsumerWidget {
+  const _RuleRow({required this.rule, required this.format});
+
+  final AlertRule rule;
+  final MizanFormat format;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = context.palette;
+    final asset = kAssetByCode[rule.assetCode];
+    final title = rule.kind == AlertKind.threshold
+        ? '${asset?.nameAr ?? rule.assetCode} — لما ${rule.direction == AlertDirection.above ? 'يوصل فوق' : 'ينزل تحت'} '
+            '${format.egp(rule.thresholdEgp!)} (${_basisLabel(rule.basis)})'
+        : '${asset?.nameAr ?? rule.assetCode} — لما يتحرك ${format.number(rule.changePct!, decimals: 1)}% (${_basisLabel(rule.basis)})';
+    return Card(
+      margin: const EdgeInsets.only(bottom: MizanSpacing.x2),
+      child: Padding(
+        padding: const EdgeInsets.all(MizanSpacing.x3),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: TextStyle(color: p.text, fontSize: MizanType.s14)),
+                  Text(
+                    'آخر تفعيل: ${_sinceText(rule.lastTriggeredAt, format)}',
+                    style: TextStyle(color: p.faint, fontSize: MizanType.s12),
+                  ),
+                ],
+              ),
+            ),
+            SizedBox(
+              height: 44,
+              child: Switch(
+                value: rule.active,
+                onChanged: (v) => ref.read(alertRulesProvider.notifier).setActive(rule.id, v),
+              ),
+            ),
+            IconButton(
+              icon: Icon(Icons.delete_outline, color: p.faint),
+              onPressed: () async {
+                final removed = await ref.read(alertRulesProvider.notifier).remove(rule.id);
+                if (removed == null || !context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                  duration: const Duration(seconds: 6),
+                  content: const Text('اتمسح'),
+                  action: SnackBarAction(
+                      label: 'تراجع', onPressed: () => ref.read(alertRulesProvider.notifier).restore(removed)),
+                ));
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _FiredTab extends ConsumerWidget {
+  const _FiredTab({required this.events});
+
+  final AsyncValue<List<AlertEvent>> events;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = context.palette;
+    final format = ref.watch(formatProvider);
+    final rules = ref.watch(alertRulesProvider).value ?? const <AlertRule>[];
+    return switch (events) {
+      AsyncData(:final value) when value.isEmpty =>
+        Center(child: Text('لسه مفيش تنبيه اتفعل', style: TextStyle(color: p.muted))),
+      AsyncData(:final value) => ListView.builder(
+          padding: const EdgeInsets.symmetric(horizontal: MizanSpacing.x4),
+          itemCount: value.length,
+          itemBuilder: (ctx, i) {
+            final e = value[i];
+            final rule = rules.where((r) => r.id == e.alertId).firstOrNull;
+            final asset = rule == null ? null : kAssetByCode[rule.assetCode];
+            return Card(
+              margin: const EdgeInsets.only(bottom: MizanSpacing.x2),
+              child: ListTile(
+                leading: e.read ? null : Icon(Icons.circle, size: 10, color: p.gold),
+                title: Text(
+                  rule == null
+                      ? 'تنبيه محذوف'
+                      : 'وصل ${asset?.nameAr ?? rule.assetCode} لـ ${format.egp(e.priceEgp)} (${_basisLabel(rule.basis)})',
+                  style: TextStyle(color: p.text, fontSize: MizanType.s14),
+                ),
+                subtitle: Text(
+                  stalenessText(DateTime.now().difference(e.firedAt)),
+                  style: TextStyle(color: p.faint, fontSize: MizanType.s12),
+                ),
+              ),
+            );
+          },
+        ),
+      AsyncError() => Center(
+          child: TextButton(
+              onPressed: () => ref.invalidate(alertEventsProvider), child: const Text('حاول تاني'))),
+      _ => const Center(child: CircularProgressIndicator()),
+    };
+  }
+}
+
+/// نموذج «تنبيه جديد» (7.5 تشريح): نوع/أصل/اتجاه/حد/أساس/تهدئة.
+Future<void> showAddAlertSheet(BuildContext context, {String? presetAsset}) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    builder: (ctx) => Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+      child: _AddAlertSheet(presetAsset: presetAsset),
+    ),
+  );
+}
+
+class _AddAlertSheet extends ConsumerStatefulWidget {
+  const _AddAlertSheet({this.presetAsset});
+
+  final String? presetAsset;
+
+  @override
+  ConsumerState<_AddAlertSheet> createState() => _AddAlertSheetState();
+}
+
+class _AddAlertSheetState extends ConsumerState<_AddAlertSheet> {
+  final _formKey = GlobalKey<FormState>();
+  final _threshold = TextEditingController();
+  final _pct = TextEditingController();
+  late String _asset = widget.presetAsset ?? 'GOLD_21';
+  AlertKind _kind = AlertKind.threshold;
+  AlertDirection _direction = AlertDirection.above;
+  AlertBasis _basis = AlertBasis.raw;
+  int _cooldown = 60;
+  bool _advanced = false;
+  bool _saving = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final board = ref.watch(priceBoardProvider).value;
+    final quote = board?[_asset];
+    final current = _basis == AlertBasis.buy
+        ? quote?.buyEgp
+        : _basis == AlertBasis.sell
+            ? quote?.sellEgp
+            : (quote?.rawEgpPerGram ?? quote?.rawEgp);
+    final format = ref.watch(formatProvider);
+    final tradeable = board?.isTradeable(_asset) ?? false;
+
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(MizanSpacing.x4),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('تنبيه جديد', style: TextStyle(color: p.text, fontSize: 18, fontWeight: FontWeight.w600)),
+              const SizedBox(height: MizanSpacing.x3),
+              SegmentedButton<AlertKind>(
+                segments: const [
+                  ButtonSegment(value: AlertKind.threshold, label: Text('عند سعر')),
+                  ButtonSegment(value: AlertKind.changePct, label: Text('عند حركة')),
+                ],
+                selected: {_kind},
+                onSelectionChanged: (s) => setState(() => _kind = s.first),
+              ),
+              const SizedBox(height: MizanSpacing.x2),
+              DropdownButtonFormField<String>(
+                initialValue: _asset,
+                decoration: const InputDecoration(labelText: 'الأصل'),
+                items: [
+                  for (final a in kAssets.where((a) => a.isMetal))
+                    DropdownMenuItem(value: a.code, child: Text(a.nameAr)),
+                ],
+                onChanged: (v) => setState(() => _asset = v ?? _asset),
+              ),
+              const SizedBox(height: MizanSpacing.x2),
+              if (_kind == AlertKind.threshold) ...[
+                Row(
+                  children: [
+                    Expanded(
+                      child: _DirectionButton(
+                        label: 'لما يوصل فوق',
+                        icon: Icons.arrow_upward,
+                        selected: _direction == AlertDirection.above,
+                        onTap: () => setState(() => _direction = AlertDirection.above),
+                      ),
+                    ),
+                    const SizedBox(width: MizanSpacing.x2),
+                    Expanded(
+                      child: _DirectionButton(
+                        label: 'لما ينزل تحت',
+                        icon: Icons.arrow_downward,
+                        selected: _direction == AlertDirection.below,
+                        onTap: () => setState(() => _direction = AlertDirection.below),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: MizanSpacing.x2),
+                TextFormField(
+                  controller: _threshold,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: InputDecoration(
+                    labelText: 'الحد بالجنيه',
+                    helperText: current == null ? null : 'السعر دلوقتي: ${format.egp(current)}',
+                  ),
+                  validator: (v) =>
+                      parsePositiveDecimal(v ?? '', maxScale: 2) == null ? 'الحد مش مظبوط' : null,
+                ),
+              ] else ...[
+                TextFormField(
+                  controller: _pct,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: const InputDecoration(labelText: 'نسبة الحركة % (حتى 50)'),
+                  validator: (v) =>
+                      parsePositiveDecimal(v ?? '', max: Decimal.fromInt(50), maxScale: 2) == null
+                          ? 'النسبة مش مظبوطة'
+                          : null,
+                ),
+              ],
+              const SizedBox(height: MizanSpacing.x2),
+              DropdownButtonFormField<AlertBasis>(
+                initialValue: _basis,
+                decoration: const InputDecoration(
+                  labelText: 'الأساس',
+                  helperText: 'خام = سعر الجرام الصافي؛ الباقي بعد قواعد البيع والشراء',
+                ),
+                items: const [
+                  DropdownMenuItem(value: AlertBasis.raw, child: Text('خام')),
+                  DropdownMenuItem(value: AlertBasis.buy, child: Text('لو هتشتري')),
+                  DropdownMenuItem(value: AlertBasis.sell, child: Text('لو هتبيع كسر')),
+                ],
+                onChanged: (v) => setState(() => _basis = v ?? AlertBasis.raw),
+              ),
+              TextButton(
+                onPressed: () => setState(() => _advanced = !_advanced),
+                child: Text(_advanced ? 'اخفِ المتقدم' : 'خيارات متقدمة'),
+              ),
+              if (_advanced)
+                SegmentedButton<int>(
+                  segments: const [
+                    ButtonSegment(value: 15, label: Text('15د')),
+                    ButtonSegment(value: 30, label: Text('30د')),
+                    ButtonSegment(value: 60, label: Text('60د')),
+                    ButtonSegment(value: 1440, label: Text('يوم')),
+                  ],
+                  selected: {_cooldown},
+                  onSelectionChanged: (s) => setState(() => _cooldown = s.first),
+                ),
+              const SizedBox(height: MizanSpacing.x3),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: p.gold,
+                  foregroundColor: const Color(0xFF17140E),
+                  minimumSize: const Size(0, 44),
+                ),
+                onPressed: _saving ? null : () => _save(tradeable),
+                child: Text(_saving ? 'بيتم الحفظ...' : 'احفظ التنبيه'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _save(bool tradeable) async {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    // التنبيه على سعر قديم فخ (7.5 أخطاء الشاشة).
+    if (!tradeable) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('الأسعار واقفة دلوقتي، جرب بعد شوية')));
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      final rule = AlertRule(
+        id: 'alert-${DateTime.now().microsecondsSinceEpoch}',
+        assetCode: _asset,
+        kind: _kind,
+        direction: _kind == AlertKind.threshold ? _direction : null,
+        thresholdEgp: _kind == AlertKind.threshold ? parsePositiveDecimal(_threshold.text, maxScale: 2) : null,
+        changePct: _kind == AlertKind.changePct ? parsePositiveDecimal(_pct.text, max: Decimal.fromInt(50), maxScale: 2) : null,
+        basis: _basis,
+        cooldownMin: _cooldown,
+      );
+      final dup = await ref.read(alertRulesProvider.notifier).createOrDuplicate(rule);
+      if (!mounted) return;
+      if (dup != null) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('عندك تنبيه زيه شغال بالفعل')));
+        setState(() => _saving = false);
+        return;
+      }
+      Navigator.of(context).pop();
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+}
+
+class _DirectionButton extends StatelessWidget {
+  const _DirectionButton({required this.label, required this.icon, required this.selected, required this.onTap});
+
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(MizanRadii.md),
+      child: Container(
+        height: 48,
+        decoration: BoxDecoration(
+          color: selected ? p.gold.withValues(alpha: 0.15) : p.surface,
+          borderRadius: BorderRadius.circular(MizanRadii.md),
+          border: Border.all(color: selected ? p.gold : p.hairline),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 18, color: selected ? p.gold : p.muted),
+            const SizedBox(width: 6),
+            Text(label, style: TextStyle(color: selected ? p.gold : p.muted, fontSize: 13)),
+          ],
+        ),
+      ),
+    );
+  }
+}

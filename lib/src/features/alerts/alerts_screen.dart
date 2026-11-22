@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/auth_state.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
+import 'alerts_home.dart';
 
 /// التنبيهات (7.5): خلف حساب؛ التذكير بسببه المحدد وقابل للتخطي (19.1).
 class AlertsScreen extends ConsumerWidget {
@@ -56,6 +57,6 @@ class AlertsScreen extends ConsumerWidget {
       );
     }
 
-    return Center(child: Text('التنبيهات', style: TextStyle(color: p.muted)));
+    return const AlertsHome();
   }
 }
