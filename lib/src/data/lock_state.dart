@@ -152,24 +152,29 @@ class LockController extends Notifier<LockState> {
     final timeout = t == LockTimeout.fiveMinutes.name ? LockTimeout.fiveMinutes : LockTimeout.immediate;
     // فشل التخزين الآمن (منصة غير مدعومة/اختبار) يُعامَل كـ«لا رقم سري» بدل كسر التطبيق.
     String? hash;
+    var readFailed = false;
     var failed = 0;
     int? untilMs;
     try {
       hash = await _secure.read(key: _kHash);
       failed = int.tryParse(await _secure.read(key: _kFailed) ?? '') ?? 0;
       untilMs = int.tryParse(await _secure.read(key: _kLockedOutUntil) ?? '');
-    } catch (_) {
+    } on Exception {
       hash = null;
+      readFailed = true;
     }
+    // القفل مفعّل لكن تعذّرت قراءة الرقم المخزّن: نبقى مقفولين (لا نفتح عند عطل التخزين).
+    // المحاولة التالية في verifyPin تعيد القراءة، فيعود الفتح بالرقم الصحيح متى عاد التخزين.
+    final failClosed = enabled && readFailed;
     if (_disposed) return;
     state = state.copyWith(
       enabled: enabled,
       timeout: timeout,
-      hasPin: hash != null,
+      hasPin: hash != null || failClosed,
       failedAttempts: failed,
       lockedOutUntil: untilMs == null ? null : DateTime.fromMillisecondsSinceEpoch(untilMs),
       // قفل مفعّل + رقم محفوظ = التطبيق يفتح مقفولًا بعد إعادة التشغيل (لا تجاوز بإعادة الفتح).
-      isLocked: enabled && hash != null,
+      isLocked: enabled && (hash != null || failClosed),
     );
   }
 
@@ -227,8 +232,14 @@ class LockController extends Notifier<LockState> {
   /// يرجع true عند النجاح. عند الفشل يحدّث الحالة (عدّاد + حظر مؤقت).
   Future<bool> verifyPin(String pin) async {
     if (state.isLockedOut) return false;
-    final saltB64 = await _secure.read(key: _kSalt);
-    final storedHash = await _secure.read(key: _kHash);
+    String? saltB64;
+    String? storedHash;
+    try {
+      saltB64 = await _secure.read(key: _kSalt);
+      storedHash = await _secure.read(key: _kHash);
+    } on Exception {
+      return false; // تعذّر التحقق: لا فتح، ولا يُحتسب فشلًا للمستخدم.
+    }
     if (saltB64 == null || storedHash == null) return false;
     final salt = base64Decode(saltB64);
     if (verifyPinHash(pin, salt, storedHash)) {

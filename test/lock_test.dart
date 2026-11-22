@@ -170,4 +170,30 @@ void main() {
     expect(c.state.enabled, isFalse);
     expect(secureStore.containsKey('lock.pin_sha256'), isFalse);
   });
+
+  test('القفل مفعّل وتعذّرت قراءة التخزين الآمن: يبقى مقفولًا ولا يُفتح عند العطل', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{'lock.enabled': true});
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async => throw PlatformException(code: 'keystore'));
+    final cc = ProviderContainer();
+    addTearDown(cc.dispose);
+    cc.read(lockProvider);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(cc.read(lockProvider).isLocked, isTrue);
+    expect(cc.read(lockProvider).hasPin, isTrue);
+    expect(await cc.read(lockProvider.notifier).verifyPin('1234'), isFalse);
+    expect(cc.read(lockProvider).isLocked, isTrue);
+    expect(cc.read(lockProvider).failedAttempts, 0, reason: 'عطل التخزين لا يُحتسب محاولة خاطئة');
+  });
+
+  test('القفل غير مفعّل وفشل التخزين: التطبيق يفتح كما كان', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async => throw PlatformException(code: 'keystore'));
+    final cc = ProviderContainer();
+    addTearDown(cc.dispose);
+    cc.read(lockProvider);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(cc.read(lockProvider).isLocked, isFalse);
+  });
 }

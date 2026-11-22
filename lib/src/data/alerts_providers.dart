@@ -68,9 +68,15 @@ final alertEvaluationProvider = Provider<void>((ref) {
     final board = next.value;
     if (board == null || board.quotes.isEmpty) return;
     Future(() async {
-      final db = await ref.read(alertsDbProvider.future);
-      final fired = AlertEvaluator(db).evaluateAll(board);
-      if (fired.isNotEmpty) ref.invalidate(alertEventsProvider);
+      // فشل التقييم (قاعدة التنبيهات غير متاحة مثلًا) لا يصير خطأ غير ممسوك يوقف الدورة؛
+      // نتخطى هذه اللوحة، ويُعاد التقييم مع اللوحة التالية.
+      try {
+        final db = await ref.read(alertsDbProvider.future);
+        final fired = AlertEvaluator(db).evaluateAll(board);
+        if (fired.isNotEmpty) ref.invalidate(alertEventsProvider);
+      } on Exception {
+        return;
+      }
     });
   });
 });
