@@ -52,12 +52,25 @@ class WalletHome extends ConsumerWidget {
   }
 }
 
-class _WalletBody extends ConsumerWidget {
+enum _Sort { newest, value, weight }
+
+class _WalletBody extends ConsumerStatefulWidget {
   const _WalletBody({required this.bags, required this.board, required this.format});
 
   final List<Bag> bags;
   final PriceBoard board;
   final MizanFormat format;
+
+  @override
+  ConsumerState<_WalletBody> createState() => _WalletBodyState();
+}
+
+class _WalletBodyState extends ConsumerState<_WalletBody> {
+  _Sort _sort = _Sort.newest;
+
+  List<Bag> get bags => widget.bags;
+  PriceBoard get board => widget.board;
+  MizanFormat get format => widget.format;
 
   Decimal? _estValue(Bag b) {
     final q = board[b.assetCode];
@@ -66,8 +79,27 @@ class _WalletBody extends ConsumerWidget {
     return _engine.estimatedValue(grams: b.weightGrams, scrapSellEgpPerGram: sell);
   }
 
+  Widget _buildDonut() {
+    // النِّسب من القيم التقديرية ذات الأسعار الصالحة فقط.
+    final byAsset = <String, Decimal>{};
+    var sum = Decimal.zero;
+    for (final b in bags) {
+      final v = _estValue(b);
+      if (v == null) continue;
+      byAsset[b.assetCode] = (byAsset[b.assetCode] ?? Decimal.zero) + v;
+      sum += v;
+    }
+    if (byAsset.isEmpty || sum == Decimal.zero) return const SizedBox.shrink();
+    final shares = [
+      for (final e in byAsset.entries)
+        (kAssetByCode[e.key]?.nameAr ?? e.key,
+         (e.value / sum).toDecimal(scaleOnInfinitePrecision: 28)),
+    ]..sort((a, b) => b.$2.compareTo(a.$2));
+    return WalletDonut(shares: shares, format: format);
+  }
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final p = context.palette;
 
     if (bags.isEmpty) {
@@ -91,15 +123,28 @@ class _WalletBody extends ConsumerWidget {
       );
     }
 
+    final sorted = [...bags];
+    final vals = <String, Decimal?>{};
+    for (final b in bags) {
+      vals[b.id] = _estValue(b);
+    }
+    switch (_sort) {
+      case _Sort.newest:
+        sorted.sort((a, b) => b.boughtAt.compareTo(a.boughtAt));
+      case _Sort.value:
+        sorted.sort((a, b) => (vals[b.id] ?? Decimal.zero).compareTo(vals[a.id] ?? Decimal.zero));
+      case _Sort.weight:
+        sorted.sort((a, b) => b.weightGrams.compareTo(a.weightGrams));
+    }
+
     // الإجمالي: فقط القطع ذات سعر البيع الصالح؛ الباقي يُوسم ويُستثنى بسطر توضيحي.
     var total = Decimal.zero;
     var totalCost = Decimal.zero;
     var anyCost = false;
     var unpriced = 0;
-    final values = <String, Decimal?>{};
+    final values = vals;
     for (final b in bags) {
-      final v = _estValue(b);
-      values[b.id] = v;
+      final v = vals[b.id];
       if (v == null) {
         unpriced++;
       } else {
@@ -187,6 +232,8 @@ class _WalletBody extends ConsumerWidget {
             ),
           ),
         ],
+        const SizedBox(height: MizanSpacing.x3),
+        Center(child: _buildDonut()),
         if (unpriced > 0) ...[
           const SizedBox(height: MizanSpacing.x2),
           Text(
@@ -197,12 +244,22 @@ class _WalletBody extends ConsumerWidget {
           ),
         ],
         const SizedBox(height: MizanSpacing.x3),
+        SegmentedButton<_Sort>(
+          segments: const [
+            ButtonSegment(value: _Sort.newest, label: Text('بالأحدث')),
+            ButtonSegment(value: _Sort.value, label: Text('بالقيمة')),
+            ButtonSegment(value: _Sort.weight, label: Text('بالوزن')),
+          ],
+          selected: {_sort},
+          onSelectionChanged: (s) => setState(() => _sort = s.first),
+        ),
+        const SizedBox(height: MizanSpacing.x2),
         Card(
           child: Column(
             children: [
-              for (var i = 0; i < bags.length; i++) ...[
+              for (var i = 0; i < sorted.length; i++) ...[
                 if (i > 0) Divider(color: p.hairline, height: 1),
-                _HoldingRow(bag: bags[i], value: values[bags[i].id], format: format),
+                _HoldingRow(bag: sorted[i], value: values[sorted[i].id], format: format),
               ],
             ],
           ),
@@ -234,7 +291,7 @@ class _HoldingRow extends ConsumerWidget {
     final asset = kAssetByCode[bag.assetCode];
     return InkWell(
       onLongPress: () => _actions(context, ref),
-      onTap: () => _actions(context, ref),
+      onTap: () => _details(context, ref),
       child: Container(
         constraints: const BoxConstraints(minHeight: 48),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -270,6 +327,68 @@ class _HoldingRow extends ConsumerWidget {
       ),
     );
   }
+
+  /// تفاصيل القطعة الكاملة + ربحها/خسارتها + زر تعديل (7.4 تفاعلات).
+  Future<void> _details(BuildContext context, WidgetRef ref) async {
+    final p = context.palette;
+    final board = ref.read(priceBoardProvider).value;
+    final quote = board?[bag.assetCode];
+    final sell = quote?.sellEgp ?? quote?.rawEgpPerGram;
+    final cost = _engine.holdingCost(
+        grams: bag.weightGrams, unitCostEgpPerGram: bag.paidEgpPerGram, makingPaidEgp: bag.makingPaidEgp);
+    final est = sell == null ? null : _engine.estimatedValue(grams: bag.weightGrams, scrapSellEgpPerGram: sell);
+    final pnl = est == null ? null : _engine.pnl(estimatedValue: est, cost: cost);
+    final asset = kAssetByCode[bag.assetCode];
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: p.surface,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(MizanSpacing.x4),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(asset?.nameAr ?? bag.assetCode,
+                  style: TextStyle(color: p.text, fontSize: 18, fontWeight: FontWeight.w600)),
+              const SizedBox(height: MizanSpacing.x3),
+              _detailRow(p, 'الوزن', '${format.number(bag.weightGrams, decimals: 2)} جم'),
+              _detailRow(p, 'سعر شراء الجرام', format.egp(bag.paidEgpPerGram)),
+              if (bag.makingPaidEgp > Decimal.zero) _detailRow(p, 'المصنعية المدفوعة', format.egp(bag.makingPaidEgp)),
+              _detailRow(p, 'الخالص', '${format.number(bag.pureGrams, decimals: 2)} جم'),
+              _detailRow(p, 'التكلفة', format.egp(cost)),
+              _detailRow(p, 'القيمة التقديرية دلوقتي', est == null ? '—' : format.egp(est)),
+              if (pnl != null)
+                _detailRow(p, 'الربح/الخسارة', '${pnl >= Decimal.zero ? '+' : ''}${format.egp(pnl)}',
+                    color: pnl >= Decimal.zero ? p.up : p.down),
+              if (bag.note.isNotEmpty) _detailRow(p, 'ملاحظة', bag.note),
+              const SizedBox(height: MizanSpacing.x3),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(backgroundColor: p.gold, foregroundColor: const Color(0xFF17140E)),
+                onPressed: () {
+                  Navigator.of(ctx).pop();
+                  showAddBagSheet(context, existing: bag);
+                },
+                icon: const Icon(Icons.edit_outlined, size: 18),
+                label: const Text('عدّل'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _detailRow(MizanPalette p, String label, String value, {Color? color}) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(
+          children: [
+            Text(label, style: TextStyle(color: p.muted, fontSize: MizanType.s14)),
+            const Spacer(),
+            Text(value, style: TextStyle(color: color ?? p.text, fontSize: MizanType.s14)),
+          ],
+        ),
+      );
 
   Future<void> _actions(BuildContext context, WidgetRef ref) async {
     final p = context.palette;
@@ -362,7 +481,19 @@ class _AddBagSheetState extends ConsumerState<_AddBagSheet> {
           : widget.existing!.makingPaidEgp.toString());
   late final TextEditingController _note = TextEditingController(text: widget.existing?.note ?? '');
   late String _asset = widget.existing?.assetCode ?? walletAssets.first.code;
+  late DateTime _boughtAt = widget.existing?.boughtAt.toLocal() ?? DateTime.now();
   bool _saving = false;
+
+  Future<void> _pickDate() async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _boughtAt.isAfter(now) ? now : _boughtAt,
+      firstDate: DateTime(2000),
+      lastDate: now, // «التاريخ لسه مجاش»: لا مستقبل (7.4)
+    );
+    if (picked != null) setState(() => _boughtAt = picked);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -417,6 +548,18 @@ class _AddBagSheetState extends ConsumerState<_AddBagSheet> {
                 },
               ),
               const SizedBox(height: MizanSpacing.x2),
+              InkWell(
+                onTap: _pickDate,
+                borderRadius: BorderRadius.circular(MizanRadii.md),
+                child: InputDecorator(
+                  decoration: const InputDecoration(labelText: 'تاريخ الشراء'),
+                  child: Text(
+                    '${_boughtAt.year}/${_boughtAt.month.toString().padLeft(2, '0')}/${_boughtAt.day.toString().padLeft(2, '0')}',
+                    style: TextStyle(color: p.text),
+                  ),
+                ),
+              ),
+              const SizedBox(height: MizanSpacing.x2),
               TextFormField(
                 controller: _note,
                 maxLength: 140,
@@ -452,7 +595,7 @@ class _AddBagSheetState extends ConsumerState<_AddBagSheet> {
         makingPaidEgp: _making.text.trim().isEmpty
             ? Decimal.zero
             : parsePositiveDecimal(_making.text, maxScale: 6) ?? Decimal.zero,
-        boughtAt: existing?.boughtAt ?? DateTime.now().toUtc(),
+        boughtAt: _boughtAt.toUtc(),
         note: _note.text.trim(),
       );
       await ref.read(bagsProvider.notifier).upsert(bag);
@@ -461,4 +604,86 @@ class _AddBagSheetState extends ConsumerState<_AddBagSheet> {
       if (mounted) setState(() => _saving = false);
     }
   }
+}
+
+/// توزيع المحفظة على الأصول (7.4 بند 3): دونت عند أصلين فأكثر + بديل نصي بنفس النسب للوصول.
+class WalletDonut extends StatelessWidget {
+  const WalletDonut({super.key, required this.shares, required this.format});
+
+  /// (اسم الأصل، نصيبه العشري من الإجمالي).
+  final List<(String, Decimal)> shares;
+  final MizanFormat format;
+
+  static const _colors = [
+    Color(0xFFD4A93C),
+    Color(0xFF9CA3AF),
+    Color(0xFF6B8F71),
+    Color(0xFF7A6C9F),
+    Color(0xFF8F6B6B),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    if (shares.length == 1) {
+      return Text('كل محفظتك في ${shares.single.$1}', style: TextStyle(color: p.muted, fontSize: MizanType.s14));
+    }
+    return Column(
+      children: [
+        Semantics(
+          label: 'توزيع المحفظة: ${shares.map((s) => '${s.$1} ${format.number(s.$2 * Decimal.fromInt(100), decimals: 1)} بالمية').join('، ')}',
+          child: SizedBox(
+            height: 140,
+            width: 140,
+            child: CustomPaint(painter: _DonutPainter(shares.map((s) => s.$2).toList(), _colors)),
+          ),
+        ),
+        const SizedBox(height: MizanSpacing.x2),
+        for (var i = 0; i < shares.length; i++)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 2),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.circle, size: 10, color: _colors[i % _colors.length]),
+                const SizedBox(width: 6),
+                Text(
+                  '${shares[i].$1}: ${format.number(shares[i].$2 * Decimal.fromInt(100), decimals: 1)}%',
+                  style: TextStyle(color: p.muted, fontSize: MizanType.s12),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _DonutPainter extends CustomPainter {
+  _DonutPainter(this.shares, this.colors);
+
+  final List<Decimal> shares;
+  final List<Color> colors;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = size.center(Offset.zero);
+    final radius = size.width / 2;
+    final rect = Rect.fromCircle(center: center, radius: radius);
+    var start = -3.14159 / 2;
+    const gap = 0.02;
+    for (var i = 0; i < shares.length; i++) {
+      final sweep = shares[i].toDouble() * 6.28318;
+      if (sweep <= 0) continue;
+      final paint = Paint()
+        ..color = colors[i % colors.length]
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = radius * 0.34;
+      canvas.drawArc(rect, start + gap, (sweep - gap).clamp(0.0, 6.28318), false, paint);
+      start += sweep;
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DonutPainter old) => old.shares != shares;
 }

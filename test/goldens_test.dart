@@ -7,6 +7,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mizan/src/data/pricing_service.dart';
 import 'package:mizan/src/features/auth/login_screen.dart';
 import 'package:mizan/src/features/home/home_screen.dart';
+import 'package:mizan/src/features/jewelry/jewelry_screen.dart';
+import 'package:mizan/src/features/more/more_screen.dart';
+import 'package:mizan/src/features/prices/asset_screen.dart';
 import 'package:mizan/src/features/prices/prices_screen.dart';
 import 'package:mizan/src/features/zakat/zakat_screen.dart';
 import 'package:mizan/src/pricing/provider.dart';
@@ -63,6 +66,9 @@ void main() {
     'prices': const PricesScreen(),
     'zakat': const ZakatScreen(),
     'login': const LoginScreen(),
+    'jewelry': const JewelryScreen(),
+    'more': const MoreScreen(),
+    'asset_gold21': const AssetScreen(code: 'GOLD_21'),
   };
 
   for (final entry in cases.entries) {

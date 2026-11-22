@@ -7,7 +7,11 @@ import 'features/alerts/alerts_screen.dart';
 import 'features/auth/login_screen.dart';
 import 'features/home/home_screen.dart';
 import 'features/jewelry/jewelry_screen.dart';
+import 'features/auth/forgot_screen.dart';
+import 'features/widgets/offline_banner.dart';
+import 'features/legal/legal_screen.dart';
 import 'features/more/more_screen.dart';
+import 'features/more/not_found_screen.dart';
 import 'features/prices/asset_screen.dart';
 import 'features/prices/prices_screen.dart';
 import 'features/wallet/wallet_screen.dart';
@@ -44,6 +48,7 @@ class MizanApp extends ConsumerWidget {
 final _routerProvider = Provider<GoRouter>((ref) {
   return GoRouter(
     initialLocation: '/',
+    errorBuilder: (c, s) => const NotFoundScreen(),
     routes: [
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => _Shell(shell: shell),
@@ -69,6 +74,10 @@ final _routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/zakat', builder: (c, s) => const ZakatScreen()),
       GoRoute(path: '/jewelry', builder: (c, s) => const JewelryScreen()),
       GoRoute(path: '/login', builder: (c, s) => const LoginScreen()),
+      GoRoute(path: '/register', builder: (c, s) => const LoginScreen(startRegister: true)),
+      GoRoute(path: '/forgot-password', builder: (c, s) => const ForgotPasswordScreen()),
+      GoRoute(path: '/legal/privacy', builder: (c, s) => const LegalScreen(kind: LegalKind.privacy)),
+      GoRoute(path: '/legal/terms', builder: (c, s) => const LegalScreen(kind: LegalKind.terms)),
     ],
   );
 });
@@ -92,7 +101,12 @@ class _Shell extends StatelessWidget {
           title: Text(_titles[shell.currentIndex]),
           centerTitle: false,
         ),
-        body: shell,
+        body: Column(
+          children: [
+            const OfflineBanner(),
+            Expanded(child: shell),
+          ],
+        ),
         bottomNavigationBar: WaveNav(
           currentIndex: shell.currentIndex,
           onTap: (i) => shell.goBranch(i, initialLocation: i == shell.currentIndex),

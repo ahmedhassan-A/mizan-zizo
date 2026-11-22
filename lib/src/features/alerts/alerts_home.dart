@@ -10,6 +10,7 @@ import '../../data/alerts_providers.dart';
 import '../../data/pricing_service.dart';
 import '../../data/settings.dart';
 import '../../engines/alert_engine.dart';
+import '../../pricing/models.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
 
@@ -43,7 +44,7 @@ class _AlertsHomeState extends ConsumerState<AlertsHome> {
                 const SizedBox(width: MizanSpacing.x2),
                 Expanded(
                   child: Text(
-                    'إشعارات الجهاز هتشتغل أول ما التطبيق يتنشر فعليًّا — دلوقتي التنبيهات بتتحفظ وتتقيم جوه التطبيق',
+                    'الإشعارات البعيدة لسه مش موصولة (محتاجة خدمة دفع تُجهز بموافقة المالك) — التنبيهات بتتحفظ وتتقيم جوه التطبيق دلوقتي',
                     style: TextStyle(color: p.muted, fontSize: MizanType.s12),
                   ),
                 ),
@@ -188,14 +189,22 @@ class _FiredTab extends ConsumerWidget {
     final p = context.palette;
     final format = ref.watch(formatProvider);
     final rules = ref.watch(alertRulesProvider).value ?? const <AlertRule>[];
+    final isDemo = ref.watch(priceBoardProvider).value?.stamp == SourceStamp.demo;
     return switch (events) {
       AsyncData(:final value) when value.isEmpty =>
         Center(child: Text('لسه مفيش تنبيه اتفعل', style: TextStyle(color: p.muted))),
       AsyncData(:final value) => ListView.builder(
           padding: const EdgeInsets.symmetric(horizontal: MizanSpacing.x4),
-          itemCount: value.length,
+          itemCount: value.length + (isDemo ? 1 : 0),
           itemBuilder: (ctx, i) {
-            final e = value[i];
+            if (isDemo && i == 0) {
+              return Padding(
+                padding: const EdgeInsets.only(bottom: MizanSpacing.x2),
+                child: Text('الأحداث دي متقيّمة على أسعار تجريبية دلوقتي',
+                    style: TextStyle(color: p.faint, fontSize: MizanType.s12)),
+              );
+            }
+            final e = value[isDemo ? i - 1 : i];
             final rule = rules.where((r) => r.id == e.alertId).firstOrNull;
             final asset = rule == null ? null : kAssetByCode[rule.assetCode];
             return Card(
@@ -328,7 +337,9 @@ class _AddAlertSheetState extends ConsumerState<_AddAlertSheet> {
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   decoration: InputDecoration(
                     labelText: 'الحد بالجنيه',
-                    helperText: current == null ? null : 'السعر دلوقتي: ${format.egp(current)}',
+                    helperText: current == null
+                        ? null
+                        : 'السعر دلوقتي: ${format.egp(current)}${board?.stamp == SourceStamp.demo ? ' (تجريبي)' : ''}',
                   ),
                   validator: (v) =>
                       parsePositiveDecimal(v ?? '', maxScale: 2) == null ? 'الحد مش مظبوط' : null,

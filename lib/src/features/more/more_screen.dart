@@ -70,8 +70,8 @@ class MoreScreen extends ConsumerWidget {
         _Section(
           title: 'القانونية',
           children: [
-            _tile(context, Icons.privacy_tip_outlined, 'سياسة الخصوصية', () {}),
-            _tile(context, Icons.description_outlined, 'شروط الاستخدام', () {}),
+            _tile(context, Icons.privacy_tip_outlined, 'سياسة الخصوصية', () => context.push('/legal/privacy')),
+            _tile(context, Icons.description_outlined, 'شروط الاستخدام', () => context.push('/legal/terms')),
           ],
         ),
         const SizedBox(height: MizanSpacing.x3),

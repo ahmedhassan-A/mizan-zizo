@@ -23,7 +23,7 @@ class AssetScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         backgroundColor: p.bg.withValues(alpha: 0.9),
-        title: Text(code),
+        title: Text(kAssetByCode[code]?.nameAr ?? code),
       ),
       body: board.when(
         loading: () => const Center(child: CircularProgressIndicator()),

@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../theme/app_theme.dart';
@@ -10,7 +11,9 @@ import '../../theme/tokens.dart';
 /// ببطء، بطاقة زجاجية مضببة بأركان مشطوفة، عنوان بكلمة ذهبية.
 /// الربط الفعلي بسوبا بيز ينتظر تجهيز المشروع — لا مصادقة مفبركة.
 class LoginScreen extends ConsumerStatefulWidget {
-  const LoginScreen({super.key});
+  const LoginScreen({super.key, this.startRegister = false});
+
+  final bool startRegister;
 
   @override
   ConsumerState<LoginScreen> createState() => _LoginScreenState();
@@ -18,7 +21,7 @@ class LoginScreen extends ConsumerStatefulWidget {
 
 class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProviderStateMixin {
   late final AnimationController _wave;
-  bool _register = false;
+  late bool _register = widget.startRegister;
 
   @override
   void initState() {
@@ -89,7 +92,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
                           Align(
                             alignment: AlignmentDirectional.centerEnd,
                             child: TextButton(
-                              onPressed: () {},
+                              onPressed: () => context.push('/forgot-password'),
                               child: Text('نسيت كلمة السر؟',
                                   style: TextStyle(color: p.muted, fontSize: MizanType.s12)),
                             ),
