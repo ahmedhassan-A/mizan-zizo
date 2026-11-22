@@ -22,6 +22,10 @@ class SignUpOutcome {
   final bool needsEmailConfirmation;
 }
 
+/// وجهة رابط الاسترجاع: لازم تتضاف في Redirect URLs في لوحة Supabase، ومخطط الرابط مسجل في
+/// AndroidManifest.xml (iOS Info.plist لسه). رجوع الرابط للتطبيق نفسه لم يُجرَّب على جهاز.
+const kRecoveryRedirect = 'app.mizan.mizan://reset-callback';
+
 abstract class AuthGateway {
   AuthIdentity? get current;
   Stream<AuthIdentity?> get changes;
@@ -30,8 +34,11 @@ abstract class AuthGateway {
   Future<void> signOut();
   Future<void> sendPasswordReset(String email);
 
-  /// يكمل الاسترجاع داخل التطبيق: رمز الإيميل (OTP) ثم كلمة سر جديدة. يعيد الهوية المصادَقة.
-  Future<AuthIdentity> completePasswordReset({required String email, required String code, required String newPassword});
+  /// يطلق حدثًا لما يفتح المستخدم رابط الاسترجاع من الإيميل ويتأسس منه جلسة استرجاع.
+  Stream<void> get passwordRecovery;
+
+  /// يغيّر كلمة السر لجلسة الاسترجاع الحالية (بعد فتح الرابط). يعيد الهوية.
+  Future<AuthIdentity> updatePassword(String newPassword);
 }
 
 class SupabaseAuthGateway implements AuthGateway {
@@ -78,27 +85,23 @@ class SupabaseAuthGateway implements AuthGateway {
   @override
   Future<void> sendPasswordReset(String email) async {
     try {
-      await _client.auth.resetPasswordForEmail(email);
+      await _client.auth.resetPasswordForEmail(email, redirectTo: kRecoveryRedirect);
     } on AuthException catch (e) {
       _fail(e);
     }
   }
 
   @override
-  Future<AuthIdentity> completePasswordReset({required String email, required String code, required String newPassword}) async {
+  Stream<void> get passwordRecovery =>
+      _client.auth.onAuthStateChange.where((e) => e.event == AuthChangeEvent.passwordRecovery).map((_) {});
+
+  @override
+  Future<AuthIdentity> updatePassword(String newPassword) async {
     try {
-      final v = await _client.auth.verifyOTP(type: OtpType.recovery, email: email, token: code);
-      if (v.user == null) throw const AuthFailure('الرمز غير صحيح');
-      try {
-        final u = await _client.auth.updateUser(UserAttributes(password: newPassword));
-        final id = _id(u.user);
-        if (id == null) throw const AuthFailure('تعذر تغيير كلمة السر');
-        return id;
-      } catch (_) {
-        // الرمز نجح لكن تغيير الكلمة فشل: لا نترك جلسة استرجاع مفتوحة.
-        await _client.auth.signOut();
-        rethrow;
-      }
+      final u = await _client.auth.updateUser(UserAttributes(password: newPassword));
+      final id = _id(u.user);
+      if (id == null) throw const AuthFailure('تعذر تغيير كلمة السر');
+      return id;
     } on AuthException catch (e) {
       _fail(e);
     }

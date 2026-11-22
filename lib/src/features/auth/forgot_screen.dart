@@ -2,14 +2,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../data/auth_gateway.dart';
 import '../../data/auth_state.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
 
-/// استرجاع كلمة السر (7.11) داخل التطبيق بلا روابط عميقة: (1) الإيميل، الرد محايد عمدًا
-/// (لا يكشف هل الإيميل مسجل)؛ (2) الرمز الذي وصل بالإيميل + كلمة سر جديدة، فيدخل المستخدم.
-/// يتطلب أن قالب رسالة الاسترجاع في الخادم يعرض الرمز (انظر docs/SUPABASE.md).
+/// استرجاع كلمة السر (7.11): يطلب من الخادم رسالة فيها رابط. الرد محايد عمدًا (لا يكشف هل الإيميل مسجل).
+/// الرابط يرجع للتطبيق بمخطط `app.mizan.mizan://reset-callback` فتفتح شاشة كلمة السر الجديدة (/reset-password).
+/// رجوع الرابط للتطبيق على جهاز حقيقي لم يُجرَّب (لا بناء native بعد)، وإرسال الإيميل من الخادم
+/// الافتراضي محدود ولا يصل إلا لعناوين فريق المشروع.
 class ForgotPasswordScreen extends ConsumerStatefulWidget {
   const ForgotPasswordScreen({super.key});
 
@@ -19,9 +19,6 @@ class ForgotPasswordScreen extends ConsumerStatefulWidget {
 
 class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   final _email = TextEditingController();
-  final _code = TextEditingController();
-  final _newPass = TextEditingController();
-  bool _codeStep = false;
   bool _busy = false;
   String? _message;
   bool _error = false;
@@ -29,8 +26,6 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   @override
   void dispose() {
     _email.dispose();
-    _code.dispose();
-    _newPass.dispose();
     super.dispose();
   }
 
@@ -60,47 +55,13 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       if (!mounted) return;
       setState(() {
         _error = false;
-        _codeStep = true;
-        _message = 'لو الإيميل ده مسجل عندنا، هيوصله رمز استرجاع. بص في الوارد والسبام واكتب الرمز تحت.';
+        _message = 'لو الإيميل ده مسجل عندنا، هيوصله رابط استرجاع. بص في الوارد والسبام وافتح الرابط من الموبايل ده.';
       });
     } catch (_) {
       if (!mounted) return;
       setState(() {
         _error = true;
         _message = 'ماقدرناش نبعت الرسالة دلوقتي. جرّب بعد شوية.';
-      });
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _complete() async {
-    if (_code.text.trim().length < 6 || _newPass.text.length < 8) {
-      setState(() {
-        _error = true;
-        _message = 'اكتب الرمز وكلمة سر جديدة ٨ حروف على الأقل.';
-      });
-      return;
-    }
-    setState(() {
-      _busy = true;
-      _message = null;
-    });
-    try {
-      await ref.read(authProvider.notifier).completeReset(_email.text, _code.text, _newPass.text);
-      if (!mounted) return;
-      context.go('/');
-    } on AuthFailure {
-      if (!mounted) return;
-      setState(() {
-        _error = true;
-        _message = 'الرمز غلط أو انتهت صلاحيته. اطلب رمز جديد.';
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _error = true;
-        _message = 'ماقدرناش نغيّر كلمة السر دلوقتي. جرّب بعد شوية.';
       });
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -126,32 +87,8 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
             const SizedBox(height: MizanSpacing.x3),
             FilledButton(
               onPressed: _busy ? null : _send,
-              child: Text(_codeStep ? 'ابعت رمز جديد' : 'ابعت رمز الاسترجاع'),
+              child: Text('ابعت رابط الاسترجاع'),
             ),
-            if (_codeStep) ...[
-              const SizedBox(height: MizanSpacing.x3),
-              TextField(
-                key: const Key('reset-code'),
-                controller: _code,
-                keyboardType: TextInputType.number,
-                textDirection: TextDirection.ltr,
-                decoration: const InputDecoration(labelText: 'الرمز اللي وصلك'),
-              ),
-              const SizedBox(height: MizanSpacing.x3),
-              TextField(
-                key: const Key('reset-new-password'),
-                controller: _newPass,
-                obscureText: true,
-                textDirection: TextDirection.ltr,
-                decoration: const InputDecoration(labelText: 'كلمة السر الجديدة'),
-              ),
-              const SizedBox(height: MizanSpacing.x3),
-              FilledButton(
-                key: const Key('reset-complete'),
-                onPressed: _busy ? null : _complete,
-                child: const Text('غيّر كلمة السر'),
-              ),
-            ],
             if (_message != null) ...[
               const SizedBox(height: MizanSpacing.x3),
               Text(_message!,

@@ -61,9 +61,9 @@ class AuthController extends Notifier<AuthState> {
 
   Future<void> sendReset(String email) => _g.sendPasswordReset(email.trim());
 
-  /// رمز الإيميل + كلمة سر جديدة؛ عند النجاح يدخل المستخدم بالجلسة الناتجة.
-  Future<void> completeReset(String email, String code, String newPassword) async {
-    state = _from(await _g.completePasswordReset(email: email.trim(), code: code.trim(), newPassword: newPassword));
+  /// كلمة سر جديدة لجلسة الاسترجاع (بعد فتح الرابط)؛ عند النجاح يبقى المستخدم داخلًا.
+  Future<void> setNewPassword(String newPassword) async {
+    state = _from(await _g.updatePassword(newPassword));
   }
 }
 
@@ -89,3 +89,9 @@ final currentOwnerProvider = Provider<String>((ref) {
 
 /// سجل الزكاة بيانات شخصية: لا يُكتب في وضع الضيف (قاعدة الضيف في 19.x).
 final isSignedInForRecords = Provider<bool>((ref) => !ref.watch(authProvider).isGuest);
+
+/// يطلق عند فتح رابط الاسترجاع (جلسة استرجاع جاهزة)؛ التطبيق يفتح شاشة كلمة السر الجديدة.
+final passwordRecoveryProvider = StreamProvider<void>((ref) {
+  final g = ref.watch(authGatewayProvider);
+  return g == null ? const Stream<void>.empty() : g.passwordRecovery;
+});

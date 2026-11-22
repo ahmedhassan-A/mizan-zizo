@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'data/alerts_providers.dart';
+import 'data/auth_state.dart';
 import 'data/lock_state.dart';
 import 'data/settings.dart';
 import 'data/sync_providers.dart';
@@ -24,6 +25,7 @@ import 'features/prices/prices_screen.dart';
 import 'features/wallet/wallet_screen.dart';
 import 'features/zakat/zakat_screen.dart';
 import 'features/more/sync_conflicts_screen.dart';
+import 'features/auth/reset_password_screen.dart';
 import 'nav/wave_nav.dart';
 import 'theme/app_theme.dart';
 
@@ -79,6 +81,9 @@ class _MizanAppState extends ConsumerState<MizanApp> with WidgetsBindingObserver
     final locked = ref.watch(lockProvider.select((l) => l.isLocked));
     // يُبقي سلك تقييم التنبيهات حيًّا طوال عمر التطبيق (11.2).
     ref.watch(alertEvaluationProvider);
+    ref.listen(passwordRecoveryProvider, (_, next) {
+      if (next is AsyncData) router.go('/reset-password');
+    });
     return MaterialApp.router(
       title: 'ميزان',
       debugShowCheckedModeBanner: false,
@@ -143,6 +148,8 @@ final _routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/compare', builder: (c, s) => const CompareScreen()),
       GoRoute(path: '/jewelry', builder: (c, s) => const JewelryScreen()),
       GoRoute(path: '/sync-conflicts', builder: (c, s) => const SyncConflictsScreen()),
+      GoRoute(path: '/reset-password', builder: (c, s) => const ResetPasswordScreen()),
+      GoRoute(path: '/reset-callback', redirect: (c, s) => '/reset-password'),
       GoRoute(path: '/login', builder: (c, s) => const LoginScreen()),
       GoRoute(path: '/register', builder: (c, s) => const LoginScreen(startRegister: true)),
       GoRoute(path: '/forgot-password', builder: (c, s) => const ForgotPasswordScreen()),

@@ -16,13 +16,19 @@ Without these defines the app runs in guest/local mode and the login screen says
 - Not yet covered: sync client behaviour, email confirmation flow and password reset through a real mail provider (the default Supabase mailer is rate limited and not for production), rate limits, a security review by a person.
 - `zakat_records` are immutable snapshots in the cloud schema too (no update policy, plus a trigger).
 
-## Password reset (in-app code flow)
-The app asks for the email, then the code from the email plus a new password (`verifyOTP(recovery)` then `updateUser`). Tested with a fake gateway only.
+## Password reset (link flow)
+The default Supabase mailer sends a **link**, not a code, and templates cannot be edited without custom SMTP. So the app uses the link flow: `resetPasswordForEmail(redirectTo: app.mizan.mizan://reset-callback)`; opening the link returns to the app (supabase_flutter handles the deep link and emits `passwordRecovery`), which routes to `/reset-password` and calls `updateUser(password)`.
 
-Not working end to end yet, two reasons found while checking:
-1. The default Supabase reset email carries a link, not the 6-digit code, and the dashboard refuses to edit templates without custom SMTP ("Set up SMTP to edit templates"). So the code never reaches the user with the free default mailer.
-2. The default mailer is rate limited and only delivers to project team addresses.
-Options: set up a free custom SMTP provider and add `{{ .Token }}` to the Reset password template, or build a deep link flow (needs a native build to test). Both need Ahmed's decision or an account. Until then password reset must not be called working.
+Status:
+- Tested: forgot screen (neutral reply, failure message), reset screen (short/mismatch rejected, success signs in, no-session state) with a fake gateway.
+- **Not verified**: the link actually returning to the app on Android/iOS (URL scheme is declared in AndroidManifest.xml and Info.plist but no native build was run); real email delivery.
+- To do in the dashboard (Authentication, URL Configuration): add `app.mizan.mizan://reset-callback` to Redirect URLs. Without it the link falls back to the Site URL.
+- Default mailer: only delivers to project team addresses and is capped at about 2 messages per hour, so real users get no reset email until custom SMTP is set up.
+
+### Free custom SMTP feasibility (researched, nothing created)
+- Brevo: free plan, no time limit, 300 emails/day, no card; listed by Supabase as a working SMTP provider (https://developers.brevo.com/docs/supabase-smtp-integration, https://help.brevo.com/hc/en-us/articles/208580669-FAQs-What-are-the-limits-of-the-Free-plan). Needs an account in Ahmed's identity and a verified sender; not yet confirmed whether a verified personal address is enough without an owned domain.
+- Resend: free 3,000 emails/month but SMTP requires a verified domain (https://resend.com/docs/send-with-smtp), so it needs a domain Ahmed does not have (a domain is a paid commitment).
+- Not done: no provider account was created (needs Ahmed's identity/consent). Next step if Ahmed agrees: Brevo account with a verified sender address.
 
 ## Sync tests
 `test/live_sync_test.dart` is skipped unless SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, TEST_A_EMAIL, TEST_B_EMAIL and TEST_PASSWORD_FILE are set. Create two users in the dashboard (Auth, Add user, Auto confirm, address ending @example.invalid), run it, then delete the users (their rows go with them).

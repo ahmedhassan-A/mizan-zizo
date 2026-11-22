@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:decimal/decimal.dart';
+import 'package:mizan/src/features/auth/reset_password_screen.dart';
 import 'package:mizan/src/data/auth_gateway.dart';
 import 'package:mizan/src/data/auth_state.dart';
 import 'package:mizan/src/data/portfolio_db.dart';
@@ -43,12 +44,15 @@ class _Gw implements AuthGateway {
     resets.add(email);
   }
 
-  String? newPassword;
+  String? newPasswordSet;
+  final recovery = StreamController<void>.broadcast();
   @override
-  Future<AuthIdentity> completePasswordReset({required String email, required String code, required String newPassword}) async {
-    if (code != '123456') throw const AuthFailure('bad otp', code: 'otp_expired');
-    this.newPassword = newPassword;
-    return AuthIdentity(userId: 'uid-1', email: email);
+  Stream<void> get passwordRecovery => recovery.stream;
+  @override
+  Future<AuthIdentity> updatePassword(String newPassword) async {
+    if (newPassword.length < 8) throw const AuthFailure('weak', code: 'weak_password');
+    newPasswordSet = newPassword;
+    return AuthIdentity(userId: 'uid-1', email: 'a@example.invalid');
   }
 }
 
@@ -136,46 +140,60 @@ void main() {
   testWidgets('استرجاع كلمة السر: يرفض إيميلًا غير صالح، ويرسل ويرد بصياغة محايدة، ويبلغ الفشل', (t) async {
     final gw = _Gw(null);
     await t.pumpWidget(_host(const ForgotPasswordScreen(), [authGatewayProvider.overrideWithValue(gw)]));
-    await t.tap(find.text('ابعت رمز الاسترجاع'));
+    await t.tap(find.text('ابعت رابط الاسترجاع'));
     await t.pump();
     expect(find.text('اكتب إيميل صحيح.'), findsOneWidget);
     expect(gw.resets, isEmpty);
     await t.enterText(find.byType(TextField), 'a@example.invalid');
-    await t.tap(find.text('ابعت رمز الاسترجاع'));
+    await t.tap(find.text('ابعت رابط الاسترجاع'));
     await t.pumpAndSettle();
     expect(gw.resets, ['a@example.invalid']);
     expect(find.textContaining('لو الإيميل ده مسجل'), findsOneWidget);
     gw.failReset = true;
-    await t.tap(find.text('ابعت رمز جديد'));
+    await t.tap(find.text('ابعت رابط الاسترجاع'));
     await t.pumpAndSettle();
     expect(find.textContaining('ماقدرناش نبعت'), findsOneWidget);
   });
 
-  testWidgets('استرجاع كلمة السر: الرمز الصحيح وكلمة سر جديدة يدخلان المستخدم، والغلط يبلغ ولا يدخل', (t) async {
-    final gw = _Gw(null);
+  testWidgets('شاشة كلمة السر الجديدة: قصيرة أو غير متطابقة ترفض، والصحيحة تغيّر وتدخل', (t) async {
+    final gw = _Gw(AuthIdentity(userId: 'uid-1', email: 'a@example.invalid'));
     final router = GoRouter(routes: [
       GoRoute(path: '/', builder: (_, _) => const Scaffold(body: Text('home-reached'))),
-      GoRoute(path: '/forgot', builder: (_, _) => const ForgotPasswordScreen()),
-      GoRoute(path: '/login', builder: (_, _) => const Scaffold(body: Text('login'))),
-    ], initialLocation: '/forgot');
+      GoRoute(path: '/reset-password', builder: (_, _) => const ResetPasswordScreen()),
+    ], initialLocation: '/reset-password');
     await t.pumpWidget(ProviderScope(
       key: UniqueKey(),
       overrides: [authGatewayProvider.overrideWithValue(gw)],
       child: MaterialApp.router(theme: MizanTheme.dark(), routerConfig: router),
     ));
-    await t.enterText(find.byType(TextField).first, 'a@example.invalid');
-    await t.tap(find.text('ابعت رمز الاسترجاع'));
     await t.pumpAndSettle();
-    await t.enterText(find.byKey(const Key('reset-code')), '000000');
+    await t.enterText(find.byKey(const Key('reset-new-password')), 'short');
+    await t.enterText(find.byKey(const Key('reset-again')), 'short');
+    await t.tap(find.byKey(const Key('reset-save')));
+    await t.pumpAndSettle();
+    expect(find.textContaining('٨ حروف'), findsOneWidget);
     await t.enterText(find.byKey(const Key('reset-new-password')), 'new-password-1');
-    await t.tap(find.byKey(const Key('reset-complete')));
+    await t.enterText(find.byKey(const Key('reset-again')), 'other-password');
+    await t.tap(find.byKey(const Key('reset-save')));
     await t.pumpAndSettle();
-    expect(find.textContaining('الرمز غلط'), findsOneWidget);
-    expect(gw.newPassword, isNull);
-    await t.enterText(find.byKey(const Key('reset-code')), '123456');
-    await t.tap(find.byKey(const Key('reset-complete')));
+    expect(find.textContaining('مش متطابقتين'), findsOneWidget);
+    expect(gw.newPasswordSet, isNull);
+    await t.enterText(find.byKey(const Key('reset-again')), 'new-password-1');
+    await t.tap(find.byKey(const Key('reset-save')));
     await t.pumpAndSettle();
-    expect(gw.newPassword, 'new-password-1');
+    expect(gw.newPasswordSet, 'new-password-1');
     expect(find.text('home-reached'), findsOneWidget);
+  });
+
+  testWidgets('شاشة كلمة السر الجديدة بدون جلسة استرجاع: تطلب فتح الرابط ولا تعرض حقول', (t) async {
+    final gw = _Gw(null);
+    await t.pumpWidget(ProviderScope(
+      key: UniqueKey(),
+      overrides: [authGatewayProvider.overrideWithValue(gw)],
+      child: MaterialApp(theme: MizanTheme.dark(), home: const ResetPasswordScreen()),
+    ));
+    await t.pumpAndSettle();
+    expect(find.textContaining('افتح رابط الاسترجاع'), findsOneWidget);
+    expect(find.byKey(const Key('reset-save')), findsNothing);
   });
 }
