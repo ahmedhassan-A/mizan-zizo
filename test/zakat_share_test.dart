@@ -65,4 +65,27 @@ void main() {
     expect(lines.any((l) => l.contains('لا زكاة مستحقة')), isTrue);
     expect(lines.any((l) => l.contains('الزكاة المستحقة:')), isFalse);
   });
+
+  test('المبالغ الكسرية تظهر بخانتين في كل فرع للبطاقة ولا تتقرب لجنيه صحيح', () {
+    final r = ZakatResult(
+      gold: ZakatBagResult(
+          pureGrams: Decimal.parse('100.125'), nisabGrams: Decimal.parse('85'), reached: true, valueEgp: Decimal.parse('417960.50')),
+      silver: ZakatBagResult(
+          pureGrams: Decimal.parse('3.5'), nisabGrams: Decimal.parse('595'), reached: false, valueEgp: Decimal.parse('161.25')),
+      cashValueEgp: Decimal.parse('1000.10'),
+      cashNisabEgp: Decimal.parse('355265.75'),
+      cashReached: false,
+      totalWealthEgp: Decimal.parse('419121.85'),
+      zakatableEgp: Decimal.parse('419121.85'),
+      dueEgp: Decimal.parse('10478.04625'),
+      reached: true,
+      nisabValueEgp: Decimal.parse('355265.75'),
+    );
+    final text = zakatShareLines(r, showWealth: true, showBags: true, format: format, date: DateTime(2026, 11, 22)).join('\n');
+    for (final v in ['419,121.85 ج', '417,960.50 ج', '161.25 ج', '1,000.10 ج', '355,265.75 ج', '10,478.05 ج']) {
+      expect(text, contains(v), reason: v);
+    }
+    expect(text, isNot(contains('355,266')));
+    expect(text, isNot(contains('10,478 ج')));
+  });
 }

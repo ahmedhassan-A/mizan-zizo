@@ -10,12 +10,17 @@ class DatedPrice {
     required this.priceEgpPerGram,
     required this.stamp,
     required this.capturedAt,
+    this.fxAsOf,
   });
 
   final DateTime date;
   final Decimal priceEgpPerGram;
   final SourceStamp stamp;
   final DateTime capturedAt;
+
+  /// تاريخ مرجع سعر الصرف المستخدم في السعر العالمي (يظهر بجانب الختم؛ null لو غير معروف أو غير عالمي).
+  /// أي مصدر تاريخي مستقبلي لازم يخزّن هذا التاريخ مع كل نقطة، وإلا يُترك null ولا يُخترع.
+  final DateTime? fxAsOf;
 }
 
 /// مصدر التاريخ السعري الموثوق. القاعدة المعتمدة: تاريخ بلا لقطة موثوقة

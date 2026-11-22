@@ -129,6 +129,21 @@ void main() {
     expect(belowText, isNot(contains('الزكاة المستحقة (٢٫٥٪)')));
   });
 
+  test('PDF: المبالغ الكسرية بخانتين من المحرك الفعلي ولا تتقرب', () {
+    final inp = ZakatInputs(
+      goldGramsByKarat: {21: Decimal.parse('100.5')},
+      silverGramsByPurity: {},
+      cashEgp: Decimal.parse('1000.10'),
+    );
+    final r = engineResult(inp);
+    final text = data(inp: inp).allText.join('\n');
+    expect(text, contains(format.egpExact(r.totalWealthEgp)));
+    expect(text, contains(format.egpExact(r.dueEgp)));
+    expect(r.totalWealthEgp, isNot(r.totalWealthEgp.floor()));
+    expect(format.egpExact(r.totalWealthEgp), contains('.'));
+    expect(text, contains(format.egpExact(r.nisabValueEgp)));
+  });
+
   test('PDF بمرجع الصرف: التاريخ يظهر في الملف نفسه للسوق العالمي', () async {
     final d = buildZakatReportData(
       inputs: inputs,

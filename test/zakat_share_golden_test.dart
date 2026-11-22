@@ -40,7 +40,7 @@ void main() {
         pureGrams: Decimal.parse('100'),
         nisabGrams: Decimal.parse('85'),
         reached: true,
-        valueEgp: Decimal.parse('417960'),
+        valueEgp: Decimal.parse('417960.50'),
       ),
       silver: ZakatBagResult(
         pureGrams: Decimal.zero,
@@ -49,13 +49,13 @@ void main() {
         valueEgp: Decimal.zero,
       ),
       cashValueEgp: Decimal.zero,
-      cashNisabEgp: Decimal.parse('355266'),
+      cashNisabEgp: Decimal.parse('355265.75'),
       cashReached: false,
-      totalWealthEgp: Decimal.parse('417960'),
-      zakatableEgp: Decimal.parse('417960'),
-      dueEgp: Decimal.parse('10449'),
+      totalWealthEgp: Decimal.parse('417960.50'),
+      zakatableEgp: Decimal.parse('417960.50'),
+      dueEgp: Decimal.parse('10449.0125'),
       reached: true,
-      nisabValueEgp: Decimal.parse('355266'),
+      nisabValueEgp: Decimal.parse('355265.75'),
     );
 
     tester.view.physicalSize = const Size(780, 1688);

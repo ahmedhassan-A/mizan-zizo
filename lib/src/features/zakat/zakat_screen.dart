@@ -266,7 +266,7 @@ class _ZakatScreenState extends ConsumerState<ZakatScreen> {
           SizedBox(
             width: 110,
             child: Text(
-              v == null ? '—' : format.egp(v * gramPrice),
+              v == null ? '—' : format.egpExact(v * gramPrice),
               textDirection: TextDirection.ltr,
               textAlign: TextAlign.end,
               style: TextStyle(
