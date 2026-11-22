@@ -62,21 +62,32 @@ class AlertsDb {
       v = 1;
     }
     if (v == 1) {
-      _db.execute('BEGIN IMMEDIATE');
+      final ownTx = _db.autocommit;
+    if (ownTx) _db.execute('BEGIN IMMEDIATE');
       try {
         _db.execute("ALTER TABLE alerts ADD COLUMN owner_id TEXT NOT NULL DEFAULT 'local'");
         _db.execute("ALTER TABLE alert_events ADD COLUMN owner_id TEXT NOT NULL DEFAULT 'local'");
         _db.userVersion = 2;
-        _db.execute('COMMIT');
+        if (ownTx) _db.execute('COMMIT');
       } catch (_) {
-        _db.execute('ROLLBACK');
+        if (ownTx) _db.execute('ROLLBACK');
         rethrow;
       }
     }
   }
 
+  /// يستخدم اتصالًا قائمًا (اتصال المحفظة) ليشارك معاملة واحدة معها في الاستعادة الذرية.
+  /// يُنشئ الجداول إن غابت فقط ولا يرحّل: الترحيل يتم عند فتح القاعدة الأصلية.
+  AlertsDb.sharingConnection(this._db, {this.ownerId = 'local'}) {
+    _createTables();
+  }
+
   void _init() {
     _migrate();
+    _createTables();
+  }
+
+  void _createTables() {
     _db
       ..execute('PRAGMA journal_mode=WAL')
       ..execute('PRAGMA foreign_keys=ON')
@@ -138,7 +149,8 @@ class AlertsDb {
   }
 
   void upsertRule(AlertRule rule) {
-    _db.execute('BEGIN IMMEDIATE');
+    final ownTx = _db.autocommit;
+    if (ownTx) _db.execute('BEGIN IMMEDIATE');
     try {
       _db.execute(
         '''INSERT INTO alerts (id, owner_id, asset_code, kind, direction, threshold_egp, change_pct, basis, cooldown_min, active, last_triggered_at, updated_at)
@@ -162,22 +174,23 @@ class AlertsDb {
           rule.lastTriggeredAt?.toUtc().toIso8601String(),
         ],
       );
-      _db.execute('COMMIT');
+      if (ownTx) _db.execute('COMMIT');
     } catch (_) {
-      _db.execute('ROLLBACK');
+      if (ownTx) _db.execute('ROLLBACK');
       rethrow;
     }
   }
 
   bool removeRule(String id) {
-    _db.execute('BEGIN IMMEDIATE');
+    final ownTx = _db.autocommit;
+    if (ownTx) _db.execute('BEGIN IMMEDIATE');
     try {
       _db.execute('DELETE FROM alerts WHERE id = ? AND owner_id = ?', [id, ownerId]);
       final changed = _db.updatedRows > 0;
-      _db.execute('COMMIT');
+      if (ownTx) _db.execute('COMMIT');
       return changed;
     } catch (_) {
-      _db.execute('ROLLBACK');
+      if (ownTx) _db.execute('ROLLBACK');
       rethrow;
     }
   }
@@ -213,7 +226,8 @@ class AlertsDb {
       .toList(growable: false);
 
   void recordEvent(AlertEvent event) {
-    _db.execute('BEGIN IMMEDIATE');
+    final ownTx = _db.autocommit;
+    if (ownTx) _db.execute('BEGIN IMMEDIATE');
     try {
       _db.execute(
         'INSERT INTO alert_events (id, owner_id, alert_id, price_egp, fired_at) VALUES (?, ?, ?, ?, ?)',
@@ -223,9 +237,9 @@ class AlertsDb {
         "UPDATE alerts SET last_triggered_at = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ? AND owner_id = ?",
         [event.firedAt.toUtc().toIso8601String(), event.alertId, ownerId],
       );
-      _db.execute('COMMIT');
+      if (ownTx) _db.execute('COMMIT');
     } catch (_) {
-      _db.execute('ROLLBACK');
+      if (ownTx) _db.execute('ROLLBACK');
       rethrow;
     }
   }

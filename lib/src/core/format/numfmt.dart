@@ -36,6 +36,9 @@ class MizanFormat {
   /// مبلغ بالجنيه: «3,657 ج» — الأرقام تعزل LTR في الواجهة عبر الثيم.
   String egp(Decimal value, {int decimals = 0}) => '${number(value, decimals: decimals)} ج';
 
+  /// مبلغ محسوب بلا تقريب صامت: الصحيح بلا كسر، وغير الصحيح بخانتين (تقارير الزكاة).
+  String egpExact(Decimal value) => egp(value, decimals: value == value.floor() ? 0 : 2);
+
   /// نسبة مئوية بخانتين (9.5) مثل 0.20% أو +2.10%.
   String percent(Decimal value, {bool alwaysSign = false}) =>
       '${number(value, decimals: 2, alwaysSign: alwaysSign)}%';

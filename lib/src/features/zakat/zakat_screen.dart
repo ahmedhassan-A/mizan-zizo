@@ -103,14 +103,14 @@ class _ZakatScreenState extends ConsumerState<ZakatScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('إجمالي مالك: ${format.egp(result.totalWealthEgp)}',
+                      Text('إجمالي مالك: ${format.egpExact(result.totalWealthEgp)}',
                           style: TextStyle(color: p.muted, fontSize: MizanType.s14)),
                       const SizedBox(height: MizanSpacing.x1),
-                      Text('النصاب النهارده: ${format.egp(result.nisabValueEgp)}',
+                      Text('النصاب النهارده: ${format.egpExact(result.nisabValueEgp)}',
                           style: TextStyle(color: p.muted, fontSize: MizanType.s14)),
                       const SizedBox(height: MizanSpacing.x2),
                       if (result.reached)
-                        Text('مالك بلغ النصاب، زكاتك: ${format.egp(result.dueEgp)}',
+                        Text('مالك بلغ النصاب، زكاتك: ${format.egpExact(result.dueEgp)}',
                             style: TextStyle(
                                 color: p.up,
                                 fontSize: MizanType.s20,

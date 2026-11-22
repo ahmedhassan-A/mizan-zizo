@@ -10,6 +10,8 @@ import 'portfolio_db.dart';
 
 /// النسخة الاحتياطية المحمولة (12.6أ، القناة 1): ملف JSON بيانات المستخدم المحلية فقط.
 ///
+/// بصمة التحقق تكشف التلف العرضي فقط: من يحرر الملف يستطيع إعادة حسابها، فهي ليست توثيقًا ولا حماية من التلاعب.
+///
 /// حدود صادقة:
 /// - الملف **غير مشفر** في هذا البناء: التشفير بكلمة سر «قرار تصميم مقترح» لم يعتمده المالك بعد.
 /// - بصمة التحقق (SHA-256) تكشف الملف الناقص أو المشوه عرضيًّا، ولا توثّق المصدر ولا تمنع التلاعب.
@@ -279,12 +281,15 @@ BackupFile decodeBackup(String text) {
 }
 
 /// يقرأ لقطة من القواعد المحلية الحالية.
-BackupSnapshot readSnapshot(PortfolioDb portfolio, AlertsDb alerts) => BackupSnapshot(
-      bags: portfolio.loadAll(),
-      goals: portfolio.loadGoals(),
-      sales: portfolio.loadSales(),
-      alerts: alerts.loadRules(),
-    );
+BackupSnapshot readSnapshot(PortfolioDb portfolio) {
+  final alerts = AlertsDb.sharingConnection(portfolio.connection, ownerId: portfolio.ownerId);
+  return BackupSnapshot(
+    bags: portfolio.loadAll(),
+    goals: portfolio.loadGoals(),
+    sales: portfolio.loadSales(),
+    alerts: alerts.loadRules(),
+  );
+}
 
 /// معاينة الأثر قبل أي كتابة (لا استبدال صامت).
 RestorePreview previewRestore(BackupSnapshot current, BackupSnapshot incoming) {
@@ -321,47 +326,52 @@ RestorePreview previewRestore(BackupSnapshot current, BackupSnapshot incoming) {
   return RestorePreview(added: added, same: same, conflicts: conflicts, removedOnReplace: removed);
 }
 
-/// يطبق الاستعادة. الدمج: يضيف الناقص فقط ويُبقي المحلي عند التعارض. الاستبدال: يطابق الملف.
+/// يطبق الاستعادة **ذريًّا**: كل الكتابات (المحفظة والأهداف والمبيعات والتنبيهات) في معاملة واحدة
+/// على اتصال واحد. أي فشل في أي نقطة يُرجع القاعدة كما كانت تمامًا ويُعاد رمي الاستثناء.
+/// الدمج: يضيف الناقص فقط ويُبقي المحلي عند التعارض. الاستبدال: يطابق الملف.
 /// الاستعادة لا تُشغّل أي منطق بيع أو تنبيه: السجلات تُدرج كما هي.
-void applyRestore(PortfolioDb portfolio, AlertsDb alerts, BackupSnapshot incoming, RestoreMode mode) {
-  if (mode == RestoreMode.replace) {
-    for (final b in portfolio.loadAll()) {
-      portfolio.remove(b.id);
+void applyRestore(PortfolioDb portfolio, BackupSnapshot incoming, RestoreMode mode) {
+  final alerts = AlertsDb.sharingConnection(portfolio.connection, ownerId: portfolio.ownerId);
+  portfolio.transaction(() {
+    if (mode == RestoreMode.replace) {
+      for (final b in portfolio.loadAll()) {
+        portfolio.remove(b.id);
+      }
+      for (final g in portfolio.loadGoals()) {
+        portfolio.removeGoal(g.id);
+      }
+      portfolio.removeAllSales();
+      for (final r in alerts.loadRules()) {
+        alerts.removeRule(r.id);
+      }
+      for (final b in incoming.bags) {
+        portfolio.upsert(b);
+      }
+      for (final g in incoming.goals) {
+        portfolio.upsertGoal(g);
+      }
+      for (final s in incoming.sales) {
+        portfolio.restoreSale(s);
+      }
+      for (final a in incoming.alerts) {
+        alerts.upsertRule(a);
+      }
+      return;
     }
-    for (final g in portfolio.loadGoals()) {
-      portfolio.removeGoal(g.id);
-    }
-    portfolio.removeAllSales();
-    for (final r in alerts.loadRules()) {
-      alerts.removeRule(r.id);
-    }
+    final bagIds = portfolio.loadAll().map((b) => b.id).toSet();
+    final goalIds = portfolio.loadGoals().map((g) => g.id).toSet();
+    final ruleIds = alerts.loadRules().map((r) => r.id).toSet();
     for (final b in incoming.bags) {
-      portfolio.upsert(b);
+      if (!bagIds.contains(b.id)) portfolio.upsert(b);
     }
     for (final g in incoming.goals) {
-      portfolio.upsertGoal(g);
+      if (!goalIds.contains(g.id)) portfolio.upsertGoal(g);
     }
     for (final s in incoming.sales) {
       portfolio.restoreSale(s);
     }
     for (final a in incoming.alerts) {
-      alerts.upsertRule(a);
+      if (!ruleIds.contains(a.id)) alerts.upsertRule(a);
     }
-    return;
-  }
-  final bagIds = portfolio.loadAll().map((b) => b.id).toSet();
-  final goalIds = portfolio.loadGoals().map((g) => g.id).toSet();
-  final ruleIds = alerts.loadRules().map((r) => r.id).toSet();
-  for (final b in incoming.bags) {
-    if (!bagIds.contains(b.id)) portfolio.upsert(b);
-  }
-  for (final g in incoming.goals) {
-    if (!goalIds.contains(g.id)) portfolio.upsertGoal(g);
-  }
-  for (final s in incoming.sales) {
-    portfolio.restoreSale(s);
-  }
-  for (final a in incoming.alerts) {
-    if (!ruleIds.contains(a.id)) alerts.upsertRule(a);
-  }
+  });
 }

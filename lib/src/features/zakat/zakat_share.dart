@@ -28,15 +28,15 @@ List<String> zakatShareLines(
 }) {
   final d = '${date.year}/${date.month.toString().padLeft(2, '0')}/${date.day.toString().padLeft(2, '0')}';
   return [
-    if (showWealth) 'إجمالي المال: ${format.egp(result.totalWealthEgp)}',
+    if (showWealth) 'إجمالي المال: ${format.egpExact(result.totalWealthEgp)}',
     if (showBags) ...[
-      'ذهب خالص: ${format.number(result.gold.pureGrams, decimals: 2)} جم (${format.egp(result.gold.valueEgp)})',
-      'فضة خالصة: ${format.number(result.silver.pureGrams, decimals: 2)} جم (${format.egp(result.silver.valueEgp)})',
-      'نقد: ${format.egp(result.cashValueEgp)}',
+      'ذهب خالص: ${format.number(result.gold.pureGrams, decimals: 2)} جم (${format.egpExact(result.gold.valueEgp)})',
+      'فضة خالصة: ${format.number(result.silver.pureGrams, decimals: 2)} جم (${format.egpExact(result.silver.valueEgp)})',
+      'نقد: ${format.egpExact(result.cashValueEgp)}',
     ],
-    'النصاب: ${format.egp(result.nisabValueEgp)}',
+    'النصاب: ${format.egpExact(result.nisabValueEgp)}',
     result.reached
-        ? 'الزكاة المستحقة: ${format.egp(result.dueEgp)}'
+        ? 'الزكاة المستحقة: ${format.egpExact(result.dueEgp)}'
         : 'لا زكاة مستحقة — المال دون النصاب',
     'التاريخ: $d',
   ];

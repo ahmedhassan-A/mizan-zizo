@@ -55,22 +55,21 @@ void main() {
 
   setUp(() {
     pf = PortfolioDb.openAt(':memory:');
-    al = AlertsDb.openAt(':memory:');
+    al = AlertsDb.sharingConnection(pf.connection);
   });
   tearDown(() {
     pf.close();
-    al.close();
   });
 
   test('دورة كاملة: نسخ ثم استبدال على قاعدة فارغة يعيد كل شيء حرفيًّا', () {
     seed();
-    final text = encodeBackup(readSnapshot(pf, al), now: now);
+    final text = encodeBackup(readSnapshot(pf), now: now);
     final file = decodeBackup(text);
     expect(file.createdAt, now);
 
     final pf2 = PortfolioDb.openAt(':memory:');
-    final al2 = AlertsDb.openAt(':memory:');
-    applyRestore(pf2, al2, file.snapshot, RestoreMode.replace);
+    final al2 = AlertsDb.sharingConnection(pf2.connection);
+    applyRestore(pf2, file.snapshot, RestoreMode.replace);
     expect(pf2.loadAll().map((b) => '${b.id}:${b.weightGrams}:${b.paidEgpPerGram}:${b.makingPaidEgp}:${b.note}').toSet(),
         pf.loadAll().map((b) => '${b.id}:${b.weightGrams}:${b.paidEgpPerGram}:${b.makingPaidEgp}:${b.note}').toSet());
     expect(pf2.loadAll().firstWhere((b) => b.id == 'b1').weightGrams, Decimal.parse('30')); // بعد البيع لا يتغير
@@ -78,14 +77,13 @@ void main() {
     expect(pf2.loadGoals().single.name, 'جهاز');
     expect(al2.loadRules().single.thresholdEgp, Decimal.parse('3000'));
     // إعادة ترميز المستعاد تعطي نفس البصمة.
-    expect(jsonDecode(encodeBackup(readSnapshot(pf2, al2), now: now))['checksum'], jsonDecode(text)['checksum']);
+    expect(jsonDecode(encodeBackup(readSnapshot(pf2), now: now))['checksum'], jsonDecode(text)['checksum']);
     pf2.close();
-    al2.close();
   });
 
   test('الملف يخلو من أي أسرار: مفاتيح القائمة البيضاء فقط', () {
     seed();
-    final root = jsonDecode(encodeBackup(readSnapshot(pf, al), now: now)) as Map<String, dynamic>;
+    final root = jsonDecode(encodeBackup(readSnapshot(pf), now: now)) as Map<String, dynamic>;
     expect(root.keys.toSet(), {'format', 'formatVersion', 'createdAt', 'counts', 'checksum', 'payload'});
     expect((root['payload'] as Map).keys.toSet(), {'bags', 'goals', 'sales', 'alerts'});
     final raw = jsonEncode(root).toLowerCase();
@@ -96,7 +94,7 @@ void main() {
 
   test('ملف تالف أو معدّل أو من إصدار أحدث أو غريب يُرفض برسالة ولا يمس البيانات', () {
     seed();
-    final text = encodeBackup(readSnapshot(pf, al), now: now);
+    final text = encodeBackup(readSnapshot(pf), now: now);
     expect(() => decodeBackup('not json'), throwsA(isA<BackupFormatException>()));
     expect(() => decodeBackup('{"a":1}'), throwsA(isA<BackupFormatException>()));
     expect(() => decodeBackup(text.substring(0, text.length ~/ 2)), throwsA(isA<BackupFormatException>()));
@@ -116,10 +114,10 @@ void main() {
 
   test('المعاينة: مضاف ومطابق ومتعارض وما سيُحذف عند الاستبدال، بلا كتابة', () {
     seed();
-    final incoming = decodeBackup(encodeBackup(readSnapshot(pf, al), now: now)).snapshot;
+    final incoming = decodeBackup(encodeBackup(readSnapshot(pf), now: now)).snapshot;
     pf.upsert(bag('b2', '99')); // تعارض: نفس المعرف بمحتوى مختلف
     pf.upsert(bag('b3', '1')); // محلي فقط
-    final pv = previewRestore(readSnapshot(pf, al), incoming);
+    final pv = previewRestore(readSnapshot(pf), incoming);
     expect(pv.same['bags'], 1); // b1 مطابق
     expect(pv.conflicts['bags'], 1); // b2
     expect(pv.added['bags'], 0);
@@ -129,17 +127,66 @@ void main() {
 
   test('الدمج يضيف الناقص ويُبقي المحلي عند التعارض ولا يكرر', () {
     seed();
-    final incoming = decodeBackup(encodeBackup(readSnapshot(pf, al), now: now)).snapshot;
+    final incoming = decodeBackup(encodeBackup(readSnapshot(pf), now: now)).snapshot;
     pf.remove('b1');
     pf.upsert(bag('b2', '99'));
-    applyRestore(pf, al, incoming, RestoreMode.merge);
+    applyRestore(pf, incoming, RestoreMode.merge);
     final bags = {for (final b in pf.loadAll()) b.id: b.weightGrams.toString()};
     expect(bags.keys.toSet(), {'b1', 'b2'});
     expect(bags['b2'], '99'); // المحلي باقٍ
     expect(bags['b1'], '30'); // أُضيف من الملف
-    applyRestore(pf, al, incoming, RestoreMode.merge); // مرة ثانية: لا تكرار
+    applyRestore(pf, incoming, RestoreMode.merge); // مرة ثانية: لا تكرار
     expect(pf.loadAll().length, 2);
     expect(pf.loadSales().length, 1);
     expect(al.loadRules().length, 1);
+  });
+
+  group('استعادة ذرية: أي فشل يترك القاعدة كما كانت', () {
+    String dump() => jsonEncode(jsonDecode(encodeBackup(readSnapshot(pf), now: now))['payload']);
+
+    BackupSnapshot poisoned({required bool badAlert}) => BackupSnapshot(
+          bags: [bag('n1', '5'), if (!badAlert) bag('bad', '0')], // وزن 0 يخالف قيد CHECK
+          goals: [Goal(id: 'ng', metal: 'GOLD', targetGrams: Decimal.parse('10'), name: 'جديد')],
+          sales: const [],
+          alerts: [
+            AlertRule(
+              id: 'na',
+              assetCode: 'GOLD_21',
+              kind: AlertKind.threshold,
+              direction: AlertDirection.above,
+              thresholdEgp: Decimal.parse('1'),
+              cooldownMin: badAlert ? 7 : 60, // 7 يخالف قيد التهدئة (آخر كتابة في التسلسل)
+            ),
+          ],
+        );
+
+    for (final mode in RestoreMode.values) {
+      test('فشل في المحفظة وسط ${mode.name}: لا شيء يتغير ولا تنبيه ولا هدف جزئي', () {
+        seed();
+        final before = dump();
+        expect(() => applyRestore(pf, poisoned(badAlert: false), mode), throwsA(anything));
+        expect(dump(), before);
+        expect(pf.connection.autocommit, isTrue); // لا معاملة معلقة
+      });
+
+      test('فشل في التنبيهات (آخر كتابة) وسط ${mode.name}: المحفظة والأهداف والمبيعات سليمة', () {
+        seed();
+        final before = dump();
+        expect(() => applyRestore(pf, poisoned(badAlert: true), mode), throwsA(anything));
+        expect(dump(), before);
+        expect(pf.loadAll().length, 2);
+        expect(pf.loadSales().length, 1);
+        expect(pf.loadGoals().single.id, 'g1');
+        expect(al.loadRules().single.id, 'a1');
+      });
+    }
+
+    test('بعد فشل تنجح استعادة سليمة (لا حالة عالقة)', () {
+      seed();
+      final good = decodeBackup(encodeBackup(readSnapshot(pf), now: now)).snapshot;
+      expect(() => applyRestore(pf, poisoned(badAlert: true), RestoreMode.replace), throwsA(anything));
+      applyRestore(pf, good, RestoreMode.replace);
+      expect(pf.loadAll().length, 2);
+    });
   });
 }

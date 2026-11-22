@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mizan/src/core/format/numfmt.dart';
 import 'package:mizan/src/engines/zakat_engine.dart';
 import 'package:mizan/src/features/zakat/zakat_pdf.dart';
+import 'package:mizan/src/features/zakat/zakat_share.dart';
 import 'package:mizan/src/pricing/models.dart';
 
 /// تقرير الزكاة PDF (19.8): تطابق الأرقام، الأساس والتنويه في كل تقرير، وتوليد ملف A4.
@@ -39,7 +40,7 @@ void main() {
       goldGramPriceByKarat: goldPrices,
       silverGramPriceByPurity: silverPrices);
 
-  String fmt(Decimal v) => format.egp(v, decimals: v == v.floor() ? 0 : 2);
+  String fmt(Decimal v) => format.egpExact(v);
 
   ZakatInputs scaled(Decimal k) => ZakatInputs(
         goldGramsByKarat: {21: Decimal.parse('100') * k, 18: Decimal.parse('10.5') * k},
@@ -128,5 +129,17 @@ void main() {
       () => buildZakatPdf(data(), loadFont: () async => throw const FormatException('font')),
       throwsA(isA<FormatException>()),
     );
+  });
+
+  test('نفس المبلغ المحسوب بنفس الصيغة في بطاقة المشاركة والـPDF (بلا تقريب صامت)', () {
+    final r = engineResult(inputs);
+    expect(r.dueEgp, Decimal.parse('9537.5'));
+    final share = zakatShareLines(r, showWealth: true, showBags: true, format: format, date: date).join('\n');
+    final pdf = data().allText.join('\n');
+    for (final t in [share, pdf]) {
+      expect(t, contains('9,537.50 ج'));
+      expect(t, isNot(contains('9,538')));
+    }
+    expect(format.egpExact(Decimal.parse('340000')), '340,000 ج');
   });
 }

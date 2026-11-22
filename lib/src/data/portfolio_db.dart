@@ -105,6 +105,24 @@ class PortfolioDb {
     return openAt(p.join(dir.path, 'mizan.db'), ownerId: ownerId);
   }
 
+  /// الاتصال الخام: للاستعادة الذرية عبر المحفظة والتنبيهات فقط.
+  Database get connection => _db;
+
+  /// ينفذ [body] في معاملة واحدة: أي استثناء يُرجع كل شيء ويُعاد رميه.
+  /// الدوال الداخلية تنضم للمعاملة القائمة ولا تفتح أخرى.
+  T transaction<T>(T Function() body) {
+    if (!_db.autocommit) return body();
+    _db.execute('BEGIN IMMEDIATE');
+    try {
+      final r = body();
+      _db.execute('COMMIT');
+      return r;
+    } catch (_) {
+      _db.execute('ROLLBACK');
+      rethrow;
+    }
+  }
+
   /// يفتح قاعدة في مسار محدد (أو :memory: للاختبارات).
   static PortfolioDb openAt(String path, {String ownerId = 'local'}) {
     final db = path == ':memory:' ? sqlite3.openInMemory() : sqlite3.open(path);
@@ -137,7 +155,8 @@ class PortfolioDb {
       v = 1;
     }
     if (v == 1) {
-      _db.execute('BEGIN IMMEDIATE');
+      final ownTx = _db.autocommit;
+    if (ownTx) _db.execute('BEGIN IMMEDIATE');
       try {
         for (final t in ['bags', 'goals', 'sales']) {
           _db.execute("ALTER TABLE $t ADD COLUMN owner_id TEXT NOT NULL DEFAULT 'local'");
@@ -156,9 +175,9 @@ class PortfolioDb {
         _db.execute('DROP TABLE valuation_snapshots');
         _db.execute('ALTER TABLE valuation_snapshots_v2 RENAME TO valuation_snapshots');
         _db.userVersion = 2;
-        _db.execute('COMMIT');
+        if (ownTx) _db.execute('COMMIT');
       } catch (_) {
-        _db.execute('ROLLBACK');
+        if (ownTx) _db.execute('ROLLBACK');
         rethrow;
       }
     }
@@ -231,7 +250,8 @@ class PortfolioDb {
 
   /// إدخال أو تحديث ذري داخل معاملة؛ الفشل يرجع كل شيء.
   void upsert(Bag bag) {
-    _db.execute('BEGIN IMMEDIATE');
+    final ownTx = _db.autocommit;
+    if (ownTx) _db.execute('BEGIN IMMEDIATE');
     try {
       _db.execute(
         '''INSERT INTO bags (id, owner_id, asset_code, weight_grams, paid_egp_per_gram, making_paid_egp, bought_at, note, updated_at)
@@ -255,22 +275,23 @@ class PortfolioDb {
           bag.note,
         ],
       );
-      _db.execute('COMMIT');
+      if (ownTx) _db.execute('COMMIT');
     } catch (_) {
-      _db.execute('ROLLBACK');
+      if (ownTx) _db.execute('ROLLBACK');
       rethrow;
     }
   }
 
   bool remove(String id) {
-    _db.execute('BEGIN IMMEDIATE');
+    final ownTx = _db.autocommit;
+    if (ownTx) _db.execute('BEGIN IMMEDIATE');
     try {
       _db.execute('DELETE FROM bags WHERE id = ? AND owner_id = ?', [id, ownerId]);
       final changed = _db.updatedRows > 0;
-      _db.execute('COMMIT');
+      if (ownTx) _db.execute('COMMIT');
       return changed;
     } catch (_) {
-      _db.execute('ROLLBACK');
+      if (ownTx) _db.execute('ROLLBACK');
       rethrow;
     }
   }
@@ -288,7 +309,8 @@ class PortfolioDb {
       .toList(growable: false);
 
   void upsertGoal(Goal goal) {
-    _db.execute('BEGIN IMMEDIATE');
+    final ownTx = _db.autocommit;
+    if (ownTx) _db.execute('BEGIN IMMEDIATE');
     try {
       _db.execute(
         '''INSERT INTO goals (id, owner_id, metal, target_grams, name, updated_at)
@@ -300,22 +322,23 @@ class PortfolioDb {
              updated_at = excluded.updated_at''',
         [goal.id, ownerId, goal.metal, goal.targetGrams.toString(), goal.name],
       );
-      _db.execute('COMMIT');
+      if (ownTx) _db.execute('COMMIT');
     } catch (_) {
-      _db.execute('ROLLBACK');
+      if (ownTx) _db.execute('ROLLBACK');
       rethrow;
     }
   }
 
   bool removeGoal(String id) {
-    _db.execute('BEGIN IMMEDIATE');
+    final ownTx = _db.autocommit;
+    if (ownTx) _db.execute('BEGIN IMMEDIATE');
     try {
       _db.execute('DELETE FROM goals WHERE id = ? AND owner_id = ?', [id, ownerId]);
       final changed = _db.updatedRows > 0;
-      _db.execute('COMMIT');
+      if (ownTx) _db.execute('COMMIT');
       return changed;
     } catch (_) {
-      _db.execute('ROLLBACK');
+      if (ownTx) _db.execute('ROLLBACK');
       rethrow;
     }
   }
@@ -365,7 +388,8 @@ class PortfolioDb {
   /// تسجيل بيع ذري: يُدخل العملية ويحدّث وزن القطعة أو يحذفها عند البيع الكلي،
   /// في معاملة واحدة — لا يُسجَّل بيع بلا أثره على القطعة ولا العكس.
   void applySale(Sale sale, {Decimal? remainingGrams}) {
-    _db.execute('BEGIN IMMEDIATE');
+    final ownTx = _db.autocommit;
+    if (ownTx) _db.execute('BEGIN IMMEDIATE');
     try {
       _db.execute(
         '''INSERT INTO sales (id, owner_id, bag_id, asset_code, sold_grams, gross_egp, fees_egp, cost_basis_egp, realized_profit_egp, sold_at)
@@ -391,9 +415,9 @@ class PortfolioDb {
           [remainingGrams.toString(), sale.bagId, ownerId],
         );
       }
-      _db.execute('COMMIT');
+      if (ownTx) _db.execute('COMMIT');
     } catch (_) {
-      _db.execute('ROLLBACK');
+      if (ownTx) _db.execute('ROLLBACK');
       rethrow;
     }
   }

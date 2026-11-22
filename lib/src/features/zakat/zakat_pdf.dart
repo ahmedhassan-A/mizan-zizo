@@ -1,4 +1,3 @@
-import 'package:decimal/decimal.dart';
 import 'dart:typed_data';
 
 import 'package:flutter/services.dart' show rootBundle;
@@ -78,10 +77,6 @@ String _fmtDate(DateTime d) =>
 String _fmtTime(DateTime d) =>
     '${_fmtDate(d)}، الساعة ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 
-/// مبلغ التقرير: لا تقريب صامت؛ كسر حتى خانتين يظهر كما حُسب، والصحيح بلا كسر.
-String _egp(MizanFormat format, Decimal v) =>
-    format.egp(v, decimals: v.scale > 0 && v != v.floor() ? 2 : 0);
-
 /// يبني محتوى التقرير من المدخلات والنتيجة ولقطة الأسعار (19.8).
 ZakatReportData buildZakatReportData({
   required ZakatInputs inputs,
@@ -107,20 +102,20 @@ ZakatReportData buildZakatReportData({
       ZakatReportSection('المدخلات', [
         ...goldRows,
         ...silverRows,
-        if (cash != null) ZakatReportRow('نقد', _egp(format, cash)),
+        if (cash != null) ZakatReportRow('نقد', format.egpExact(cash)),
         if (goldRows.isEmpty && silverRows.isEmpty && cash == null)
           const ZakatReportRow('لا مدخلات', '—'),
       ]),
       ZakatReportSection('الحساب', [
-        ZakatReportRow('ذهب خالص', '${format.number(result.gold.pureGrams, decimals: 2)} جم (${_egp(format, result.gold.valueEgp)})'),
-        ZakatReportRow('فضة خالصة', '${format.number(result.silver.pureGrams, decimals: 2)} جم (${_egp(format, result.silver.valueEgp)})'),
-        ZakatReportRow('نقد', _egp(format, result.cashValueEgp)),
-        ZakatReportRow('إجمالي المال', _egp(format, result.totalWealthEgp)),
-        ZakatReportRow('قيمة النصاب', _egp(format, result.nisabValueEgp)),
-        ZakatReportRow('المال الخاضع للزكاة', _egp(format, result.zakatableEgp)),
+        ZakatReportRow('ذهب خالص', '${format.number(result.gold.pureGrams, decimals: 2)} جم (${format.egpExact(result.gold.valueEgp)})'),
+        ZakatReportRow('فضة خالصة', '${format.number(result.silver.pureGrams, decimals: 2)} جم (${format.egpExact(result.silver.valueEgp)})'),
+        ZakatReportRow('نقد', format.egpExact(result.cashValueEgp)),
+        ZakatReportRow('إجمالي المال', format.egpExact(result.totalWealthEgp)),
+        ZakatReportRow('قيمة النصاب', format.egpExact(result.nisabValueEgp)),
+        ZakatReportRow('المال الخاضع للزكاة', format.egpExact(result.zakatableEgp)),
         ZakatReportRow(
             result.reached ? 'الزكاة المستحقة (٢٫٥٪)' : 'الزكاة المستحقة',
-            result.reached ? _egp(format, result.dueEgp) : 'لا زكاة مستحقة — المال دون النصاب'),
+            result.reached ? format.egpExact(result.dueEgp) : 'لا زكاة مستحقة — المال دون النصاب'),
       ]),
     ],
     basis: kZakatReportBasis,

@@ -51,12 +51,26 @@ class _BackupPanelState extends ConsumerState<BackupPanel> {
   }
 
   Future<void> _backup() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('قبل ما تنزّل النسخة'),
+        content: const Text(
+          'الملف فيه بيانات محفظتك وبيعك بشكل مقروء وغير مشفر، وأي حد معاه الملف يقدر يشوفها ويعدّلها. '
+          'احتفظ بيه في مكان آمن ومتشاركوش مع حد متثق فيه.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('فاهم، كمّل')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
     setState(() => _busy = true);
     try {
       final pf = await ref.read(portfolioDbProvider.future);
-      final al = await ref.read(alertsDbProvider.future);
       final now = DateTime.now();
-      final text = encodeBackup(readSnapshot(pf, al), now: now);
+      final text = encodeBackup(readSnapshot(pf), now: now);
       final d = now.toUtc();
       final name =
           'mizan-backup-${d.year}${d.month.toString().padLeft(2, '0')}${d.day.toString().padLeft(2, '0')}.json';
@@ -91,8 +105,7 @@ class _BackupPanelState extends ConsumerState<BackupPanel> {
         return;
       }
       final pf = await ref.read(portfolioDbProvider.future);
-      final al = await ref.read(alertsDbProvider.future);
-      final preview = previewRestore(readSnapshot(pf, al), file.snapshot);
+      final preview = previewRestore(readSnapshot(pf), file.snapshot);
       if (!mounted) return;
       final mode = await showDialog<RestoreMode>(
         context: context,
@@ -113,7 +126,7 @@ class _BackupPanelState extends ConsumerState<BackupPanel> {
         ),
       );
       if (mode == null) return;
-      applyRestore(pf, al, file.snapshot, mode);
+      applyRestore(pf, file.snapshot, mode);
       ref.invalidate(bagsProvider);
       ref.invalidate(goalsProvider);
       ref.invalidate(salesProvider);
@@ -153,7 +166,7 @@ class _BackupPanelState extends ConsumerState<BackupPanel> {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: MizanSpacing.x4, vertical: MizanSpacing.x2),
           child: Text(
-            'الملف مش مشفر، فاحتفظ بيه في مكان آمن. النسخ على Drive لسه مش متاحة.',
+            'الملف مش مشفر ومعاه بياناتك مقروءة. النسخ على Drive لسه مش متاحة.',
             style: TextStyle(color: p.faint, fontSize: MizanType.s12),
           ),
         ),
