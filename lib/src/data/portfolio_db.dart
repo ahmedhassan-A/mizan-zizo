@@ -297,6 +297,10 @@ class PortfolioDb {
     }
   }
 
+  void removeAllZakatRecords() {
+    _db.execute('DELETE FROM zakat_records WHERE owner_id = ?', [ownerId]);
+  }
+
   bool removeZakatRecord(String id) {
     _db.execute('DELETE FROM zakat_records WHERE id = ? AND owner_id = ?', [id, ownerId]);
     return _db.updatedRows > 0;

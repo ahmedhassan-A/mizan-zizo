@@ -85,7 +85,7 @@ void main() {
     seed();
     final root = jsonDecode(encodeBackup(readSnapshot(pf), now: now)) as Map<String, dynamic>;
     expect(root.keys.toSet(), {'format', 'formatVersion', 'createdAt', 'counts', 'checksum', 'payload'});
-    expect((root['payload'] as Map).keys.toSet(), {'bags', 'goals', 'sales', 'alerts'});
+    expect((root['payload'] as Map).keys.toSet(), {'bags', 'goals', 'sales', 'alerts', 'zakatRecords'});
     final raw = jsonEncode(root).toLowerCase();
     for (final w in ['password', 'token', 'session', 'secret', 'pin', 'owner']) {
       expect(raw.contains('"$w'), isFalse, reason: w);

@@ -23,7 +23,7 @@ final lastBackupProvider = FutureProvider<DateTime?>((ref) async {
 });
 
 String _countsLine(Map<String, int> m) {
-  const names = {'bags': 'قطع', 'goals': 'أهداف', 'sales': 'عمليات بيع', 'alerts': 'تنبيهات'};
+  const names = {'bags': 'قطع', 'goals': 'أهداف', 'sales': 'عمليات بيع', 'alerts': 'تنبيهات', 'zakatRecords': 'سجلات زكاة'};
   final parts = [for (final e in m.entries) if (e.value > 0) '${e.value} ${names[e.key]}'];
   return parts.isEmpty ? 'لا شيء' : parts.join('، ');
 }

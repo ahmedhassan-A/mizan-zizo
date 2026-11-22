@@ -7,6 +7,8 @@ import '../core/assets/catalog.dart';
 import '../engines/alert_engine.dart';
 import 'alerts_db.dart';
 import 'portfolio_db.dart';
+import 'zakat_record.dart';
+import '../features/zakat/zakat_pdf.dart' show ZakatReportData;
 
 /// النسخة الاحتياطية المحمولة (12.6أ، القناة 1): ملف JSON بيانات المستخدم المحلية فقط.
 ///
@@ -17,7 +19,9 @@ import 'portfolio_db.dart';
 /// - بصمة التحقق (SHA-256) تكشف الملف الناقص أو المشوه عرضيًّا، ولا توثّق المصدر ولا تمنع التلاعب.
 /// - لا أسرار: القائمة البيضاء حقول المحفظة والأهداف والمبيعات وقواعد التنبيه فقط.
 const kBackupFormat = 'mizan-backup';
-const kBackupFormatVersion = 1;
+/// 1: محفظة وأهداف ومبيعات وتنبيهات. 2: يضيف سجلات الزكاة المحفوظة. ملفات v1 تُقرأ كما هي
+/// ولا تمسّ السجلات المحلية عند الاستبدال (غياب الحقل ≠ «لا سجلات»).
+const kBackupFormatVersion = 2;
 
 class BackupFormatException implements Exception {
   const BackupFormatException(this.message);
@@ -32,14 +36,20 @@ class BackupSnapshot {
     this.goals = const [],
     this.sales = const [],
     this.alerts = const [],
+    this.zakatRecords = const [],
+    this.hasZakatRecords = true,
   });
 
   final List<Bag> bags;
   final List<Goal> goals;
   final List<Sale> sales;
   final List<AlertRule> alerts;
+  final List<ZakatRecord> zakatRecords;
 
-  int get total => bags.length + goals.length + sales.length + alerts.length;
+  /// false لملف v1 الذي لا يعرف السجلات: الاستبدال لا يحذف سجلات محلية بسببه.
+  final bool hasZakatRecords;
+
+  int get total => bags.length + goals.length + sales.length + alerts.length + zakatRecords.length;
 }
 
 class BackupFile {
@@ -115,11 +125,20 @@ Map<String, Object?> _alertJson(AlertRule a) => {
 List<Map<String, Object?>> _sorted<T>(List<T> items, String Function(T) id, Map<String, Object?> Function(T) js) =>
     (items.toList()..sort((x, y) => id(x).compareTo(id(y)))).map(js).toList();
 
+Map<String, Object?> _zakatJson(ZakatRecord r) => {
+      'id': r.id,
+      'savedAt': r.savedAt.toUtc().toIso8601String(),
+      'dueText': r.dueText,
+      'reached': r.reached,
+      'reportJson': r.reportJson,
+    };
+
 Map<String, Object?> _payload(BackupSnapshot s) => {
       'bags': _sorted<Bag>(s.bags, (b) => b.id, _bagJson),
       'goals': _sorted<Goal>(s.goals, (g) => g.id, _goalJson),
       'sales': _sorted<Sale>(s.sales, (x) => x.id, _saleJson),
       'alerts': _sorted<AlertRule>(s.alerts, (x) => x.id, _alertJson),
+      'zakatRecords': _sorted<ZakatRecord>(s.zakatRecords, (x) => x.id, _zakatJson),
     };
 
 String _checksum(Object? payload) => sha256.convert(utf8.encode(jsonEncode(payload))).toString();
@@ -136,6 +155,7 @@ String encodeBackup(BackupSnapshot snapshot, {required DateTime now}) {
       'goals': snapshot.goals.length,
       'sales': snapshot.sales.length,
       'alerts': snapshot.alerts.length,
+      'zakatRecords': snapshot.zakatRecords.length,
     },
     'checksum': _checksum(payload),
     'payload': payload,
@@ -274,9 +294,30 @@ BackupFile decodeBackup(String text) {
         );
       }(),
   ];
+  final hasZakat = version >= 2;
+  final zakat = <ZakatRecord>[
+    if (hasZakat)
+      for (final m in _list(payload, 'zakatRecords'))
+        () {
+          final json = _req<String>(m, 'reportJson', 'سجل زكاة');
+          try {
+            ZakatReportData.decode(json);
+          } on FormatException {
+            throw const BackupFormatException('الملف تالف: سجل زكاة غير صالح');
+          }
+          return ZakatRecord(
+            id: _req<String>(m, 'id', 'سجل زكاة'),
+            savedAt: _time(m, 'savedAt', 'سجل زكاة'),
+            dueText: _req<String>(m, 'dueText', 'سجل زكاة'),
+            reached: _req<bool>(m, 'reached', 'سجل زكاة'),
+            reportJson: json,
+          );
+        }(),
+  ];
   return BackupFile(
     createdAt: created,
-    snapshot: BackupSnapshot(bags: bags, goals: goals, sales: sales, alerts: alerts),
+    snapshot: BackupSnapshot(
+        bags: bags, goals: goals, sales: sales, alerts: alerts, zakatRecords: zakat, hasZakatRecords: hasZakat),
   );
 }
 
@@ -288,6 +329,7 @@ BackupSnapshot readSnapshot(PortfolioDb portfolio) {
     goals: portfolio.loadGoals(),
     sales: portfolio.loadSales(),
     alerts: alerts.loadRules(),
+    zakatRecords: portfolio.loadZakatRecords(),
   );
 }
 
@@ -323,6 +365,9 @@ RestorePreview previewRestore(BackupSnapshot current, BackupSnapshot incoming) {
   tally<Goal>('goals', current.goals, incoming.goals, (g) => g.id, _goalJson);
   tally<Sale>('sales', current.sales, incoming.sales, (s) => s.id, _saleJson);
   tally<AlertRule>('alerts', current.alerts, incoming.alerts, (a) => a.id, _alertJson);
+  if (incoming.hasZakatRecords) {
+    tally<ZakatRecord>('zakatRecords', current.zakatRecords, incoming.zakatRecords, (r) => r.id, _zakatJson);
+  }
   return RestorePreview(added: added, same: same, conflicts: conflicts, removedOnReplace: removed);
 }
 
@@ -356,6 +401,12 @@ void applyRestore(PortfolioDb portfolio, BackupSnapshot incoming, RestoreMode mo
       for (final a in incoming.alerts) {
         alerts.upsertRule(a);
       }
+      if (incoming.hasZakatRecords) {
+        portfolio.removeAllZakatRecords();
+        for (final r in incoming.zakatRecords) {
+          portfolio.insertZakatRecord(r);
+        }
+      }
       return;
     }
     final bagIds = portfolio.loadAll().map((b) => b.id).toSet();
@@ -372,6 +423,10 @@ void applyRestore(PortfolioDb portfolio, BackupSnapshot incoming, RestoreMode mo
     }
     for (final a in incoming.alerts) {
       if (!ruleIds.contains(a.id)) alerts.upsertRule(a);
+    }
+    final zakatIds = portfolio.loadZakatRecords().map((r) => r.id).toSet();
+    for (final r in incoming.zakatRecords) {
+      if (!zakatIds.contains(r.id)) portfolio.insertZakatRecord(r);
     }
   });
 }
