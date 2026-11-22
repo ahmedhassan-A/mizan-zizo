@@ -20,13 +20,14 @@ Future<void> showZakatPdfSheet(
   required ZakatResult result,
   required SourceStamp stamp,
   required DateTime capturedAt,
+  DateTime? fxAsOf,
   DateTime? date,
 }) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     builder: (ctx) => _ZakatPdfSheet(
-        inputs: inputs, result: result, stamp: stamp, capturedAt: capturedAt, date: date),
+        inputs: inputs, result: result, stamp: stamp, capturedAt: capturedAt, fxAsOf: fxAsOf, date: date),
   );
 }
 
@@ -90,12 +91,13 @@ class ZakatPaperPreview extends StatelessWidget {
 
 class _ZakatPdfSheet extends ConsumerStatefulWidget {
   const _ZakatPdfSheet(
-      {required this.inputs, required this.result, required this.stamp, required this.capturedAt, this.date});
+      {required this.inputs, required this.result, required this.stamp, required this.capturedAt, this.fxAsOf, this.date});
 
   final ZakatInputs inputs;
   final ZakatResult result;
   final SourceStamp stamp;
   final DateTime capturedAt;
+  final DateTime? fxAsOf;
   final DateTime? date;
 
   @override
@@ -117,6 +119,7 @@ class _ZakatPdfSheetState extends ConsumerState<_ZakatPdfSheet> {
       format: format,
       stamp: widget.stamp,
       capturedAt: widget.capturedAt,
+      fxAsOf: widget.fxAsOf,
       date: widget.date ?? DateTime.now(),
     );
     return Padding(

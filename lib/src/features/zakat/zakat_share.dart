@@ -56,6 +56,7 @@ class ZakatShareCard extends StatelessWidget {
     required this.format,
     required this.stamp,
     required this.capturedAt,
+    this.fxAsOf,
     required this.date,
   });
 
@@ -65,6 +66,7 @@ class ZakatShareCard extends StatelessWidget {
   final MizanFormat format;
   final SourceStamp stamp;
   final DateTime capturedAt;
+  final DateTime? fxAsOf;
   final DateTime date;
 
   @override
@@ -103,7 +105,7 @@ class ZakatShareCard extends StatelessWidget {
           Text(kZakatShareBasisLine,
               style: TextStyle(color: p.faint, fontSize: MizanType.s12, height: 1.6)),
           const SizedBox(height: MizanSpacing.x2),
-          StampBadge(stamp: stamp, capturedAt: capturedAt),
+          StampBadge(stamp: stamp, capturedAt: capturedAt, fxAsOf: fxAsOf),
         ],
       ),
     );
@@ -125,6 +127,7 @@ Future<void> showZakatShareSheet(
   required ZakatResult result,
   required SourceStamp stamp,
   required DateTime capturedAt,
+  DateTime? fxAsOf,
   DateTime? date,
 }) {
   return showModalBottomSheet<void>(
@@ -132,17 +135,18 @@ Future<void> showZakatShareSheet(
     isScrollControlled: true,
     builder: (ctx) => Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
-      child: _ZakatShareSheet(result: result, stamp: stamp, capturedAt: capturedAt, date: date),
+      child: _ZakatShareSheet(result: result, stamp: stamp, capturedAt: capturedAt, fxAsOf: fxAsOf, date: date),
     ),
   );
 }
 
 class _ZakatShareSheet extends ConsumerStatefulWidget {
-  const _ZakatShareSheet({required this.result, required this.stamp, required this.capturedAt, this.date});
+  const _ZakatShareSheet({required this.result, required this.stamp, required this.capturedAt, this.fxAsOf, this.date});
 
   final ZakatResult result;
   final SourceStamp stamp;
   final DateTime capturedAt;
+  final DateTime? fxAsOf;
   final DateTime? date;
 
   @override
@@ -178,6 +182,7 @@ class _ZakatShareSheetState extends ConsumerState<_ZakatShareSheet> {
                   format: format,
                   stamp: widget.stamp,
                   capturedAt: widget.capturedAt,
+                  fxAsOf: widget.fxAsOf,
                   date: widget.date ?? DateTime.now(),
                 ),
               ),

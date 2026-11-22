@@ -1,25 +1,31 @@
 # Sync (local SQLite to Supabase)
 
-Status at this commit: engine, REST store, wiring and UI exist and are unit tested. It has NOT been run against the live Supabase project or on a device.
+Status: engine, server functions, wiring and UI exist. The engine and the real Supabase client were run together against the live dev project by `test/live_sync_test.dart` (two in-memory devices for one user, plus a second user). It has NOT run on a device, and no native build has been made.
 
-## Design
-- Local data stays the source the UI reads. `SyncEngine` (lib/src/data/sync_engine.dart) syncs one signed-in owner (`u:<uuid>`). Guest ("local") is refused.
-- Bookkeeping tables, created idempotently, no change to existing tables: `sync_row` (per row: local and remote version at last sync) and `sync_tombstones` (local deletes waiting to be pushed, written by SQLite triggers).
-- Pull first, completely, before any local write. If the pull fails nothing changes.
-- Mutable tables (bags, goals, alerts): changed locally only -> push. Changed remotely only -> pull. Both -> newer wins. The comparison is device clock vs server clock, so clock skew can pick the wrong side. This is an estimate.
-- Local delete is pushed until it succeeds. A remote edit newer than the delete keeps the row and brings it back.
-- Remote delete (row we synced before, now missing): deleted locally, unless it was edited locally, then it is kept and pushed again.
-- Sales and zakat records are snapshots: inserted once, never updated in either direction. Local delete is pushed. A remote copy that differs is ignored.
-- Pulled rows are written by UPSERT (not REPLACE), so alert events are not cascade-deleted.
-- A remote id that matches a local row of another owner on the same device is not written and is reported as a failure.
-- `SupabaseRemoteStore` uses the user session with the publishable key only. Every request carries owner_id; RLS is the guard.
-- Triggers: app start (if signed in), app resume, after sign-in, and the manual "sync now" button. There is no background or debounced sync after each edit yet.
+## Rules
+- No clock comparison anywhere. The server gives every row a `rev` (global sequence, bumped on each write) and records a persistent tombstone for every delete (`public.sync_tombstones`, owner-only select).
+- A local row is "dirty" when its content differs from the snapshot taken at the last sync (not by `updated_at`). The remote version is the `rev`.
+- Missing remote row without a tombstone is never a deletion. The client keeps its row and uploads it again. Only an explicit tombstone deletes locally.
+- `sync_pull()` returns one consistent snapshot of all five tables plus tombstones in a single statement (`complete: true`). A snapshot that is not complete is rejected and nothing changes.
+- `sync_push(changes)` is atomic and compare-and-swap: update and delete apply only if the row still has the `rev` the client saw. One conflict aborts the whole batch and nothing is applied. The client pulls again, resolves, and retries (3 times at most).
+- All pending changes go in one batch, so a sale and its bag change commit together or not at all.
+- If a push committed but the answer was lost, the next sync finds the same content on the server and links it: no duplicate, no conflict.
+- Conflict outcome: what the server committed wins. The local loser (edit, or a delete) is saved in the local table `sync_conflicts` and counted (`SyncEngine.unseenConflicts`). First sync with different content on both sides: server wins, local copy saved.
+- Sale safety: a local sale not yet uploaded on a bag whose local change lost to the server is rolled back and saved in `sync_conflicts` (kind `sale-rolled-back`), so holdings are not double counted.
+- Sales and zakat records are snapshots: inserted once, never updated. A differing remote copy is recorded as a conflict, not applied.
+- Pulled rows are written by UPSERT (not REPLACE), so alert events are not cascade-deleted. A remote id that matches a local row of another owner is not written and is reported.
+- Guest ("local") is refused. Triggers: app start (signed in), resume, after sign-in, manual button. No debounced background sync yet.
+- Migrations: 0003 (rev, tombstones, sync_pull, sync_push) and 0004 (sequence grant, found by the live test) are applied to the dev project.
+
+## What the live test covered
+Two devices converge; a concurrent edit on the same bag resolves to the server version with the loser stored; a sale plus bag update upload in one batch; a delete reaches the other device as a tombstone; a brand new device does not bring a deleted row back; a second user sees no rows or tombstones of the first and cannot change them. The test data and both test users were removed afterwards (verified: 0 rows, 0 tombstones, 0 test users).
 
 ## Known gaps
-- Not tested against the live project or a device. The REST store test checks request shape only.
-- Cloud has no tombstones: a delete done on another device is detected only because the row disappears from the pull. A device that was never synced cannot tell "never existed" from "deleted".
-- Same-millisecond edits right after a sync may not be seen as changes (updated_at has ms precision).
-- Guest ("local") data is not uploaded or merged on sign-in. It stays on the device.
-- alert_events and valuation_snapshots are not synced (local only).
+- Not run on a device or with the real app UI on a phone.
+- No UI yet to review or resolve rows in `sync_conflicts`; only the count exists. Nothing is lost, but the user cannot yet act on it.
+- Pull/push send everything (no incremental pagination). Fine for personal-size data; the response of `sync_pull` has no size cap, so a very large account would need paging.
+- Deleting an account's data on the server with the account removes its tombstones too.
+- Guest data is not uploaded or merged on sign-in.
+- alert_events and valuation_snapshots are not synced.
 - Signing out keeps that account's rows on the device, hidden until sign-in.
-- Password reset: the app sends the reset email. Setting the new password inside the app needs a deep link configured per platform and is not built.
+- Password reset: see docs/SUPABASE.md.

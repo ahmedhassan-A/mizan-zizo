@@ -29,6 +29,9 @@ abstract class AuthGateway {
   Future<SignUpOutcome> signUp(String email, String password);
   Future<void> signOut();
   Future<void> sendPasswordReset(String email);
+
+  /// يكمل الاسترجاع داخل التطبيق: رمز الإيميل (OTP) ثم كلمة سر جديدة. يعيد الهوية المصادَقة.
+  Future<AuthIdentity> completePasswordReset({required String email, required String code, required String newPassword});
 }
 
 class SupabaseAuthGateway implements AuthGateway {
@@ -76,6 +79,26 @@ class SupabaseAuthGateway implements AuthGateway {
   Future<void> sendPasswordReset(String email) async {
     try {
       await _client.auth.resetPasswordForEmail(email);
+    } on AuthException catch (e) {
+      _fail(e);
+    }
+  }
+
+  @override
+  Future<AuthIdentity> completePasswordReset({required String email, required String code, required String newPassword}) async {
+    try {
+      final v = await _client.auth.verifyOTP(type: OtpType.recovery, email: email, token: code);
+      if (v.user == null) throw const AuthFailure('الرمز غير صحيح');
+      try {
+        final u = await _client.auth.updateUser(UserAttributes(password: newPassword));
+        final id = _id(u.user);
+        if (id == null) throw const AuthFailure('تعذر تغيير كلمة السر');
+        return id;
+      } catch (_) {
+        // الرمز نجح لكن تغيير الكلمة فشل: لا نترك جلسة استرجاع مفتوحة.
+        await _client.auth.signOut();
+        rethrow;
+      }
     } on AuthException catch (e) {
       _fail(e);
     }

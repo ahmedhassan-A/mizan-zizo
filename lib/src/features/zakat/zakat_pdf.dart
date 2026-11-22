@@ -164,6 +164,7 @@ ZakatReportData buildZakatReportData({
   required SourceStamp stamp,
   required DateTime capturedAt,
   required DateTime date,
+  DateTime? fxAsOf,
 }) {
   final goldRows = [
     for (final k in (inputs.goldGramsByKarat.keys.toList()..sort((a, b) => b.compareTo(a))))
@@ -205,7 +206,8 @@ ZakatReportData buildZakatReportData({
     basis: kZakatReportBasis,
     disclaimer: kZakatReportDisclaimer,
     estimatedStamp: kZakatReportEstimatedStamp,
-    priceLine: 'لقطة الأسعار: ${_stampLabel(stamp)} — ${_fmtTime(capturedAt)}',
+    priceLine: 'لقطة الأسعار: ${_stampLabel(stamp)} — ${_fmtTime(capturedAt)}'
+        '${fxAsOf != null && stamp == SourceStamp.global ? ' · سعر الصرف مرجعي يومي بتاريخ ${fxAsOf.year}/${fxAsOf.month.toString().padLeft(2, '0')}/${fxAsOf.day.toString().padLeft(2, '0')}' : ''}',
   );
 }
 

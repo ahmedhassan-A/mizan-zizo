@@ -28,6 +28,15 @@ class _Fake implements AuthGateway {
   Future<void> signOut() async => _cur = null;
   @override
   Future<void> sendPasswordReset(String email) async {}
+  String? lastCode;
+  String? lastPassword;
+  @override
+  Future<AuthIdentity> completePasswordReset({required String email, required String code, required String newPassword}) async {
+    if (code != '123456') throw const AuthFailure('bad otp', code: 'otp_expired');
+    lastCode = code;
+    lastPassword = newPassword;
+    return AuthIdentity(userId: 'uid-1', email: email);
+  }
 }
 
 void main() {

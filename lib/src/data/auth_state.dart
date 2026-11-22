@@ -60,6 +60,11 @@ class AuthController extends Notifier<AuthState> {
   }
 
   Future<void> sendReset(String email) => _g.sendPasswordReset(email.trim());
+
+  /// رمز الإيميل + كلمة سر جديدة؛ عند النجاح يدخل المستخدم بالجلسة الناتجة.
+  Future<void> completeReset(String email, String code, String newPassword) async {
+    state = _from(await _g.completePasswordReset(email: email.trim(), code: code.trim(), newPassword: newPassword));
+  }
 }
 
 final authProvider = NotifierProvider<AuthController, AuthState>(AuthController.new);

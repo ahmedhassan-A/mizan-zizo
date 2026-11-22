@@ -57,6 +57,21 @@ void main() {
         date: date,
       );
 
+  test('سطر الأسعار يعرض تاريخ مرجع الصرف للسوق العالمي فقط', () {
+    ZakatReportData d(SourceStamp st, DateTime? fx) => buildZakatReportData(
+          inputs: inputs,
+          result: engineResult(inputs),
+          format: format,
+          stamp: st,
+          capturedAt: captured,
+          date: date,
+          fxAsOf: fx,
+        );
+    expect(d(SourceStamp.global, DateTime.utc(2026, 11, 20)).priceLine, contains('2026/11/20'));
+    expect(d(SourceStamp.global, null).priceLine, isNot(contains('سعر الصرف')));
+    expect(d(SourceStamp.demo, DateTime.utc(2026, 11, 20)).priceLine, isNot(contains('سعر الصرف')));
+  });
+
   test('اتساق المدخلات والنتيجة: الخالص والقيمة من المعادلة المستقلة لا من نص مطبوع', () {
     final r = engineResult(inputs);
     // اشتقاق مستقل بالصيغة المعتمدة: الوزن × العيار ÷ 24.
