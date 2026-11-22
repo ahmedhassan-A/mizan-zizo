@@ -42,84 +42,101 @@ class WaveNav extends StatelessWidget {
   Widget build(BuildContext context) {
     final reduceMotion =
         MediaQuery.maybeOf(context)?.disableAnimations ?? false;
-    final mq = MediaQuery.maybeOf(context);
-    // نص الشريط لا يتجاوز 1.3x: الشريط والقوس بحجم ثابت، والأكبر يقرأه قارئ الشاشة عبر Semantics.
-    return MediaQuery(
-      data: (mq ?? const MediaQueryData()).copyWith(
-        textScaler: (mq?.textScaler ?? TextScaler.noScaling).clamp(
-          maxScaleFactor: 1.3,
+    // الخط الكبير يزيد ارتفاع الشريط بقدر زيادة التسمية فيبقى القوس والأيقونة والتسمية متناسبة.
+    final barH =
+        64 +
+        (MediaQuery.textScalerOf(context).scale(12) * 1.2 - 14.4).clamp(
+          0.0,
+          double.infinity,
+        );
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          MizanSpacing.x4,
+          0,
+          MizanSpacing.x4,
+          MizanSpacing.x2,
         ),
-      ),
-      child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            MizanSpacing.x4,
-            0,
-            MizanSpacing.x4,
-            MizanSpacing.x2,
+        child: Container(
+          height: barH,
+          decoration: BoxDecoration(
+            color: const Color(0xFF12151A), // داكن في الثيمين (3.2)
+            borderRadius: BorderRadius.circular(MizanRadii.pill),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x66000000),
+                blurRadius: 16,
+                offset: Offset(0, 6),
+              ),
+            ],
           ),
-          child: Container(
-            height: 64,
-            decoration: BoxDecoration(
-              color: const Color(0xFF12151A), // داكن في الثيمين (3.2)
-              borderRadius: BorderRadius.circular(MizanRadii.pill),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x66000000),
-                  blurRadius: 16,
-                  offset: Offset(0, 6),
-                ),
-              ],
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final tabWidth =
-                    (constraints.maxWidth - 2 * endInset) / tabs.length;
-                return Stack(
-                  children: [
-                    // التلّة الذهبية المنزلقة تحت التبويب النشط.
-                    AnimatedPositioned(
-                      duration: reduceMotion ? Duration.zero : MizanMotion.base,
-                      curve: MizanMotion.ease,
-                      right:
-                          endInset +
-                          tabWidth * currentIndex, // RTL: الأول يمينًا
-                      bottom: 0,
-                      width: tabWidth,
-                      height: 64,
-                      child: IgnorePointer(
-                        child: CustomPaint(
-                          painter: _BumpPainter(
-                            color: MizanPalette.dark.navGold,
-                          ),
-                        ),
+          clipBehavior: Clip.antiAlias,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final tabWidth =
+                  (constraints.maxWidth - 2 * endInset) / tabs.length;
+              // تخطيط متكيّف: إن لم تتسع كل التسميات بعرض التبويب (خط كبير أو شاشة ضيقة)
+              // تظهر تسمية التبويب النشط وحدها بحجمها الكامل، وتبقى تسميات الباقين
+              // في Semantics (قارئ الشاشة) والأيقونات في صف واحد.
+              final scaler = MediaQuery.textScalerOf(context);
+              final compact = tabs.any((t) {
+                final tp = TextPainter(
+                  text: TextSpan(
+                    text: t.label,
+                    style: DefaultTextStyle.of(context).style.copyWith(
+                        fontSize: 12,
+                        height: 1.2,
+                      ),
+                  ),
+                  textDirection: TextDirection.rtl,
+                  textScaler: scaler,
+                  maxLines: 1,
+                )..layout();
+                  return tp.width > tabWidth - 6;
+              });
+              return Stack(
+                children: [
+                  // التلّة الذهبية المنزلقة تحت التبويب النشط.
+                  AnimatedPositioned(
+                    duration: reduceMotion ? Duration.zero : MizanMotion.base,
+                    curve: MizanMotion.ease,
+                    right:
+                        endInset + tabWidth * currentIndex, // RTL: الأول يمينًا
+                    bottom: 0,
+                    width: tabWidth,
+                    height: barH,
+                    child: IgnorePointer(
+                      child: CustomPaint(
+                        painter: _BumpPainter(color: MizanPalette.dark.navGold),
                       ),
                     ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: endInset),
-                      child: Row(
-                        children: [
-                          for (var i = 0; i < tabs.length; i++)
-                            Expanded(
-                              child: _WaveTab(
-                                icon: i == currentIndex
-                                    ? tabs[i].activeIcon
-                                    : tabs[i].icon,
-                                label: tabs[i].label,
-                                active: i == currentIndex,
-                                badgeCount: i == 3 ? unreadAlerts : 0,
-                                reduceMotion: reduceMotion,
-                                onTap: () => onTap(i),
-                              ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: endInset),
+                    child: Row(
+                      children: [
+                        for (var i = 0; i < tabs.length; i++)
+                          Expanded(
+                            child: _WaveTab(
+                              icon: i == currentIndex
+                                  ? tabs[i].activeIcon
+                                  : tabs[i].icon,
+                              label: tabs[i].label,
+                              active: i == currentIndex,
+                              badgeCount: i == 3 ? unreadAlerts : 0,
+                              reduceMotion: reduceMotion,
+                              compact: compact,
+                              barH: barH,
+                              tabWidth: tabWidth,
+                              onTap: () => onTap(i),
                             ),
-                        ],
-                      ),
+                          ),
+                      ],
                     ),
-                  ],
-                );
-              },
-            ),
+                  ),
+                ],
+              );
+            },
           ),
         ),
       ),
@@ -134,10 +151,16 @@ class _WaveTab extends StatelessWidget {
     required this.active,
     required this.badgeCount,
     required this.reduceMotion,
+    required this.compact,
+    required this.tabWidth,
+    required this.barH,
     required this.onTap,
   });
 
   final bool reduceMotion;
+  final bool compact;
+  final double barH;
+  final double tabWidth;
   final IconData icon;
   final String label;
   final bool active;
@@ -156,7 +179,7 @@ class _WaveTab extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(MizanRadii.pill),
         child: SizedBox(
-          height: 64,
+          height: barH,
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -190,6 +213,7 @@ class _WaveTab extends StatelessWidget {
                         ),
                         child: Text(
                           '$badgeCount',
+                          textScaler: TextScaler.noScaling,
                           textAlign: TextAlign.center,
                           style: const TextStyle(
                             color: Color(0xFF17140E),
@@ -202,14 +226,31 @@ class _WaveTab extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 2),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  style: TextStyle(color: color, fontSize: 12, height: 1.2),
+              if (!compact || active)
+                SizedBox(
+                  width: tabWidth,
+                  height: MediaQuery.textScalerOf(context).scale(12) * 1.2,
+                  child: OverflowBox(
+                    maxWidth: compact ? tabWidth * 1.4 : tabWidth,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        style: TextStyle(
+                          color: color,
+                          fontSize: 12,
+                          height: 1.2,
+                        ),
+                      ),
+                    ),
+                  ),
+                )
+              else
+                // نفس ارتفاع التسمية كي تبقى الأيقونات في صف واحد.
+                SizedBox(
+                  height: MediaQuery.textScalerOf(context).scale(12) * 1.2,
                 ),
-              ),
             ],
           ),
         ),

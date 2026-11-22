@@ -113,24 +113,35 @@ void main() {
   // عرض ضيق (320) وخط كبير (1.5x و2x): لا overflow ولا قص، والتبويبات الخمسة كلها ظاهرة.
   for (final c in [(320.0, 1.0), (320.0, 2.0), (360.0, 1.5)]) {
     testWidgets('wave nav narrow ${c.$1} scale ${c.$2}', (t) async {
+      final sem = t.ensureSemantics();
       await t.binding.setSurfaceSize(Size(c.$1, 100));
       for (var i = 0; i < 5; i++) {
         await t.pumpWidget(host(i, unread: 12, width: c.$1, scale: c.$2));
         await t.pumpAndSettle();
         expect(t.takeException(), isNull, reason: 'overflow at tab $i');
         final bar = t.getRect(find.byKey(const ValueKey('nav')));
-        final labels = [
-          for (final l in WaveNav.tabs) t.getRect(find.text(l.label)),
-        ];
-        for (var a = 0; a < labels.length; a++) {
-          expect(bar.contains(labels[a].center), isTrue);
-          for (var b = a + 1; b < labels.length; b++) {
-            expect(
-              labels[a].overlaps(labels[b].deflate(0.5)),
-              isFalse,
-              reason: 'labels $a/$b overlap at tab $i',
-            );
+        // الخط الكبير: تسمية النشط وحدها ظاهرة بحجم مقروء، وكل التبويبات تحتفظ باسمها
+        // الكامل في Semantics وبهدف لمس لا يقل عن 48 ارتفاعًا.
+        final compact = find.text(WaveNav.tabs[(i + 1) % 5].label).evaluate().isEmpty;
+        if (c.$2 >= 1.5) expect(compact, isTrue);
+        for (var k = 0; k < WaveNav.tabs.length; k++) {
+          final l = WaveNav.tabs[k].label;
+          if (compact && k != i) {
+            expect(find.text(l), findsNothing);
+          } else {
+            final r = t.getRect(find.text(l));
+            expect(bar.contains(r.topLeft) && bar.contains(r.bottomRight), isTrue, reason: 'label $l clipped at tab $i');
           }
+          expect(t.getSemantics(find.byType(InkWell).at(k)).label, contains(l));
+        }
+        final inks = t.widgetList<InkWell>(find.byType(InkWell)).length;
+        expect(inks, 5);
+        for (final r in [for (final e in find.byType(InkWell).evaluate()) t.getRect(find.byWidget(e.widget))]) {
+          expect(r.height >= 48, isTrue);
+        }
+        if (compact) {
+          final ys = [for (var k = 0; k < 5; k++) t.getCenter(find.byIcon(i == k ? WaveNav.tabs[k].activeIcon : WaveNav.tabs[k].icon)).dy];
+          expect(ys.reduce((a, b) => a > b ? a : b) - ys.reduce((a, b) => a < b ? a : b) < 1.0, isTrue);
         }
       }
       await expectLater(
@@ -140,6 +151,7 @@ void main() {
         ),
       );
       await t.binding.setSurfaceSize(null);
+      sem.dispose();
     });
   }
 }
