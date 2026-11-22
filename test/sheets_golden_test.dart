@@ -109,4 +109,66 @@ void main() {
 
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/sheet_add_alert.png'));
   });
+
+  testWidgets('sheet_goal', (tester) async {
+    final db = PortfolioDb.openAt(':memory:');
+    db.upsert(Bag(
+      id: 'b1',
+      assetCode: 'GOLD_21',
+      weightGrams: Decimal.parse('50'),
+      paidEgpPerGram: Decimal.parse('3000'),
+      boughtAt: DateTime.utc(2026, 10, 1),
+    ));
+    tester.view.physicalSize = const Size(780, 1688);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        authProvider.overrideWith(_SignedIn.new),
+        portfolioDbProvider.overrideWith((ref) async => db),
+        spotProviderProvider.overrideWithValue(MockProvider(capturedAt: DateTime.utc(2026, 11, 22, 12))),
+      ],
+      child: _frame(const WalletHome()),
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('حدد هدفك'));
+    await tester.pumpAndSettle();
+
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/sheet_goal.png'));
+  });
+
+  testWidgets('sheet_sale', (tester) async {
+    final db = PortfolioDb.openAt(':memory:');
+    db.upsert(Bag(
+      id: 'b1',
+      assetCode: 'GOLD_21',
+      weightGrams: Decimal.parse('50'),
+      paidEgpPerGram: Decimal.parse('3000'),
+      makingPaidEgp: Decimal.parse('500'),
+      boughtAt: DateTime.utc(2026, 10, 1),
+      note: 'شبكة',
+    ));
+    tester.view.physicalSize = const Size(780, 1688);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        authProvider.overrideWith(_SignedIn.new),
+        portfolioDbProvider.overrideWith((ref) async => db),
+        spotProviderProvider.overrideWithValue(MockProvider(capturedAt: DateTime.utc(2026, 11, 22, 12))),
+      ],
+      child: _frame(const WalletHome()),
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.longPress(find.text('ذهب عيار 21').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('سجّل بيع'));
+    await tester.pumpAndSettle();
+
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/sheet_sale.png'));
+  });
 }

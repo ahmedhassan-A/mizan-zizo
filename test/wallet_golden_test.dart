@@ -60,6 +60,9 @@ void main() {
       boughtAt: DateTime.utc(2026, 9, 15),
     ));
     db.upsertGoal(Goal(id: 'g1', metal: 'GOLD', targetGrams: Decimal.parse('100'), name: 'جهاز'));
+    // لقطة أقدم من 7 أيام تُظهر بطاقة الملخص الأسبوعي (19.6) في الجولدن.
+    db.recordSnapshot(Decimal.parse('190000'),
+        now: DateTime.now().subtract(const Duration(days: 8)));
     db.applySale(
       Sale(
         id: 's1',

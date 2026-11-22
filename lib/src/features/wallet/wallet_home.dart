@@ -15,6 +15,7 @@ import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
 import '../widgets/mizan_widgets.dart';
 import 'wallet_goals_sales.dart';
+import 'weekly_summary_card.dart';
 
 const _engine = PortfolioEngine();
 
@@ -158,10 +159,17 @@ class _WalletBodyState extends ConsumerState<_WalletBody> {
     }
     final pnl = total - totalCost;
 
+    // لقطة يومية للملخص الأسبوعي (19.6): تخزين محلي صادق، بلا تاريخ مُصطنع.
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final db = await ref.read(portfolioDbProvider.future);
+      db.recordSnapshot(total);
+    });
+
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.all(MizanSpacing.x4).copyWith(bottom: 120),
       children: [
+        WeeklySummaryCard(currentTotal: total),
         // hero بارتفاع ثابت وأرقام جدولية (7.4 تشريح)
         Card(
           child: Container(

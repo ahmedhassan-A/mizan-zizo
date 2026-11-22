@@ -1,0 +1,108 @@
+import 'package:decimal/decimal.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../data/portfolio_providers.dart';
+import '../../data/settings.dart';
+import '../../theme/app_theme.dart';
+import '../../theme/tokens.dart';
+
+/// بطاقة الملخص الأسبوعي (19.6): قيمة الأسبوع وتغيره وجملة واحدة بلا نصائح.
+/// تظهر فقط عند وجود لقطة حقيقية أقدم من 7 أيام — لا تاريخ مُصطنع.
+/// تُخفى بالسحب ولا تتكرر في نفس الأسبوع (SharedPreferences).
+class WeeklySummaryCard extends ConsumerStatefulWidget {
+  const WeeklySummaryCard({super.key, required this.currentTotal});
+
+  final Decimal currentTotal;
+
+  @override
+  ConsumerState<WeeklySummaryCard> createState() => _WeeklySummaryCardState();
+}
+
+class _WeeklySummaryCardState extends ConsumerState<WeeklySummaryCard> {
+  static const _dismissedKey = 'weekly_summary_dismissed_week';
+  bool _dismissedThisWeek = false;
+
+  /// مفتاح أسبوع ISO تقريبي (سنة-رقم أسبوع) لتثبيت «لا تتكرر حتى الأسبوع التالي».
+  static String _weekKey(DateTime d) {
+    final thursday = d.toUtc().add(Duration(days: 3 - ((d.toUtc().weekday + 6) % 7)));
+    final firstThursday = DateTime.utc(thursday.year);
+    final week = 1 + (thursday.difference(firstThursday).inDays ~/ 7);
+    return '${thursday.year}-W$week';
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    SharedPreferences.getInstance().then((prefs) {
+      final dismissed = prefs.getString(_dismissedKey);
+      if (mounted) setState(() => _dismissedThisWeek = dismissed == _weekKey(DateTime.now()));
+    });
+  }
+
+  Future<void> _dismiss() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_dismissedKey, _weekKey(DateTime.now()));
+    if (mounted) setState(() => _dismissedThisWeek = true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_dismissedThisWeek) return const SizedBox.shrink();
+    final dbAsync = ref.watch(portfolioDbProvider);
+    final db = dbAsync.value;
+    if (db == null) return const SizedBox.shrink();
+    final old = db.oldestSnapshot();
+    if (old == null) return const SizedBox.shrink();
+
+    final p = context.palette;
+    final format = ref.watch(formatProvider);
+    final delta = widget.currentTotal - old.totalEgp;
+    final pct = old.totalEgp == Decimal.zero
+        ? null
+        : (delta / old.totalEgp).toDecimal(scaleOnInfinitePrecision: 28) * Decimal.fromInt(100);
+
+    return Dismissible(
+      key: const ValueKey('weekly-summary'),
+      direction: DismissDirection.horizontal,
+      onDismissed: (_) => _dismiss(),
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(MizanSpacing.x4),
+          child: Row(
+            children: [
+              Icon(Icons.calendar_view_week_outlined, size: 20, color: p.gold),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('ملخص أسبوعك',
+                        style: TextStyle(
+                            color: p.text, fontSize: MizanType.s14, fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 2),
+                    Text(
+                      pct == null
+                          ? 'قيمة محفظتك النهارده ${format.egp(widget.currentTotal)}'
+                          : 'قيمة محفظتك النهارده ${format.egp(widget.currentTotal)} — تغير الأسبوع '
+                              '${delta >= Decimal.zero ? '+' : '−'}${format.egp(delta.abs())}'
+                              ' (${delta >= Decimal.zero ? '+' : '−'}${format.number(pct.abs(), decimals: 1)}%)',
+                      style: TextStyle(color: p.muted, fontSize: MizanType.s12, height: 1.5),
+                    ),
+                  ],
+                ),
+              ),
+              if (pct != null)
+                Icon(
+                  delta >= Decimal.zero ? Icons.arrow_upward : Icons.arrow_downward,
+                  size: 18,
+                  color: delta >= Decimal.zero ? p.up : p.down,
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

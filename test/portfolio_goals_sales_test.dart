@@ -122,4 +122,22 @@ void main() {
       expect(db.loadSales(), isEmpty);
     });
   });
+
+  group('لقطات الملخص الأسبوعي', () {
+    test('لقطة واحدة في اليوم تتحدث عند التكرار', () {
+      final t0 = DateTime.utc(2026, 11, 22, 10);
+      db.recordSnapshot(Decimal.parse('100000'), now: t0);
+      db.recordSnapshot(Decimal.parse('101000'), now: t0.add(const Duration(hours: 3)));
+      final old = db.oldestSnapshot(minAge: Duration.zero, now: t0);
+      expect(old!.totalEgp, Decimal.parse('101000'));
+    });
+
+    test('الملخص لا يظهر قبل 7 أيام من أول لقطة', () {
+      final t0 = DateTime.utc(2026, 11, 22, 10);
+      db.recordSnapshot(Decimal.parse('100000'), now: t0.subtract(const Duration(days: 3)));
+      expect(db.oldestSnapshot(now: t0), isNull);
+      db.recordSnapshot(Decimal.parse('95000'), now: t0.subtract(const Duration(days: 8)));
+      expect(db.oldestSnapshot(now: t0)!.totalEgp, Decimal.parse('95000'));
+    });
+  });
 }

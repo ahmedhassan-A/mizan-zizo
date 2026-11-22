@@ -153,7 +153,14 @@ class PortfolioDb {
         )
       ''')
       ..execute(
-          'CREATE INDEX IF NOT EXISTS idx_sales_sold_at ON sales (sold_at)');
+          'CREATE INDEX IF NOT EXISTS idx_sales_sold_at ON sales (sold_at)')
+      ..execute('''
+        CREATE TABLE IF NOT EXISTS valuation_snapshots (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          captured_day TEXT NOT NULL UNIQUE,
+          total_egp TEXT NOT NULL CHECK (CAST(total_egp AS REAL) >= 0)
+        )
+      ''');
   }
 
   List<Bag> loadAll() => _db
@@ -301,6 +308,30 @@ class PortfolioDb {
       _db.execute('ROLLBACK');
       rethrow;
     }
+  }
+
+  // — لقطات قيمة المحفظة للملخص الأسبوعي (19.6) —
+  // لقطة واحدة في اليوم؛ لا تاريخ مُصطنع: الملخص لا يظهر قبل أسبوع من أول استعمال حقيقي.
+
+  /// يسجل لقطة اليوم (تحديث لو موجودة) بقيمة إجمالية محسوبة من أسعار اللحظة.
+  void recordSnapshot(Decimal totalEgp, {DateTime? now}) {
+    final day = (now ?? DateTime.now()).toUtc().toIso8601String().substring(0, 10);
+    _db.execute(
+      '''INSERT INTO valuation_snapshots (captured_day, total_egp) VALUES (?, ?)
+         ON CONFLICT(captured_day) DO UPDATE SET total_egp = excluded.total_egp''',
+      [day, totalEgp.toString()],
+    );
+  }
+
+  /// أقدم لقطة أقدم من [minAge] (افتراضيًّا 7 أيام) وإلا null.
+  ({String day, Decimal totalEgp})? oldestSnapshot({Duration minAge = const Duration(days: 7), DateTime? now}) {
+    final cutoff = (now ?? DateTime.now()).toUtc().subtract(minAge).toIso8601String().substring(0, 10);
+    final rows = _db.select(
+      'SELECT captured_day, total_egp FROM valuation_snapshots WHERE captured_day <= ? ORDER BY captured_day LIMIT 1',
+      [cutoff],
+    );
+    if (rows.isEmpty) return null;
+    return (day: rows.first['captured_day'] as String, totalEgp: Decimal.parse(rows.first['total_egp'] as String));
   }
 
   int get count => _db.select('SELECT COUNT(*) AS c FROM bags').first['c'] as int;
