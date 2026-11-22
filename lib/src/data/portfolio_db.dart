@@ -109,7 +109,24 @@ class PortfolioDb {
     return store;
   }
 
+  /// إصدار المخطط الحالي. كل تغيير لاحق يزيده ويضيف خطوة ترحيل في [_migrate] —
+  /// لا تُعاد كتابة CREATE TABLE فوق بيانات قائمة بلا ترحيل صريح.
+  static const int kSchemaVersion = 1;
+
+  /// الترحيل بين الإصدارات: user_version 0 (قاعدة قديمة بلا إصدار) تُعامل كـ1
+  /// لأن المخطط الحالي هو الإصدار الأول؛ الترقيات المستقبلية تُضاف هنا بخطوات
+  /// متسلسلة داخل معاملة حتى لا تبقى قاعدة بين إصدارين عند فشل منتصف الترحيل.
+  void _migrate() {
+    final v = _db.userVersion;
+    if (v > kSchemaVersion) {
+      throw StateError('إصدار قاعدة أحدث من التطبيق: $v > $kSchemaVersion');
+    }
+    // v == 0: إما قاعدة جديدة أو ما قبل الترقيم؛ المخطط الحالي هو 1.
+    _db.userVersion = kSchemaVersion;
+  }
+
   void _init() {
+    _migrate();
     _db
       ..execute('PRAGMA journal_mode=WAL')
       ..execute('PRAGMA foreign_keys=ON')
