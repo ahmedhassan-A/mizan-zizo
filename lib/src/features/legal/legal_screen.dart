@@ -40,11 +40,7 @@ class LegalScreen extends StatelessWidget {
                     'الأسعار استرشادية وقد تختلف عن أسعار المحلات.',
                     style: TextStyle(color: p.muted, fontSize: MizanType.s14, height: 1.7),
                   ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'أسعار العملات: Rates By ExchangeRate API.',
-                    style: TextStyle(color: p.faint, fontSize: MizanType.s12),
-                  ),
+
                 ],
               ),
             ),

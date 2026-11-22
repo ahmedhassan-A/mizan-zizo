@@ -44,7 +44,7 @@ class _AlertsHomeState extends ConsumerState<AlertsHome> {
                 const SizedBox(width: MizanSpacing.x2),
                 Expanded(
                   child: Text(
-                    'الإشعارات البعيدة لسه مش موصولة (محتاجة خدمة دفع تُجهز بموافقة المالك) — التنبيهات بتتحفظ وتتقيم جوه التطبيق دلوقتي',
+                    'إشعارات الجهاز لسه مش موصولة — خدمة التوصيل لم تُجهز بعد. التنبيهات بتتحفظ وتتقيم جوه التطبيق دلوقتي',
                     style: TextStyle(color: p.muted, fontSize: MizanType.s12),
                   ),
                 ),

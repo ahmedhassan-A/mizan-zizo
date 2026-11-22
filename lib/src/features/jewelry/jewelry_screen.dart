@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/assets/catalog.dart';
 import '../../core/money/money.dart';
 import '../../data/pricing_service.dart';
+import '../../pricing/models.dart';
 import '../../data/settings.dart';
 import '../../engines/jewelry_engine.dart';
 import '../../theme/app_theme.dart';
@@ -38,6 +39,7 @@ class _JewelryScreenState extends ConsumerState<JewelryScreen> {
   @override
   Widget build(BuildContext context) {
     final board = ref.watch(priceBoardProvider);
+    final demoBoard = board.value?.stamp == SourceStamp.demo;
     final format = ref.watch(formatProvider);
     final p = context.palette;
 
@@ -112,22 +114,23 @@ class _JewelryScreenState extends ConsumerState<JewelryScreen> {
                         ],
                       ),
                       const SizedBox(height: MizanSpacing.x2),
-                      Row(
+                      Wrap(
+                        spacing: MizanSpacing.x2,
+                        runSpacing: MizanSpacing.x1,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           ChoiceChip(
                             label: const Text('جنيه/جرام'),
                             selected: _mode == MakingMode.perGram,
                             onSelected: (_) => setState(() => _mode = MakingMode.perGram),
                           ),
-                          const SizedBox(width: MizanSpacing.x2),
                           ChoiceChip(
                             label: const Text('نسبة %'),
                             selected: _mode == MakingMode.percent,
                             onSelected: (_) => setState(() => _mode = MakingMode.percent),
                           ),
-                          const Spacer(),
                           FilterChip(
-                            label: const Text('ضريبة 14%'),
+                            label: const Text('ضريبة تقديرية 14%'),
                             selected: _vatOn,
                             onSelected: (v) => setState(() => _vatOn = v),
                           ),
@@ -161,7 +164,7 @@ class _JewelryScreenState extends ConsumerState<JewelryScreen> {
                     children: [
                       _line('قيمة الذهب الخام', format.egp(inv.rawGoldEgp), p),
                       _line('المصنعية', format.egp(inv.makingEgp), p),
-                      _line('الضريبة (على المصنعية فقط)', format.egp(inv.vatEgp), p),
+                      _line('ضريبة تقديرية على المصنعية (نسبة تدخلها انت — مش قاعدة قانونية مؤكدة)', format.egp(inv.vatEgp), p),
                       Divider(color: p.hairline),
                       Row(
                         children: [
@@ -173,6 +176,8 @@ class _JewelryScreenState extends ConsumerState<JewelryScreen> {
                           const SizedBox(width: 6),
                           const EstimatedTag(),
                           const Spacer(),
+                          if (demoBoard)
+                            Text('تجريبي', style: TextStyle(color: p.faint, fontSize: MizanType.s12)),
                           Text(format.egp(inv.buyTotalEgp),
                               textDirection: TextDirection.ltr,
                               style: TextStyle(
@@ -253,8 +258,13 @@ class _JewelryScreenState extends ConsumerState<JewelryScreen> {
       padding: const EdgeInsets.symmetric(vertical: MizanSpacing.x1),
       child: Row(
         children: [
-          Text(label, style: TextStyle(color: p.muted, fontSize: MizanType.s14)),
-          const Spacer(),
+          Flexible(
+            child: Text(label,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: p.muted, fontSize: MizanType.s14)),
+          ),
+          const SizedBox(width: MizanSpacing.x2),
           Text(value,
               textDirection: TextDirection.ltr,
               style: TextStyle(color: p.text, fontFeatures: const [FontFeature.tabularFigures()])),
