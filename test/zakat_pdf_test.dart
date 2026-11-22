@@ -104,6 +104,11 @@ void main() {
       expect(text, contains('تقديري'));
       expect(text, contains('لقطة الأسعار'));
     }
+    // الحول: التنبيه ظاهر في كل تقرير وفي بطاقة المشاركة، لا في تنويه الفتوى العام وحده.
+    for (final d in [data(), data(inp: below)]) {
+      expect(d.allText.join('\n'), contains(kZakatHawlNote));
+    }
+    expect(zakatShareLines(engineResult(below), showWealth: true, showBags: true, format: format, date: date), contains(kZakatHawlNote));
     final belowText = data(inp: below).allText.join('\n');
     expect(belowText, contains('لا زكاة مستحقة — المال دون النصاب'));
     expect(belowText, isNot(contains('الزكاة المستحقة (٢٫٥٪)')));

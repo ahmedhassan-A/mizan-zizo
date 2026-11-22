@@ -40,7 +40,8 @@ void main() {
     expect(lines.any((l) => l.contains('ذهب خالص')), isFalse);
     expect(lines.any((l) => l.contains('النصاب')), isTrue);
     expect(lines.any((l) => l.contains('الزكاة المستحقة')), isTrue);
-    expect(lines.last, 'التاريخ: 2026/11/22');
+    expect(lines[lines.length - 2], 'التاريخ: 2026/11/22');
+    expect(lines.last, contains('الحول'));
   });
 
   test('إخفاء المال وإظهار الباقات', () {
@@ -55,7 +56,7 @@ void main() {
   test('إخفاء الاثنين يبقي المستحق والنصاب والتاريخ فقط', () {
     final lines = zakatShareLines(sample(reached: true),
         showWealth: false, showBags: false, format: format, date: date);
-    expect(lines.length, 3);
+    expect(lines.length, 4); // المستحق والنصاب والتاريخ + تنبيه الحول
   });
 
   test('دون النصاب: جملة عدم الاستحقاق لا رقم زكاة', () {

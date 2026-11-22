@@ -14,7 +14,7 @@ import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
 import '../widgets/mizan_widgets.dart';
 import 'zakat_history.dart';
-import 'zakat_pdf.dart' show kZakatExcludedNote;
+import 'zakat_pdf.dart' show kZakatExcludedNote, kZakatHawlNote;
 import 'zakat_pdf_sheet.dart';
 import 'zakat_share.dart';
 
@@ -132,7 +132,7 @@ class _ZakatScreenState extends ConsumerState<ZakatScreen> {
                       const SizedBox(height: MizanSpacing.x2),
                       // الأساس الشرعي ظاهر دائمًا بلا طي (7.6).
                       Text(
-                        'النصاب = 85 جرام ذهب خالص (عيار 24) بحساب سعر النهارده، والعيارات تُحسب بخالصها (الوزن × العيار ÷ 24). الأساس على نصي إسلام ويب (فتويا 514738 و205648). الخلاف موثق: موقع ابن باز يذكر 92 جرامًا، وورد الرقمان في نصوص ابن عثيمين. للاسترشاد، راجع جهة الفتوى.',
+                        'النصاب = 85 جرام ذهب خالص (عيار 24) بحساب سعر النهارده، والعيارات تُحسب بخالصها (الوزن × العيار ÷ 24). الذهب والنقد يتضموا في وعاء واحد نصابه قيمة 85 جرام ذهب. وفي مصادر منها ابن باز وابن عثيمين وإسلام ويب قول تاني: الأقل من نصابي الذهب والفضة، والحاسبة مش بتاخد بيه. الأساس على نصي إسلام ويب (فتويا 514738 و205648). الخلاف موثق: موقع ابن باز يذكر 92 جرامًا، وورد الرقمان في نصوص ابن عثيمين. $kZakatHawlNote للاسترشاد، راجع جهة الفتوى.',
                         style: TextStyle(color: p.faint, fontSize: MizanType.s12, height: 1.6),
                       ),
                       StampBadge(stamp: b.stamp, capturedAt: b.capturedAt),
