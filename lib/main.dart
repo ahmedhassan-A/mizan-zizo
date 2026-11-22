@@ -5,7 +5,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'src/app.dart';
 import 'src/data/auth_gateway.dart';
 import 'src/data/auth_state.dart';
+import 'src/data/pricing_service.dart';
 import 'src/data/supabase_config.dart';
+import 'src/pricing/live_provider.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -15,7 +17,11 @@ Future<void> main() async {
     gateway = SupabaseAuthGateway(Supabase.instance.client);
   }
   runApp(ProviderScope(
-    overrides: [authGatewayProvider.overrideWithValue(gateway)],
+    overrides: [
+      authGatewayProvider.overrideWithValue(gateway),
+      spotProviderProvider.overrideWithValue(
+          LiveWithCacheProvider(live: LiveSpotProvider(), cache: PrefsSpotCache())),
+    ],
     child: const MizanApp(),
   ));
 }
