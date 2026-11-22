@@ -58,3 +58,6 @@ trustedRange) والتنفيذ الحالي `EmptyPriceHistory` يرجع «لا 
 كل لقطة تقييم محفظة تحمل ختم مصدر اللوحة وقتها (demo/global/local)؛ المقارنة
 الأسبوعية تقارن فقط لقطات من نفس الختم حتى لا تختلط بيانات تجريبية بتاريخ حقيقي،
 وسطر التغير موسوم «تقديري مش عائد» لأن الإضافة والبيع يحركان القيمة بلا عائد.
+
+## CI workflow
+The GitHub Actions workflow is stored as docs/ci.workflow.yml.disabled and is not active. Move it to .github/workflows/ci.yml to enable it (needs a token with workflow scope; Actions minutes were not authorized).
