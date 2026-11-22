@@ -1,0 +1,160 @@
+import 'dart:io';
+
+import 'package:decimal/decimal.dart';
+import 'package:flutter/services.dart' as services;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:mizan/src/data/price_history.dart';
+import 'package:mizan/src/engines/compare_engine.dart';
+import 'package:mizan/src/features/compare/compare_screen.dart';
+import 'package:mizan/src/pricing/models.dart';
+import 'package:mizan/src/theme/app_theme.dart';
+import 'package:riverpod/misc.dart' show Override;
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// مصدر تاريخ تجريبي للاختبار: لقطتان موثوقتان موسومتان demo فقط.
+class _FakeHistory implements PriceHistorySource {
+  final _rows = <String, DatedPrice>{
+    '2026-11-01': DatedPrice(
+      date: DateTime.utc(2026, 11, 1),
+      priceEgpPerGram: Decimal.parse('3000'),
+      stamp: SourceStamp.demo,
+      capturedAt: DateTime.utc(2026, 11, 1, 12),
+    ),
+    '2026-11-20': DatedPrice(
+      date: DateTime.utc(2026, 11, 20),
+      priceEgpPerGram: Decimal.parse('3300'),
+      stamp: SourceStamp.demo,
+      capturedAt: DateTime.utc(2026, 11, 20, 12),
+    ),
+  };
+
+  String _key(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  @override
+  Future<DatedPrice?> priceOn(String assetCode, DateTime date) async => _rows[_key(date)];
+
+  @override
+  Future<(DateTime, DateTime)?> trustedRange(String assetCode) async =>
+      (DateTime.utc(2026, 11, 1), DateTime.utc(2026, 11, 20));
+}
+
+class _Unlocked extends CompareUnlockController {
+  @override
+  bool build() => true;
+}
+
+Future<void> _fonts() async {
+  final loader = services.FontLoader('IBMPlexSansArabic');
+  loader.addFont(File('assets/fonts/IBMPlexSansArabic-Regular.ttf')
+      .readAsBytes()
+      .then((b) => b.buffer.asByteData()));
+  await loader.load();
+  final icons = services.FontLoader('MaterialIcons')
+    ..addFont(File('/tmp/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf')
+        .readAsBytes()
+        .then((b) => b.buffer.asByteData()));
+  await icons.load();
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  SharedPreferences.setMockInitialValues(<String, Object>{});
+  setUp(() async => _fonts());
+
+  group('محرك المقارنة', () {
+    test('فرق صاعد: جنيه ونسبة وأثر وزن', () {
+      final r = comparePrices(
+        startPrice: Decimal.parse('3000'),
+        endPrice: Decimal.parse('3300'),
+        weightGrams: Decimal.parse('10'),
+      );
+      expect(r.rose, isTrue);
+      expect(r.diffEgp, Decimal.parse('300'));
+      expect(r.changePct, Decimal.parse('10'));
+      expect(r.weightEffectEgp, Decimal.parse('3000'));
+    });
+
+    test('فرق هابط سالب', () {
+      final r = comparePrices(
+        startPrice: Decimal.parse('3300'),
+        endPrice: Decimal.parse('3000'),
+      );
+      expect(r.rose, isFalse);
+      expect(r.diffEgp, Decimal.parse('-300'));
+      expect(r.weightEffectEgp, isNull);
+    });
+
+    test('سعر بداية صفر: لا نسبة', () {
+      final r = comparePrices(startPrice: Decimal.zero, endPrice: Decimal.one);
+      expect(r.changePct, isNull);
+    });
+  });
+
+  Widget wrap(Widget child, {List<Override> overrides = const []}) {
+    return ProviderScope(
+      overrides: overrides,
+      child: MaterialApp(
+        theme: MizanTheme.dark(),
+        locale: const Locale('ar'),
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        supportedLocales: const [Locale('ar')],
+        home: child,
+      ),
+    );
+  }
+
+  testWidgets('الحالة المقفلة: وصف + زر إعلان يشرح عدم الربط بصدق بلا مشاهدة مفبركة', (tester) async {
+    tester.view.physicalSize = const Size(780, 1688);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(wrap(const CompareScreen()));
+    await tester.pumpAndSettle();
+    expect(find.text('افتحها بمشاهدة إعلان'), findsOneWidget);
+    expect(find.textContaining('ماضٍ مش توقع'), findsOneWidget);
+    await expectLater(find.byType(CompareScreen), matchesGoldenFile('goldens/compare_locked.png'));
+
+    await tester.tap(find.text('افتحها بمشاهدة إعلان'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('الإعلانات لسه مش مربوطة'), findsOneWidget);
+    // لا فتح وهمي: الأداة ما زالت مقفلة بعد إغلاق الحوار.
+    await tester.tap(find.text('تمام'));
+    await tester.pumpAndSettle();
+    expect(find.text('قارن'), findsNothing);
+  });
+
+  testWidgets('تاريخ بلا لقطة موثوقة يُرفض برسالة واضحة بلا تقريب صامت', (tester) async {
+    await tester.pumpWidget(wrap(const CompareScreen(), overrides: [
+      compareUnlockProvider.overrideWith(_Unlocked.new),
+      priceHistoryProvider.overrideWithValue(_FakeHistory()),
+    ]));
+    await tester.pumpAndSettle();
+
+    final state = tester.state(find.byType(CompareScreen)) as dynamic;
+    state.debugSetDates(DateTime.utc(2026, 11, 1), DateTime.utc(2026, 11, 15)); // الثاني بلا لقطة
+    await tester.pump();
+    await tester.tap(find.text('قارن'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('مفيش بيانات للتاريخ'), findsOneWidget);
+    expect(find.textContaining('ماضٍ مش توقع'), findsOneWidget);
+  });
+
+  testWidgets('نتيجة مكتملة: السعران بختميهما والفرق بسهم واتجاه', (tester) async {
+    await tester.pumpWidget(wrap(const CompareScreen(), overrides: [
+      compareUnlockProvider.overrideWith(_Unlocked.new),
+      priceHistoryProvider.overrideWithValue(_FakeHistory()),
+    ]));
+    await tester.pumpAndSettle();
+
+    final state = tester.state(find.byType(CompareScreen)) as dynamic;
+    state.debugSetDates(DateTime.utc(2026, 11, 1), DateTime.utc(2026, 11, 20));
+    await tester.pump();
+    await tester.tap(find.text('قارن'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('+300'), findsOneWidget);
+    expect(find.byIcon(Icons.arrow_upward), findsOneWidget);
+    // كل سعر يحمل ختم مصدره (demo هنا).
+    expect(find.textContaining('بيانات تجريبية'), findsWidgets);
+  });
+}

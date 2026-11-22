@@ -7,6 +7,7 @@ import 'data/lock_state.dart';
 import 'data/settings.dart';
 import 'features/alerts/alerts_screen.dart';
 import 'features/auth/lock_screen.dart';
+import 'features/compare/compare_screen.dart';
 import 'features/auth/login_screen.dart';
 import 'features/home/home_screen.dart';
 import 'features/jewelry/jewelry_screen.dart';
@@ -130,6 +131,7 @@ final _routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(path: '/prices/:asset', builder: (c, s) => AssetScreen(code: s.pathParameters['asset']!)),
       GoRoute(path: '/zakat', builder: (c, s) => const ZakatScreen()),
+      GoRoute(path: '/compare', builder: (c, s) => const CompareScreen()),
       GoRoute(path: '/jewelry', builder: (c, s) => const JewelryScreen()),
       GoRoute(path: '/login', builder: (c, s) => const LoginScreen()),
       GoRoute(path: '/register', builder: (c, s) => const LoginScreen(startRegister: true)),

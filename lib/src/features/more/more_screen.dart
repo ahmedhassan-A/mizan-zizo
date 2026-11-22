@@ -25,6 +25,7 @@ class MoreScreen extends ConsumerWidget {
           children: [
             _tile(context, Icons.calculate_outlined, 'حاسبة الزكاة', () => context.push('/zakat')),
             _tile(context, Icons.diamond_outlined, 'حاسبة المشغولات', () => context.push('/jewelry')),
+            _tile(context, Icons.compare_arrows, 'قارن بين تاريخين', () => context.push('/compare')),
           ],
         ),
         const SizedBox(height: MizanSpacing.x3),
