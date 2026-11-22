@@ -1,3 +1,4 @@
+import 'support/flutter_paths.dart';
 import 'dart:io';
 
 import 'package:decimal/decimal.dart';
@@ -52,7 +53,7 @@ Future<void> _fonts() async {
       .then((b) => b.buffer.asByteData()));
   await loader.load();
   final icons = services.FontLoader('MaterialIcons')
-    ..addFont(File('/tmp/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf')
+    ..addFont(File(materialIconsPath())
         .readAsBytes()
         .then((b) => b.buffer.asByteData()));
   await icons.load();

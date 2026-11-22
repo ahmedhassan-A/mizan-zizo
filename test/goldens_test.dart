@@ -1,3 +1,4 @@
+import 'support/flutter_paths.dart';
 import 'dart:io';
 
 import 'package:flutter/services.dart' as services;
@@ -29,7 +30,7 @@ Future<void> _loadArabicFonts() async {
   }
   await loader.load();
   for (final entry in {
-    'MaterialIcons': '/tmp/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+    'MaterialIcons': materialIconsPath(),
   }.entries) {
     final loader = services.FontLoader(entry.key)
       ..addFont(File(entry.value).readAsBytes().then((bytes) => bytes.buffer.asByteData()));
