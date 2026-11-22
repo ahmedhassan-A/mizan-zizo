@@ -20,57 +20,72 @@ void main() {
     cashEgp: Decimal.parse('50000'),
   );
 
-  ZakatResult result({required bool reached}) => ZakatResult(
-        gold: ZakatBagResult(
-            pureGrams: Decimal.parse('96.5'),
-            nisabGrams: Decimal.parse('85'),
-            reached: true,
-            valueEgp: Decimal.parse('400000')),
-        silver: ZakatBagResult(
-            pureGrams: Decimal.parse('185'),
-            nisabGrams: Decimal.parse('595'),
-            reached: false,
-            valueEgp: Decimal.parse('9000')),
-        cashValueEgp: Decimal.parse('50000'),
-        cashNisabEgp: Decimal.parse('340000'),
-        cashReached: false,
-        totalWealthEgp: Decimal.parse('459000'),
-        zakatableEgp: Decimal.parse('400000'),
-        dueEgp: reached ? Decimal.parse('10000') : Decimal.zero,
-        reached: reached,
-        nisabValueEgp: Decimal.parse('340000'),
+  final gold24 = Decimal.parse('4000');
+  final goldPrices = {
+    24: Decimal.parse('4000'),
+    21: Decimal.parse('3500'),
+    18: Decimal.parse('3000'),
+    14: Decimal.parse('2300'),
+  };
+  final silverPrices = {
+    999: Decimal.parse('50'),
+    925: Decimal.parse('46'),
+    800: Decimal.parse('40'),
+  };
+
+  /// النتيجة دائمًا من المحرك الفعلي وليست كائنًا مركبًا يدويًّا.
+  ZakatResult engineResult(ZakatInputs inp) => ZakatEngine().compute(inp,
+      gold24GramPriceEgp: gold24,
+      goldGramPriceByKarat: goldPrices,
+      silverGramPriceByPurity: silverPrices);
+
+  ZakatInputs scaled(Decimal k) => ZakatInputs(
+        goldGramsByKarat: {21: Decimal.parse('100') * k, 18: Decimal.parse('10.5') * k},
+        silverGramsByPurity: {925: Decimal.parse('200') * k},
+        cashEgp: Decimal.parse('50000') * k,
       );
 
-  ZakatReportData data({required bool reached, ZakatInputs? inp}) => buildZakatReportData(
+  ZakatReportData data({ZakatInputs? inp}) => buildZakatReportData(
         inputs: inp ?? inputs,
-        result: result(reached: reached),
+        result: engineResult(inp ?? inputs),
         format: format,
         stamp: SourceStamp.demo,
         capturedAt: captured,
         date: date,
       );
 
-  test('أرقام التقرير تطابق النتيجة والمدخلات حرفيًّا', () {
-    final text = data(reached: true).allText.join('\n');
+  test('اتساق المدخلات والنتيجة: الخالص والقيمة من المعادلة المستقلة لا من نص مطبوع', () {
+    final r = engineResult(inputs);
+    // اشتقاق مستقل بالصيغة المعتمدة: الوزن × العيار ÷ 24.
+    final pure = Decimal.parse('100') * Decimal.fromInt(21) / Decimal.fromInt(24) +
+        Decimal.parse('10.5') * Decimal.fromInt(18) / Decimal.fromInt(24);
+    expect(r.gold.pureGrams, pure.toDecimal(scaleOnInfinitePrecision: 28));
+    expect(r.gold.pureGrams, Decimal.parse('95.375'));
+    expect(r.gold.valueEgp, Decimal.parse('381500'));
+    expect(r.silver.pureGrams, Decimal.parse('185'));
+    expect(r.reached, isTrue);
+    expect(r.dueEgp, r.zakatableEgp * Decimal.parse('0.025'));
+
+    final text = data().allText.join('\n');
     expect(text, contains('ذهب عيار 21: 100.00 جم'));
     expect(text, contains('ذهب عيار 18: 10.50 جم'));
     expect(text, contains('فضة نقاء 925: 200.00 جم'));
     expect(text, contains('نقد: 50,000 ج'));
-    expect(text, contains('ذهب خالص: 96.50 جم (400,000 ج)'));
-    expect(text, contains('إجمالي المال: 459,000 ج'));
-    expect(text, contains('قيمة النصاب: 340,000 ج'));
-    expect(text, contains('المال الخاضع للزكاة: 400,000 ج'));
-    expect(text, contains('الزكاة المستحقة (٢٫٥٪): 10,000 ج'));
+    expect(text, contains('ذهب خالص: ${format.number(r.gold.pureGrams, decimals: 2)} جم (${format.egp(r.gold.valueEgp)})'));
+    expect(text, contains(format.egp(r.totalWealthEgp)));
+    expect(text, contains(format.egp(r.nisabValueEgp)));
+    expect(text, contains(format.egp(r.zakatableEgp)));
+    expect(text, contains(format.egp(r.dueEgp)));
     expect(text, contains('تاريخ التقرير: 2026/11/22'));
-    expect(text, contains('لقطة الأسعار: بيانات تجريبية — 2026/11/22 12:30'));
+    expect(text, contains('لقطة الأسعار: بيانات تجريبية — 2026/11/22، الساعة 12:30'));
+    // لا رقم من نتيجة مخالفة للمدخلات: 96.50 كان من كائن مركب يدويًّا.
+    expect(text, isNot(contains('96.50')));
   });
 
   test('الأساس الشرعي والتنويه والختم في كل تقرير: بلغ النصاب أو لا أو بلا مدخلات', () {
-    for (final d in [
-      data(reached: true),
-      data(reached: false),
-      data(reached: false, inp: const ZakatInputs()),
-    ]) {
+    final below = scaled(Decimal.parse('0.5'));
+    expect(engineResult(below).reached, isFalse);
+    for (final d in [data(), data(inp: below), data(inp: const ZakatInputs())]) {
       final text = d.allText.join('\n');
       expect(text, contains('إسلام ويب'));
       expect(text, contains('514738'));
@@ -80,13 +95,14 @@ void main() {
       expect(text, contains('تقديري'));
       expect(text, contains('لقطة الأسعار'));
     }
-    expect(data(reached: false).allText.join('\n'), contains('لا زكاة مستحقة — المال دون النصاب'));
-    expect(data(reached: false).allText.join('\n'), isNot(contains('الزكاة المستحقة (٢٫٥٪)')));
+    final belowText = data(inp: below).allText.join('\n');
+    expect(belowText, contains('لا زكاة مستحقة — المال دون النصاب'));
+    expect(belowText, isNot(contains('الزكاة المستحقة (٢٫٥٪)')));
   });
 
   test('توليد PDF: ملف صالح بصفحة A4 واحدة بالخط المرفق', () async {
     final bytes = await buildZakatPdf(
-      data(reached: true),
+      data(),
       loadFont: () async => File('assets/fonts/IBMPlexSansArabic-Regular.ttf')
           .readAsBytes()
           .then((b) => b.buffer.asByteData()),
@@ -101,12 +117,12 @@ void main() {
     expect(info.stdout.toString(), contains('A4'));
     // النص قابل للاستخراج من الملف نفسه (ليس صورة).
     final txt = await Process.run('pdftotext', ['/tmp/zakat_report_sample.pdf', '-']);
-    expect(txt.stdout.toString().replaceAll(RegExp(r'\s+'), ''), contains('459,000'));
+    expect(txt.stdout.toString().replaceAll(RegExp(r'\s+'), ''), contains('440,700'));
   });
 
   test('خطأ توليد: خط ناقص يرمي استثناء ولا يرجع ملفًا فارغًا', () async {
     expect(
-      () => buildZakatPdf(data(reached: true), loadFont: () async => throw const FormatException('font')),
+      () => buildZakatPdf(data(), loadFont: () async => throw const FormatException('font')),
       throwsA(isA<FormatException>()),
     );
   });

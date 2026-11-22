@@ -75,7 +75,7 @@ String _fmtDate(DateTime d) =>
     '${d.year}/${d.month.toString().padLeft(2, '0')}/${d.day.toString().padLeft(2, '0')}';
 
 String _fmtTime(DateTime d) =>
-    '${_fmtDate(d)} ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+    '${_fmtDate(d)}، الساعة ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 
 /// يبني محتوى التقرير من المدخلات والنتيجة ولقطة الأسعار (19.8).
 ZakatReportData buildZakatReportData({
