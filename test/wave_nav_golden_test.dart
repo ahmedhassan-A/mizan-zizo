@@ -34,8 +34,9 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() async => _fonts());
 
-  Widget host(int index, {bool reduce = false, int unread = 0}) => MediaQuery(
-    data: MediaQueryData(size: const Size(390, 100), disableAnimations: reduce),
+  Widget host(int index, {bool reduce = false, int unread = 0, double width = 390, double scale = 1}) =>
+      MediaQuery(
+    data: MediaQueryData(size: Size(width, 100), disableAnimations: reduce, textScaler: TextScaler.linear(scale)),
     child: MaterialApp(
       theme: MizanTheme.dark(),
       debugShowCheckedModeBanner: false,
@@ -108,4 +109,37 @@ void main() {
     }
     await t.binding.setSurfaceSize(null);
   });
+
+  // عرض ضيق (320) وخط كبير (1.5x و2x): لا overflow ولا قص، والتبويبات الخمسة كلها ظاهرة.
+  for (final c in [(320.0, 1.0), (320.0, 2.0), (360.0, 1.5)]) {
+    testWidgets('wave nav narrow ${c.$1} scale ${c.$2}', (t) async {
+      await t.binding.setSurfaceSize(Size(c.$1, 100));
+      for (var i = 0; i < 5; i++) {
+        await t.pumpWidget(host(i, unread: 12, width: c.$1, scale: c.$2));
+        await t.pumpAndSettle();
+        expect(t.takeException(), isNull, reason: 'overflow at tab $i');
+        final bar = t.getRect(find.byKey(const ValueKey('nav')));
+        final labels = [
+          for (final l in WaveNav.tabs) t.getRect(find.text(l.label)),
+        ];
+        for (var a = 0; a < labels.length; a++) {
+          expect(bar.contains(labels[a].center), isTrue);
+          for (var b = a + 1; b < labels.length; b++) {
+            expect(
+              labels[a].overlaps(labels[b].deflate(0.5)),
+              isFalse,
+              reason: 'labels $a/$b overlap at tab $i',
+            );
+          }
+        }
+      }
+      await expectLater(
+        find.byKey(const ValueKey('nav')),
+        matchesGoldenFile(
+          'goldens/wave_nav_narrow_${c.$1.toInt()}_x${c.$2}.png',
+        ),
+      );
+      await t.binding.setSurfaceSize(null);
+    });
+  }
 }

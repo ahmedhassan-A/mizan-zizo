@@ -42,72 +42,84 @@ class WaveNav extends StatelessWidget {
   Widget build(BuildContext context) {
     final reduceMotion =
         MediaQuery.maybeOf(context)?.disableAnimations ?? false;
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          MizanSpacing.x4,
-          0,
-          MizanSpacing.x4,
-          MizanSpacing.x2,
+    final mq = MediaQuery.maybeOf(context);
+    // نص الشريط لا يتجاوز 1.3x: الشريط والقوس بحجم ثابت، والأكبر يقرأه قارئ الشاشة عبر Semantics.
+    return MediaQuery(
+      data: (mq ?? const MediaQueryData()).copyWith(
+        textScaler: (mq?.textScaler ?? TextScaler.noScaling).clamp(
+          maxScaleFactor: 1.3,
         ),
-        child: Container(
-          height: 64,
-          decoration: BoxDecoration(
-            color: const Color(0xFF12151A), // داكن في الثيمين (3.2)
-            borderRadius: BorderRadius.circular(MizanRadii.pill),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x66000000),
-                blurRadius: 16,
-                offset: Offset(0, 6),
-              ),
-            ],
+      ),
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            MizanSpacing.x4,
+            0,
+            MizanSpacing.x4,
+            MizanSpacing.x2,
           ),
-          clipBehavior: Clip.antiAlias,
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final tabWidth =
-                  (constraints.maxWidth - 2 * endInset) / tabs.length;
-              return Stack(
-                children: [
-                  // التلّة الذهبية المنزلقة تحت التبويب النشط.
-                  AnimatedPositioned(
-                    duration: reduceMotion ? Duration.zero : MizanMotion.base,
-                    curve: MizanMotion.ease,
-                    right:
-                        endInset + tabWidth * currentIndex, // RTL: الأول يمينًا
-                    bottom: 0,
-                    width: tabWidth,
-                    height: 64,
-                    child: IgnorePointer(
-                      child: CustomPaint(
-                        painter: _BumpPainter(color: MizanPalette.dark.navGold),
+          child: Container(
+            height: 64,
+            decoration: BoxDecoration(
+              color: const Color(0xFF12151A), // داكن في الثيمين (3.2)
+              borderRadius: BorderRadius.circular(MizanRadii.pill),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x66000000),
+                  blurRadius: 16,
+                  offset: Offset(0, 6),
+                ),
+              ],
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final tabWidth =
+                    (constraints.maxWidth - 2 * endInset) / tabs.length;
+                return Stack(
+                  children: [
+                    // التلّة الذهبية المنزلقة تحت التبويب النشط.
+                    AnimatedPositioned(
+                      duration: reduceMotion ? Duration.zero : MizanMotion.base,
+                      curve: MizanMotion.ease,
+                      right:
+                          endInset +
+                          tabWidth * currentIndex, // RTL: الأول يمينًا
+                      bottom: 0,
+                      width: tabWidth,
+                      height: 64,
+                      child: IgnorePointer(
+                        child: CustomPaint(
+                          painter: _BumpPainter(
+                            color: MizanPalette.dark.navGold,
+                          ),
+                        ),
                       ),
                     ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: endInset),
-                    child: Row(
-                      children: [
-                        for (var i = 0; i < tabs.length; i++)
-                          Expanded(
-                            child: _WaveTab(
-                              icon: i == currentIndex
-                                  ? tabs[i].activeIcon
-                                  : tabs[i].icon,
-                              label: tabs[i].label,
-                              active: i == currentIndex,
-                              badgeCount: i == 3 ? unreadAlerts : 0,
-                              reduceMotion: reduceMotion,
-                              onTap: () => onTap(i),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: endInset),
+                      child: Row(
+                        children: [
+                          for (var i = 0; i < tabs.length; i++)
+                            Expanded(
+                              child: _WaveTab(
+                                icon: i == currentIndex
+                                    ? tabs[i].activeIcon
+                                    : tabs[i].icon,
+                                label: tabs[i].label,
+                                active: i == currentIndex,
+                                badgeCount: i == 3 ? unreadAlerts : 0,
+                                reduceMotion: reduceMotion,
+                                onTap: () => onTap(i),
+                              ),
                             ),
-                          ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                ],
-              );
-            },
+                  ],
+                );
+              },
+            ),
           ),
         ),
       ),
@@ -190,9 +202,13 @@ class _WaveTab extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 2),
-              Text(
-                label,
-                style: TextStyle(color: color, fontSize: 12, height: 1.2),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  style: TextStyle(color: color, fontSize: 12, height: 1.2),
+                ),
               ),
             ],
           ),
@@ -221,8 +237,8 @@ class _BumpPainter extends CustomPainter {
     final contour = Path()
       ..moveTo(-far, base)
       ..lineTo(c - half, base)
-      ..cubicTo(c - half * 0.5, base, c - half * 0.72, top, c, top)
-      ..cubicTo(c + half * 0.72, top, c + half * 0.5, base, c + half, base)
+      ..cubicTo(c - half * 0.5, base, c - half * 0.8, top, c, top)
+      ..cubicTo(c + half * 0.8, top, c + half * 0.5, base, c + half, base)
       ..lineTo(far, base);
 
     final fill = Path.from(contour)
