@@ -3,20 +3,54 @@ import 'dart:convert';
 import 'package:decimal/decimal.dart';
 import 'package:sqlite3/sqlite3.dart';
 
-/// واجهة المخزن البعيد (سوبا بيز لاحقًا). كل عملية تخص المالك الحالي فقط؛
-/// عزل الصفوف بين الحسابات تفرضه سياسات RLS في الخادم، لا هذا الكود.
-/// الصفوف بأسماء أعمدة الخادم: الأعداد العشرية نصوص، الأزمنة ISO، المنطقي bool،
-/// وتقرير الزكاة كائن JSON.
+/// صف بعيد كما يرجعه الخادم، مع نسخته (rev) التي يحددها الخادم وحده.
+class RemoteRow {
+  RemoteRow(this.rev, this.data);
+  final int rev;
+  final Map<String, Object?> data;
+}
+
+/// لقطة واحدة متسقة من الخادم: كل جدول + شواهد الحذف الدائمة. `complete` يجب أن تكون true
+/// وإلا تُرفض اللقطة كاملة (غياب صف في لقطة ناقصة ليس حذفًا).
+class RemoteSnapshot {
+  RemoteSnapshot({required this.rows, required this.tombstones, this.complete = true});
+
+  /// جدول ← معرف ← صف.
+  final Map<String, Map<String, RemoteRow>> rows;
+
+  /// جدول ← معرف ← rev الحذف.
+  final Map<String, Map<String, int>> tombstones;
+  final bool complete;
+}
+
+enum PushOpKind { insert, update, delete }
+
+class PushOp {
+  PushOp(this.table, this.kind, this.id, {this.baseRev, this.row});
+  final String table;
+  final PushOpKind kind;
+  final String id;
+
+  /// نسخة الخادم التي بنينا عليها (مقارنة وتبديل ذرّي في الخادم؛ لا ساعات).
+  final int? baseRev;
+  final Map<String, Object?>? row;
+}
+
+class PushResult {
+  PushResult.ok(this.revs) : conflicts = const [];
+  PushResult.conflict(this.conflicts) : revs = const {};
+
+  bool get ok => conflicts.isEmpty;
+
+  /// 'جدول/معرف' ← rev الجديد.
+  final Map<String, int> revs;
+  final List<String> conflicts;
+}
+
+/// واجهة المخزن البعيد. الحزمة تُطبَّق كلها أو لا شيء منها (ذرّية)، فالبيع وتعديل الكيس معًا.
 abstract class RemoteStore {
-  Future<List<Map<String, Object?>>> list(String table);
-
-  /// إدراج أو تحديث صف قابل للتعديل؛ يعيد الصف كما خُزّن (يحمل updated_at الخادم).
-  Future<Map<String, Object?>> upsert(String table, Map<String, Object?> row);
-
-  /// إدراج صف للقراءة فقط (مبيعات، سجل زكاة)؛ لا يعدّل صفًّا موجودًا.
-  Future<void> insertOnly(String table, Map<String, Object?> row);
-
-  Future<void> delete(String table, String id);
+  Future<RemoteSnapshot> pull();
+  Future<PushResult> push(List<PushOp> ops);
 }
 
 enum _K { text, dec, ts, intv, boolean, json }
@@ -112,6 +146,16 @@ String normalizeDecimalText(String s) {
 
 String normalizeTimestamp(String s) => DateTime.parse(s).toUtc().toIso8601String();
 
+
+Object? _sortJson(Object? v) {
+  if (v is Map) {
+    final keys = v.keys.map((k) => k.toString()).toList()..sort();
+    return {for (final k in keys) k: _sortJson(v[k])};
+  }
+  if (v is List) return [for (final e in v) _sortJson(e)];
+  return v;
+}
+
 class SyncReport {
   int pushed = 0;
   int pulledNew = 0;
@@ -119,22 +163,41 @@ class SyncReport {
   int deletedRemote = 0;
   int deletedLocal = 0;
 
-  /// تعارضات تعديل مزدوج حُسمت بالأحدث (محلي أو بعيد).
+  /// تعارضات حسمها الخادم (ما اعتمده الخادم فاز) وحُفظت نسخة الخاسر محليًّا في sync_conflicts.
   int conflicts = 0;
   final List<String> failures = [];
   bool get ok => failures.isEmpty;
 }
 
-/// مزامنة المحلي أولًا مع الخادم لمالك مسجَّل واحد.
+class _Planned {
+  _Planned(this.op, this.content);
+  final PushOp op;
+
+  /// لقطة المحتوى وقت بناء العملية؛ تعديل لاحق يبقى «غير متزامن» ويُدفع في الجولة التالية.
+  final String? content;
+}
+
+class _Reconciler {
+  _Reconciler(this.engine, this.snap, this.rep);
+  final SyncEngine engine;
+  final RemoteSnapshot snap;
+  final SyncReport rep;
+  final List<_Planned> planned = [];
+
+  /// أكياس خسر تعديلها المحلي أمام الخادم: أي بيع محلي لم يُرفع بعد عليها يُتراجع عنه (لا عدّ مزدوج).
+  final Set<String> lostBags = {};
+}
+
+/// مزامنة المحلي أولًا مع الخادم لمالك مسجَّل واحد، بلا أي مقارنة ساعات.
 ///
-/// - الجلب كاملًا قبل أي كتابة محلية: فشل الشبكة في الجلب لا يغيّر شيئًا.
-/// - الصفوف القابلة للتعديل: `sync_row` يحفظ نسخة الصف المحلية والبعيدة عند آخر مزامنة؛
-///   تغيّر المحلي فقط يُدفع، تغيّر البعيد فقط يُسحب، وتغيّر الاثنين يُحسم بالأحدث
-///   (مقارنة ساعة الجهاز بساعة الخادم: هذا تقدير يتأثر بانحراف الساعات).
-/// - الحذف المحلي يُسجَّل بمشغّل SQLite في `sync_tombstones` ويُدفع حتى ينجح (يتحمل الانقطاع).
-///   تعديل بعيد أحدث من الحذف يمنع الحذف ويُسحب.
-/// - الحذف البعيد (صف كنا قد زامناه ثم غاب) يُحذف محليًّا إلا إن عُدّل محليًّا، فيبقى ويُرفع.
-/// - المبيعات وسجلات الزكاة لقطات: تُدرج مرة، لا تُعدَّل أبدًا في أي اتجاه.
+/// - الخادم يعطي كل صف رقم نسخة (`rev`) يتغير عند كل كتابة، ويسجل شواهد حذف دائمة.
+/// - الصف «متسخ» محليًّا إن اختلف محتواه عن لقطته عند آخر مزامنة (لا بـ updated_at).
+/// - غياب صف في الخادم بلا شاهد حذف ليس حذفًا أبدًا: يُعاد رفع المحلي. فقط شاهد الحذف الصريح يحذف محليًّا.
+/// - التعديل والحذف مشروطان بنسخة الخادم (مقارنة وتبديل في الخادم). عند التعارض يفوز ما اعتمده الخادم،
+///   وتُحفظ نسخة الخاسر في `sync_conflicts` ويُعدّ التعارض للمستخدم.
+/// - كل التغييرات المعلقة تُدفع في حزمة واحدة ذرّية: بيع وتعديل كيسه يثبتان معًا أو لا يثبتان.
+///   انقطاع الرفع لا يترك نصفًا؛ وإن ثبتت الحزمة وضاع الرد، تعرّفها الجولة التالية بمطابقة المحتوى.
+/// - المبيعات وسجلات الزكاة لقطات: تُدرج مرة ولا تُعدَّل في أي اتجاه.
 /// - «local» (الضيف) مرفوض: لا يُرسل شيء قبل تسجيل الدخول.
 class SyncEngine {
   SyncEngine({required Database db, required this.ownerId, required RemoteStore remote})
@@ -153,13 +216,14 @@ class SyncEngine {
 
   /// يُنشئ جداول المزامنة والمشغّلات إن لم تكن موجودة (آمن للتكرار، لا يمس الجداول الأصلية).
   static void ensureSchema(Database db) {
+    db.execute('DROP TABLE IF EXISTS sync_row');
     db.execute('''
-      CREATE TABLE IF NOT EXISTS sync_row (
+      CREATE TABLE IF NOT EXISTS sync_state (
         owner_id TEXT NOT NULL,
         tbl TEXT NOT NULL,
         row_id TEXT NOT NULL,
-        local_ver TEXT NOT NULL DEFAULT '',
-        remote_ver TEXT NOT NULL DEFAULT '',
+        content TEXT NOT NULL,
+        remote_rev INTEGER NOT NULL,
         PRIMARY KEY (owner_id, tbl, row_id)
       )''');
     db.execute('''
@@ -170,12 +234,25 @@ class SyncEngine {
         deleted_at TEXT NOT NULL,
         PRIMARY KEY (owner_id, tbl, row_id)
       )''');
+    db.execute('''
+      CREATE TABLE IF NOT EXISTS sync_conflicts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        owner_id TEXT NOT NULL,
+        tbl TEXT NOT NULL,
+        row_id TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        local_json TEXT,
+        remote_json TEXT,
+        at TEXT NOT NULL,
+        seen INTEGER NOT NULL DEFAULT 0
+      )''');
     for (final t in _tables) {
       final exists = db.select("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", [t.name]).isNotEmpty;
       if (!exists) continue;
+      db.execute('DROP TRIGGER IF EXISTS sync_del_${t.name}');
       db.execute('''
-        CREATE TRIGGER IF NOT EXISTS sync_del_${t.name} AFTER DELETE ON ${t.name}
-        WHEN old.owner_id LIKE 'u:%' AND EXISTS (SELECT 1 FROM sync_row WHERE owner_id = old.owner_id AND tbl = '${t.name}' AND row_id = old.id)
+        CREATE TRIGGER sync_del_${t.name} AFTER DELETE ON ${t.name}
+        WHEN old.owner_id LIKE 'u:%' AND EXISTS (SELECT 1 FROM sync_state WHERE owner_id = old.owner_id AND tbl = '${t.name}' AND row_id = old.id)
         BEGIN
           INSERT OR REPLACE INTO sync_tombstones (owner_id, tbl, row_id, deleted_at)
           VALUES (old.owner_id, '${t.name}', old.id, strftime('%Y-%m-%dT%H:%M:%fZ','now'));
@@ -188,9 +265,16 @@ class SyncEngine {
     }
   }
 
+  /// عدد التعارضات التي لم يرها المستخدم بعد (للعرض في الواجهة).
+  static int unseenConflicts(Database db, String ownerId) {
+    final exists = db.select("SELECT 1 FROM sqlite_master WHERE type='table' AND name='sync_conflicts'").isNotEmpty;
+    if (!exists) return 0;
+    return db.select('SELECT COUNT(*) c FROM sync_conflicts WHERE owner_id = ? AND seen = 0', [ownerId]).first['c'] as int;
+  }
+
   // ---- تحويل الصفوف ----
 
-  Map<String, Object?> _toRemote(_Table t, Row r) {
+  Map<String, Object?> _toRemote(_Table t, Map<String, Object?> r) {
     final m = <String, Object?>{'id': r['id']};
     t.cols.forEach((c, k) {
       final v = r[c];
@@ -208,7 +292,6 @@ class SyncEngine {
     return m;
   }
 
-  /// قيم محلية (بصيغة SQLite) من صف بعيد.
   Map<String, Object?> _fromRemote(_Table t, Map<String, Object?> r) {
     final m = <String, Object?>{};
     t.cols.forEach((c, k) {
@@ -227,39 +310,67 @@ class SyncEngine {
     return m;
   }
 
-  String _ver(_Table t, Row r) => t.mutable ? normalizeTimestamp(r['updated_at'] as String) : '';
+  /// صيغة المحتوى القانونية: بلا أزمنة الإنشاء والتعديل (الخادم يضعها) وبمفاتيح مرتبة.
+  String _canon(Map<String, Object?> remoteForm) {
+    final m = <String, Object?>{};
+    for (final k in remoteForm.keys) {
+      if (k == 'updated_at' || k == 'created_at' || k == 'owner_id' || k == 'rev') continue;
+      m[k] = remoteForm[k];
+    }
+    return jsonEncode(_sortJson(m));
+  }
 
-  String _remoteVer(_Table t, Map<String, Object?> r) => t.mutable ? normalizeTimestamp('${r['updated_at']}') : '';
+  String _canonLocal(_Table t, Row l) => _canon(_toRemote(t, l));
 
-  // ---- حالة المزامنة ----
+  String _canonRemote(_Table t, String id, RemoteRow r) =>
+      _canon(_toRemote(t, {..._fromRemote(t, r.data), 'id': id}));
+
+  // ---- حالة المزامنة المحلية ----
 
   Map<String, Row> _localRows(_Table t) => {
         for (final r in _db.select('SELECT * FROM ${t.name} WHERE owner_id = ?', [ownerId])) r['id'] as String: r,
       };
 
-  Map<String, Row> _syncRows(_Table t) => {
-        for (final r in _db.select('SELECT * FROM sync_row WHERE owner_id = ? AND tbl = ?', [ownerId, t.name]))
+  Map<String, Row> _stateRows(_Table t) => {
+        for (final r in _db.select('SELECT * FROM sync_state WHERE owner_id = ? AND tbl = ?', [ownerId, t.name]))
           r['row_id'] as String: r,
       };
 
-  Map<String, String> _tombstones(_Table t) => {
-        for (final r in _db.select('SELECT * FROM sync_tombstones WHERE owner_id = ? AND tbl = ?', [ownerId, t.name]))
-          r['row_id'] as String: r['deleted_at'] as String,
+  Set<String> _localTombs(_Table t) => {
+        for (final r in _db.select('SELECT row_id FROM sync_tombstones WHERE owner_id = ? AND tbl = ?', [ownerId, t.name]))
+          r['row_id'] as String,
       };
 
-  void _setSync(_Table t, String id, String localVer, String remoteVer) => _db.execute(
-        'INSERT OR REPLACE INTO sync_row (owner_id, tbl, row_id, local_ver, remote_ver) VALUES (?, ?, ?, ?, ?)',
-        [ownerId, t.name, id, localVer, remoteVer],
+  void _link(_Table t, String id, String content, int rev) => _db.execute(
+        'INSERT OR REPLACE INTO sync_state (owner_id, tbl, row_id, content, remote_rev) VALUES (?, ?, ?, ?, ?)',
+        [ownerId, t.name, id, content, rev],
       );
 
-  /// يكتب صفًّا بعيدًا محليًّا بلا تمرير على مسارات التطبيق (لا يرفع updated_at).
-  /// يعيد false إن كان المعرف يخص مالكًا محليًّا آخر (لا نكتب فوقه).
+  void _clearState(_Table t, String id) {
+    _db.execute('DELETE FROM sync_state WHERE owner_id = ? AND tbl = ? AND row_id = ?', [ownerId, t.name, id]);
+    _db.execute('DELETE FROM sync_tombstones WHERE owner_id = ? AND tbl = ? AND row_id = ?', [ownerId, t.name, id]);
+  }
+
+  void _saveConflict(_Table t, String id, String kind, Row? local, RemoteRow? remote) => _db.execute(
+        'INSERT INTO sync_conflicts (owner_id, tbl, row_id, kind, local_json, remote_json, at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        [
+          ownerId,
+          t.name,
+          id,
+          kind,
+          local == null ? null : jsonEncode(_sortJson(_toRemote(t, local))),
+          remote == null ? null : jsonEncode(_sortJson(remote.data)),
+          DateTime.now().toUtc().toIso8601String(),
+        ],
+      );
+
+  /// يكتب صفًّا بعيدًا محليًّا (UPSERT لا REPLACE حتى لا يُحذف أبناؤه بالتسلسل).
+  /// يعيد false إن كان المعرف يخص مالكًا محليًّا آخر.
   bool _writeLocal(_Table t, String id, Map<String, Object?> vals) {
     final other = _db.select('SELECT owner_id FROM ${t.name} WHERE id = ?', [id]);
     if (other.isNotEmpty && other.first['owner_id'] != ownerId) return false;
     final cols = ['id', 'owner_id', ...vals.keys];
     final args = [id, ownerId, ...vals.values];
-    // UPSERT لا REPLACE: REPLACE يحذف الصف فيُفعّل حذف الأبناء المتسلسل (أحداث التنبيهات).
     final sets = vals.keys.map((c) => '$c = excluded.$c').join(', ');
     _db.execute(
       'INSERT INTO ${t.name} (${cols.join(',')}) VALUES (${List.filled(cols.length, '?').join(',')}) '
@@ -270,177 +381,207 @@ class SyncEngine {
   }
 
   void _deleteLocal(_Table t, String id) {
-    // نحذف سجل المزامنة أولًا حتى لا يعدّه المشغّل حذفًا محليًّا يُدفع للخادم.
-    _db.execute('DELETE FROM sync_row WHERE owner_id = ? AND tbl = ? AND row_id = ?', [ownerId, t.name, id]);
+    // نحذف حالة المزامنة أولًا حتى لا يعدّه المشغّل حذفًا محليًّا يُدفع للخادم.
+    _clearState(t, id);
     _db.execute('DELETE FROM ${t.name} WHERE owner_id = ? AND id = ?', [ownerId, id]);
-    _db.execute('DELETE FROM sync_tombstones WHERE owner_id = ? AND tbl = ? AND row_id = ?', [ownerId, t.name, id]);
+  }
+
+  bool _applyRemote(_Table t, String id, RemoteRow r, SyncReport rep) {
+    if (!_writeLocal(t, id, _fromRemote(t, r.data))) {
+      rep.failures.add('${t.name}/$id: المعرف مستخدم عند مالك محلي آخر؛ لم يُسحب');
+      return false;
+    }
+    _link(t, id, _canonRemote(t, id, r), r.rev);
+    return true;
   }
 
   // ---- التشغيل ----
 
   Future<SyncReport> sync() async {
-    final report = SyncReport();
-    final remoteRows = <String, Map<String, Map<String, Object?>>>{};
-    try {
-      for (final t in _tables) {
-        remoteRows[t.name] = {
-          for (final r in await _remote.list(t.name)) r['id'] as String: r,
-        };
-      }
-    } catch (e) {
-      report.failures.add('تعذر الجلب: لم يتغير شيء محليًّا ($e)');
-      return report;
-    }
-    for (final t in _tables) {
+    final rep = SyncReport();
+    for (var attempt = 0; attempt < 3; attempt++) {
+      final RemoteSnapshot snap;
       try {
-        await _syncTable(t, remoteRows[t.name]!, report);
+        snap = await _remote.pull();
       } catch (e) {
-        report.failures.add('${t.name}: $e');
+        rep.failures.add('تعذر الجلب: لم يتغير شيء محليًّا ($e)');
+        return rep;
       }
+      if (!snap.complete) {
+        rep.failures.add('لقطة الخادم ناقصة: لم يتغير شيء (الغياب ليس حذفًا)');
+        return rep;
+      }
+      final rc = _Reconciler(this, snap, rep);
+      try {
+        _db.execute('BEGIN IMMEDIATE');
+        try {
+          for (final t in _tables) {
+            _reconcileTable(t, rc);
+          }
+          _db.execute('COMMIT');
+        } catch (_) {
+          _db.execute('ROLLBACK');
+          rethrow;
+        }
+      } catch (e) {
+        rep.failures.add('تعذرت المطابقة المحلية: $e');
+        return rep;
+      }
+      if (rc.planned.isEmpty) return rep;
+
+      // إدراج/تعديل بترتيب الجداول، ثم الحذف بالعكس (الأبناء قبل الآباء).
+      final order = {for (var i = 0; i < _tables.length; i++) _tables[i].name: i};
+      final writes = rc.planned.where((p) => p.op.kind != PushOpKind.delete).toList()
+        ..sort((a, b) => order[a.op.table]!.compareTo(order[b.op.table]!));
+      final dels = rc.planned.where((p) => p.op.kind == PushOpKind.delete).toList()
+        ..sort((a, b) => order[b.op.table]!.compareTo(order[a.op.table]!));
+      final batch = [...writes, ...dels];
+
+      final PushResult res;
+      try {
+        res = await _remote.push([for (final p in batch) p.op]);
+      } catch (e) {
+        rep.failures.add('الرفع لم يكتمل (لم يُثبَّت شيء في الخادم أو لم نعرف): $e');
+        return rep;
+      }
+      if (res.ok) {
+        _commitPush(batch, res, rep);
+        return rep;
+      }
+      // تعارض: الخادم لم يطبق شيئًا؛ نجلب من جديد ونحسم ونعيد.
     }
-    return report;
+    rep.failures.add('تعارض متكرر مع الخادم؛ ستُعاد المحاولة في المزامنة التالية');
+    return rep;
   }
 
-  Future<void> _syncTable(_Table t, Map<String, Map<String, Object?>> remote, SyncReport rep) async {
-    final local = _localRows(t);
-    final sync = _syncRows(t);
-    final tombs = _tombstones(t);
-
-    final toPush = <String>[];
-    final toRemoteDelete = <String>[];
-
+  void _commitPush(List<_Planned> batch, PushResult res, SyncReport rep) {
     _db.execute('BEGIN IMMEDIATE');
     try {
-      // 1) حذف محلي معلّق.
-      for (final e in tombs.entries) {
-        final id = e.key;
-        final r = remote[id];
-        final s = sync[id];
-        if (r == null) {
-          _db.execute('DELETE FROM sync_tombstones WHERE owner_id = ? AND tbl = ? AND row_id = ?', [ownerId, t.name, id]);
-          _db.execute('DELETE FROM sync_row WHERE owner_id = ? AND tbl = ? AND row_id = ?', [ownerId, t.name, id]);
-          continue;
-        }
-        final remoteEdited = t.mutable && s != null && _remoteVer(t, r) != s['remote_ver'];
-        final newerThanDelete = t.mutable &&
-            DateTime.parse(_remoteVer(t, r)).isAfter(DateTime.parse(normalizeTimestamp(e.value)));
-        if (remoteEdited && newerThanDelete) {
-          // تعديل بعيد أحدث من الحذف: لا نحذفه، يُسحب أدناه.
-          _db.execute('DELETE FROM sync_tombstones WHERE owner_id = ? AND tbl = ? AND row_id = ?', [ownerId, t.name, id]);
-          _db.execute('DELETE FROM sync_row WHERE owner_id = ? AND tbl = ? AND row_id = ?', [ownerId, t.name, id]);
-          sync.remove(id);
-          rep.conflicts++;
+      for (final p in batch) {
+        final t = _tables.firstWhere((x) => x.name == p.op.table);
+        final id = p.op.id;
+        if (p.op.kind == PushOpKind.delete) {
+          final still = _db.select('SELECT 1 FROM ${t.name} WHERE owner_id = ? AND id = ?', [ownerId, id]).isNotEmpty;
+          if (!still) _clearState(t, id);
+          rep.deletedRemote++;
         } else {
-          toRemoteDelete.add(id);
-        }
-      }
-
-      // 2) صفوف بعيدة.
-      for (final e in remote.entries) {
-        final id = e.key;
-        if (toRemoteDelete.contains(id)) continue;
-        final r = e.value;
-        final l = local[id];
-        final s = sync[id];
-        if (l == null) {
-          if (_writeLocal(t, id, _fromRemote(t, r))) {
-            _setSync(t, id, t.mutable ? normalizeTimestamp('${r['updated_at']}') : '', _remoteVer(t, r));
-            rep.pulledNew++;
-          } else {
-            rep.failures.add('${t.name}/$id: المعرف مستخدم عند مالك محلي آخر؛ لم يُسحب');
+          final rev = res.revs['${t.name}/$id'];
+          if (rev == null) {
+            rep.failures.add('${t.name}/$id: الخادم لم يُرجع رقم نسخة');
+            continue;
           }
-          continue;
-        }
-        if (!t.mutable) {
-          if (s == null) _setSync(t, id, '', '');
-          continue; // لقطة: لا تعديل في أي اتجاه
-        }
-        final localVer = _ver(t, l);
-        final remoteVer = _remoteVer(t, r);
-        if (s == null) {
-          // نفس المعرف أُنشئ محليًّا وبعيدًا بلا مزامنة سابقة: الأحدث يفوز.
-          if (localVer == remoteVer) {
-            _setSync(t, id, localVer, remoteVer);
-          } else if (DateTime.parse(localVer).isAfter(DateTime.parse(remoteVer))) {
-            toPush.add(id);
-            rep.conflicts++;
-          } else {
-            _applyRemote(t, id, r, rep, conflict: true);
-          }
-          continue;
-        }
-        final localDirty = localVer != s['local_ver'];
-        final remoteChanged = remoteVer != s['remote_ver'];
-        if (localDirty && remoteChanged) {
-          rep.conflicts++;
-          if (DateTime.parse(localVer).isAfter(DateTime.parse(remoteVer))) {
-            toPush.add(id);
-          } else {
-            _applyRemote(t, id, r, rep);
-          }
-        } else if (localDirty) {
-          toPush.add(id);
-        } else if (remoteChanged) {
-          _applyRemote(t, id, r, rep);
-        }
-      }
-
-      // 3) صفوف محلية غير موجودة بعيدًا.
-      for (final e in local.entries) {
-        final id = e.key;
-        if (remote.containsKey(id)) continue;
-        final s = sync[id];
-        if (s == null) {
-          toPush.add(id); // جديد
-        } else if (t.mutable && _ver(t, e.value) != s['local_ver']) {
-          toPush.add(id); // حُذف بعيدًا لكن عُدّل محليًّا: نحفظ التعديل
-          rep.conflicts++;
-        } else if (!tombs.containsKey(id)) {
-          _deleteLocal(t, id);
-          rep.deletedLocal++;
+          _link(t, id, p.content!, rev);
+          rep.pushed++;
         }
       }
       _db.execute('COMMIT');
-    } catch (_) {
+    } catch (e) {
       _db.execute('ROLLBACK');
-      rethrow;
-    }
-
-    // الدفع بعد إغلاق المعاملة المحلية: كل عملية مستقلة وقابلة لإعادة المحاولة.
-    for (final id in toRemoteDelete) {
-      try {
-        await _remote.delete(t.name, id);
-        _db.execute('DELETE FROM sync_tombstones WHERE owner_id = ? AND tbl = ? AND row_id = ?', [ownerId, t.name, id]);
-        _db.execute('DELETE FROM sync_row WHERE owner_id = ? AND tbl = ? AND row_id = ?', [ownerId, t.name, id]);
-        rep.deletedRemote++;
-      } catch (e) {
-        rep.failures.add('${t.name}/$id حذف: $e');
-      }
-    }
-    for (final id in toPush) {
-      final row = _db.select('SELECT * FROM ${t.name} WHERE owner_id = ? AND id = ?', [ownerId, id]);
-      if (row.isEmpty) continue; // حُذف أثناء ذلك: يتكفل به الحذف المعلّق
-      final l = row.first;
-      try {
-        if (t.mutable) {
-          final stored = await _remote.upsert(t.name, _toRemote(t, l));
-          _setSync(t, id, _ver(t, l), _remoteVer(t, stored));
-        } else {
-          await _remote.insertOnly(t.name, _toRemote(t, l));
-          _setSync(t, id, '', '');
-        }
-        rep.pushed++;
-      } catch (e) {
-        rep.failures.add('${t.name}/$id دفع: $e');
-      }
+      rep.failures.add('تعذر تسجيل نتيجة الرفع: $e');
     }
   }
 
-  void _applyRemote(_Table t, String id, Map<String, Object?> r, SyncReport rep, {bool conflict = false}) {
-    final vals = _fromRemote(t, r);
-    if (_writeLocal(t, id, vals)) {
-      _setSync(t, id, normalizeTimestamp('${r['updated_at']}'), _remoteVer(t, r));
-      rep.pulledUpdated++;
+  void _reconcileTable(_Table t, _Reconciler rc) {
+    final rep = rc.rep;
+    final local = _localRows(t);
+    final state = _stateRows(t);
+    final ltombs = _localTombs(t);
+    final remote = rc.snap.rows[t.name] ?? const <String, RemoteRow>{};
+    final rtombs = rc.snap.tombstones[t.name] ?? const <String, int>{};
+    final ids = {...local.keys, ...state.keys, ...ltombs, ...remote.keys};
+
+    Map<String, Object?> pushRow(Row l) => _toRemote(t, l)..remove('updated_at');
+
+    for (final id in ids) {
+      final l = local[id];
+      final s = state[id];
+      final r = remote[id];
+      final hasRemoteTomb = rtombs.containsKey(id);
+      final lt = ltombs.contains(id);
+
+      if (t.name == 'sales' && l != null && s == null && r == null && rc.lostBags.contains(l['bag_id'])) {
+        // بيع محلي لم يُرفع على كيس حسم الخادم تعديله: نتراجع عن البيع ونحفظه، لئلا يُحسب مرتين.
+        _saveConflict(t, id, 'sale-rolled-back', l, null);
+        _db.execute('DELETE FROM sales WHERE owner_id = ? AND id = ?', [ownerId, id]);
+        rep.conflicts++;
+        continue;
+      }
+      if (l != null) {
+        final lc = _canonLocal(t, l);
+        if (s == null) {
+          // لم يُزامَن هذا الصف من قبل (أول مزامنة، أو رفع انقطع).
+          if (r == null) {
+            rc.planned.add(_Planned(PushOp(t.name, PushOpKind.insert, id, row: pushRow(l)), lc));
+          } else {
+            final rcn = _canonRemote(t, id, r);
+            if (rcn == lc) {
+              _link(t, id, lc, r.rev); // نفس المحتوى: رفع سابق ثبت وضاع ردّه، أو جهاز آخر زامنه
+            } else if (!t.mutable) {
+              _saveConflict(t, id, 'snapshot-differs', l, r);
+              _link(t, id, lc, r.rev);
+              rep.conflicts++;
+            } else {
+              _saveConflict(t, id, 'first-sync-differs', l, r);
+              rc.lostBags.add(id);
+              if (_applyRemote(t, id, r, rep)) rep.conflicts++;
+            }
+          }
+        } else {
+          final dirty = t.mutable && lc != s['content'];
+          if (r != null) {
+            if (r.rev == s['remote_rev']) {
+              if (dirty) {
+                rc.planned.add(_Planned(
+                    PushOp(t.name, PushOpKind.update, id, baseRev: r.rev, row: pushRow(l)), lc));
+              }
+            } else {
+              final rcn = _canonRemote(t, id, r);
+              if (rcn == lc) {
+                _link(t, id, lc, r.rev);
+              } else if (!t.mutable) {
+                _saveConflict(t, id, 'snapshot-differs', l, r);
+                _link(t, id, lc, r.rev);
+                rep.conflicts++;
+              } else if (!dirty) {
+                if (_applyRemote(t, id, r, rep)) rep.pulledUpdated++;
+              } else {
+                _saveConflict(t, id, 'both-edited', l, r);
+                rc.lostBags.add(id);
+                if (_applyRemote(t, id, r, rep)) rep.conflicts++;
+              }
+            }
+          } else if (hasRemoteTomb) {
+            // حذف صريح مسجَّل في الخادم.
+            if (dirty) {
+              _saveConflict(t, id, 'edited-here-deleted-there', l, null);
+              rc.lostBags.add(id);
+              rep.conflicts++;
+            }
+            _deleteLocal(t, id);
+            rep.deletedLocal++;
+          } else {
+            // غياب بلا شاهد حذف: ليس حذفًا (جلب ناقص أو رفع جزئي سابق). نعيد رفع المحلي.
+            rc.planned.add(_Planned(PushOp(t.name, PushOpKind.insert, id, row: pushRow(l)), lc));
+          }
+        }
+      } else if (lt) {
+        if (r != null) {
+          if (s != null && r.rev == s['remote_rev']) {
+            rc.planned.add(_Planned(PushOp(t.name, PushOpKind.delete, id, baseRev: r.rev), null));
+          } else {
+            _saveConflict(t, id, 'deleted-here-edited-there', null, r);
+            rc.lostBags.add(id);
+            _db.execute('DELETE FROM sync_tombstones WHERE owner_id = ? AND tbl = ? AND row_id = ?', [ownerId, t.name, id]);
+            if (_applyRemote(t, id, r, rep)) rep.conflicts++;
+          }
+        } else {
+          _clearState(t, id); // الخادم لا يملكه أصلًا
+        }
+      } else if (r != null) {
+        if (_applyRemote(t, id, r, rep)) rep.pulledNew++;
+      } else if (s != null) {
+        _clearState(t, id);
+      }
     }
   }
 }

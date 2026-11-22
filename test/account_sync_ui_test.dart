@@ -81,7 +81,7 @@ void main() {
     expect(remote.data['bags']!.keys, ['b1']);
 
     // فشل شبكة: حالة فشل صادقة والبيانات المحلية سليمة
-    remote.failList = true;
+    remote.failPull = true;
     await c.read(syncProvider.notifier).syncNow();
     expect(c.read(syncProvider).phase, SyncPhase.failed);
     expect(c.read(syncProvider).lastOkAt, isNotNull);
@@ -90,11 +90,11 @@ void main() {
     // ضيف: لا طلبات
     final guest = ProviderContainer(overrides: [remoteStoreProvider.overrideWithValue(remote)]);
     addTearDown(guest.dispose);
-    remote.failList = false;
-    final before = remote.upserts;
+    remote.failPull = false;
+    final before = remote.pushes;
     await guest.read(syncProvider.notifier).syncNow();
     expect(guest.read(syncProvider).phase, SyncPhase.idle);
-    expect(remote.upserts, before);
+    expect(remote.pushes, before);
   });
 
   testWidgets('لوحة الحساب: الضيف يرى الدخول فقط، والمسجَّل يرى المزامنة والخروج وينفذ الخروج بعد تأكيد', (t) async {
