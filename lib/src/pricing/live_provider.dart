@@ -1,3 +1,4 @@
+import 'package:mizan/src/core/clock.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -67,7 +68,7 @@ Decimal _positive(Object? v, String what) {
 class LiveSpotProvider implements SpotProvider {
   LiveSpotProvider({HttpGetText? get, DateTime Function()? now})
       : _get = get ?? defaultHttpGetText,
-        _now = now ?? DateTime.now;
+        _now = now ?? mizanNow;
 
   final HttpGetText _get;
   final DateTime Function() _now;

@@ -1,3 +1,4 @@
+import 'package:mizan/src/core/clock.dart';
 import 'package:decimal/decimal.dart';
 
 import 'models.dart';
@@ -10,7 +11,7 @@ abstract class SpotProvider {
 /// مزود حتمي للتطوير والاختبار (10.1)؛ كل أرقامه موسومة «بيانات تجريبية».
 class MockProvider implements SpotProvider {
   MockProvider({DateTime? capturedAt})
-      : capturedAt = capturedAt ?? DateTime.now().toUtc();
+      : capturedAt = capturedAt ?? mizanNow().toUtc();
 
   final DateTime capturedAt;
 
