@@ -127,9 +127,17 @@ class LockController extends Notifier<LockState> {
     final enabled = prefs.getBool(_kEnabled) ?? false;
     final t = prefs.getString(_kTimeout);
     final timeout = t == LockTimeout.fiveMinutes.name ? LockTimeout.fiveMinutes : LockTimeout.immediate;
-    final hash = await _secure.read(key: _kHash);
-    final failed = int.tryParse(await _secure.read(key: _kFailed) ?? '') ?? 0;
-    final untilMs = int.tryParse(await _secure.read(key: _kLockedOutUntil) ?? '');
+    // فشل التخزين الآمن (منصة غير مدعومة/اختبار) يُعامَل كـ«لا رقم سري» بدل كسر التطبيق.
+    String? hash;
+    var failed = 0;
+    int? untilMs;
+    try {
+      hash = await _secure.read(key: _kHash);
+      failed = int.tryParse(await _secure.read(key: _kFailed) ?? '') ?? 0;
+      untilMs = int.tryParse(await _secure.read(key: _kLockedOutUntil) ?? '');
+    } catch (_) {
+      hash = null;
+    }
     if (_disposed) return;
     state = state.copyWith(
       enabled: enabled,
