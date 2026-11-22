@@ -1,5 +1,6 @@
--- Mizan: per-user data with row level security. NOT YET APPLIED to any project, and not run
--- against a Postgres server (none available in the build sandbox). Review before applying.
+-- Mizan: per-user data with row level security.
+-- Applied on 2026-11-22 to Supabase project lbonmgjnmdqcfabdregt (eu-central-1, free plan) through the SQL editor.
+-- RLS behaviour checked there by supabase/tests/rls_check.sql (see docs/COVERAGE-AUDIT.md).
 -- Owner identity is the authenticated user id (auth.uid()), never the email.
 
 create table public.bags (
@@ -61,7 +62,7 @@ create table public.alerts (
 
 -- owner_id can never be reassigned, so a row cannot be moved into another user's scope.
 create function public.forbid_owner_change() returns trigger
-language plpgsql as $$
+language plpgsql set search_path = '' as $$
 begin
   if new.owner_id is distinct from old.owner_id then
     raise exception 'owner_id is immutable';
