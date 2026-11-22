@@ -2,7 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../data/portfolio_providers.dart';
 import '../../data/settings.dart';
+import '../../data/zakat_record.dart';
+import '../../data/auth_state.dart';
 import '../../engines/zakat_engine.dart';
 import '../../pricing/models.dart';
 import '../../theme/app_theme.dart';
@@ -101,6 +104,7 @@ class _ZakatPdfSheet extends ConsumerStatefulWidget {
 
 class _ZakatPdfSheetState extends ConsumerState<_ZakatPdfSheet> {
   bool _busy = false;
+  bool _saved = false;
   String? _error;
 
   @override
@@ -131,6 +135,21 @@ class _ZakatPdfSheetState extends ConsumerState<_ZakatPdfSheet> {
                 padding: const EdgeInsets.only(bottom: MizanSpacing.x2),
                 child: Text(_error!, style: TextStyle(color: p.warn)),
               ),
+            if (ref.watch(isSignedInForRecords))
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: _saved ? null : () => _save(data),
+                  icon: const Icon(Icons.bookmark_add_outlined, size: 18),
+                  label: Text(_saved ? 'اتحفظ في سجل الزكاة' : 'احفظ في سجل الزكاة'),
+                ),
+              ),
+            if (ref.watch(isSignedInForRecords))
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: MizanSpacing.x2),
+                child: Text('السجل بيتحفظ على جهازك بالأرقام اللي ظهرت دلوقتي، ومش بيتغير لو الأسعار اتغيرت.',
+                    style: TextStyle(fontSize: 12)),
+              ),
             SizedBox(
               width: double.infinity,
               child: FilledButton.icon(
@@ -145,6 +164,22 @@ class _ZakatPdfSheetState extends ConsumerState<_ZakatPdfSheet> {
         ),
       ),
     );
+  }
+
+  Future<void> _save(ZakatReportData data) async {
+    try {
+      final now = DateTime.now();
+      await ref.read(zakatRecordsProvider.notifier).save(ZakatRecord(
+            id: 'zr_${now.microsecondsSinceEpoch}',
+            savedAt: now,
+            dueText: data.sections.last.rows.last.value,
+            reached: widget.result.reached,
+            reportJson: data.encode(),
+          ));
+      if (mounted) setState(() => _saved = true);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'السجل ماتحفظش. جرّب تاني.');
+    }
   }
 
   Future<void> _export(ZakatReportData data) async {

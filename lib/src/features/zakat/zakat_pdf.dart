@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/services.dart' show rootBundle;
@@ -52,6 +53,52 @@ class ZakatReportData {
   final String disclaimer;
   final String estimatedStamp;
   final String priceLine;
+
+  Map<String, Object?> toJson() => {
+        'v': 1,
+        'title': title,
+        'dateLine': dateLine,
+        'sections': [
+          for (final s in sections)
+            {
+              'title': s.title,
+              'rows': [for (final r in s.rows) [r.label, r.value]],
+            }
+        ],
+        'basis': basis,
+        'disclaimer': disclaimer,
+        'estimatedStamp': estimatedStamp,
+        'priceLine': priceLine,
+      };
+
+  String encode() => jsonEncode(toJson());
+
+  /// يرمي FormatException لأي شكل غير مطابق: لا يُرسم سجل مشوّه.
+  factory ZakatReportData.decode(String source) {
+    try {
+      final m = jsonDecode(source) as Map<String, Object?>;
+      if (m['v'] != 1) throw const FormatException('إصدار غير مدعوم');
+      return ZakatReportData(
+        title: m['title'] as String,
+        dateLine: m['dateLine'] as String,
+        sections: [
+          for (final s in (m['sections'] as List))
+            ZakatReportSection(
+              (s as Map)['title'] as String,
+              [for (final r in (s['rows'] as List)) ZakatReportRow((r as List)[0] as String, r[1] as String)],
+            )
+        ],
+        basis: m['basis'] as String,
+        disclaimer: m['disclaimer'] as String,
+        estimatedStamp: m['estimatedStamp'] as String,
+        priceLine: m['priceLine'] as String,
+      );
+    } on FormatException {
+      rethrow;
+    } catch (_) {
+      throw const FormatException('سجل غير صالح');
+    }
+  }
 
   /// كل النصوص مسطّحة (للفحص الآلي على المحتوى المولّد).
   List<String> get allText => [

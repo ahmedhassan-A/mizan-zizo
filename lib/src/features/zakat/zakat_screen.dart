@@ -13,6 +13,7 @@ import '../../pricing/models.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
 import '../widgets/mizan_widgets.dart';
+import 'zakat_history.dart';
 import 'zakat_pdf_sheet.dart';
 import 'zakat_share.dart';
 
@@ -126,6 +127,15 @@ class _ZakatScreenState extends ConsumerState<ZakatScreen> {
                       ),
                       StampBadge(stamp: b.stamp, capturedAt: b.capturedAt),
                       const SizedBox(height: MizanSpacing.x2),
+                      if (ref.watch(isSignedInForRecords))
+                        Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: TextButton.icon(
+                            onPressed: () => showZakatHistory(context),
+                            icon: Icon(Icons.history, size: 18, color: p.gold),
+                            label: Text('سجل الزكاة', style: TextStyle(color: p.gold)),
+                          ),
+                        ),
                       Align(
                         alignment: AlignmentDirectional.centerStart,
                         child: result.totalWealthEgp > Decimal.zero

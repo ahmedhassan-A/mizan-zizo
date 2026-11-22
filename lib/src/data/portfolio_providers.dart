@@ -1,3 +1,4 @@
+import 'zakat_record.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:decimal/decimal.dart';
@@ -95,3 +96,27 @@ class SalesController extends AsyncNotifier<List<Sale>> {
 }
 
 final salesProvider = AsyncNotifierProvider<SalesController, List<Sale>>(SalesController.new);
+
+/// سجلات الزكاة المحفوظة (19.8): ثابتة، تُحذف ولا تُعدَّل.
+class ZakatRecordsController extends AsyncNotifier<List<ZakatRecord>> {
+  @override
+  Future<List<ZakatRecord>> build() async {
+    final db = await ref.watch(portfolioDbProvider.future);
+    return db.loadZakatRecords();
+  }
+
+  Future<void> save(ZakatRecord rec) async {
+    final db = await ref.read(portfolioDbProvider.future);
+    db.insertZakatRecord(rec);
+    state = AsyncData(db.loadZakatRecords());
+  }
+
+  Future<void> remove(String id) async {
+    final db = await ref.read(portfolioDbProvider.future);
+    db.removeZakatRecord(id);
+    state = AsyncData(db.loadZakatRecords());
+  }
+}
+
+final zakatRecordsProvider =
+    AsyncNotifierProvider<ZakatRecordsController, List<ZakatRecord>>(ZakatRecordsController.new);

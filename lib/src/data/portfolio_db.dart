@@ -2,6 +2,7 @@
 import 'package:decimal/decimal.dart';
 
 import '../core/assets/catalog.dart';
+import 'zakat_record.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqlite3/sqlite3.dart';
@@ -242,6 +243,17 @@ class PortfolioDb {
       ..execute(
           'CREATE INDEX IF NOT EXISTS idx_sales_sold_at ON sales (sold_at)')
       ..execute('''
+        CREATE TABLE IF NOT EXISTS zakat_records (
+          id TEXT PRIMARY KEY,
+          owner_id TEXT NOT NULL DEFAULT 'local',
+          saved_at TEXT NOT NULL,
+          due_text TEXT NOT NULL,
+          reached INTEGER NOT NULL CHECK (reached IN (0,1)),
+          report_json TEXT NOT NULL
+        )
+      ''')
+      ..execute('CREATE INDEX IF NOT EXISTS idx_zakat_records_owner ON zakat_records (owner_id, saved_at)')
+      ..execute('''
         CREATE TABLE IF NOT EXISTS valuation_snapshots (
           owner_id TEXT NOT NULL DEFAULT 'local',
           captured_day TEXT NOT NULL,
@@ -250,6 +262,44 @@ class PortfolioDb {
           PRIMARY KEY (owner_id, captured_day)
         )
       ''');
+  }
+
+  /// سجلات الزكاة المحفوظة للمالك الحالي فقط، الأحدث أولًا.
+  List<ZakatRecord> loadZakatRecords() => _db
+      .select('SELECT * FROM zakat_records WHERE owner_id = ? ORDER BY saved_at DESC, rowid DESC', [ownerId])
+      .map((r) => ZakatRecord(
+            id: r['id'] as String,
+            savedAt: DateTime.parse(r['saved_at'] as String),
+            dueText: r['due_text'] as String,
+            reached: (r['reached'] as int) == 1,
+            reportJson: r['report_json'] as String,
+          ))
+      .toList(growable: false);
+
+  /// يحفظ سجلًا جديدًا. المعرف المستخدم عند مالك آخر يرمي، والسجل الموجود لا يُستبدل.
+  void insertZakatRecord(ZakatRecord rec) {
+    final ownTx = _db.autocommit;
+    if (ownTx) _db.execute('BEGIN IMMEDIATE');
+    try {
+      final exists = _db.select('SELECT 1 FROM zakat_records WHERE id = ?', [rec.id]);
+      if (exists.isNotEmpty) {
+        _guardOwner('zakat_records', rec.id);
+        throw StateError('السجل محفوظ بالفعل');
+      }
+      _db.execute(
+        'INSERT INTO zakat_records (id, owner_id, saved_at, due_text, reached, report_json) VALUES (?, ?, ?, ?, ?, ?)',
+        [rec.id, ownerId, rec.savedAt.toUtc().toIso8601String(), rec.dueText, rec.reached ? 1 : 0, rec.reportJson],
+      );
+      if (ownTx) _db.execute('COMMIT');
+    } catch (_) {
+      if (ownTx) _db.execute('ROLLBACK');
+      rethrow;
+    }
+  }
+
+  bool removeZakatRecord(String id) {
+    _db.execute('DELETE FROM zakat_records WHERE id = ? AND owner_id = ?', [id, ownerId]);
+    return _db.updatedRows > 0;
   }
 
   List<Bag> loadAll() => _db

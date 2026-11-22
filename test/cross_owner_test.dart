@@ -54,7 +54,7 @@ void main() {
     p.upsertGoal(Goal(id: '$tag-g', metal: 'GOLD', targetGrams: Decimal.parse('50'), name: tag));
     p.applySale(sale('$tag-s', '$tag-b'), remainingGrams: Decimal.parse('9'));
     a.upsertRule(rule('$tag-a'));
-    p.connection.dispose();
+    p.connection.close();
   }
 
   test('قراءة وتصدير كل مالك لا يريان إلا بياناتهما، وتبديل الحساب على نفس الملف', () {
@@ -67,14 +67,14 @@ void main() {
     expect(sa.sales.map((s) => s.id), ['A-s']);
     expect(sa.alerts.map((r) => r.id), ['A-a']);
     expect(encodeBackup(sa, now: now).contains('B-'), isFalse);
-    a.connection.dispose();
+    a.connection.close();
     final b = open('u:b'); // تبديل الحساب
     expect(readSnapshot(b).bags.map((x) => x.id), ['B-b']);
     expect(encodeBackup(readSnapshot(b), now: now).contains('A-'), isFalse);
-    b.connection.dispose();
+    b.connection.close();
     final guest = open('local');
     expect(readSnapshot(guest).total, 0);
-    guest.connection.dispose();
+    guest.connection.close();
   });
 
   test('استعادة ملف مالك آخر بنفس المعرفات ترفض كلها ولا تمس أيًّا من المالكين', () {
@@ -88,10 +88,10 @@ void main() {
     }
     expect(encodeBackup(readSnapshot(b), now: now).replaceAll(RegExp(r'"createdAt".*'), ''),
         beforeB.replaceAll(RegExp(r'"createdAt".*'), ''));
-    b.connection.dispose();
+    b.connection.close();
     final a = open('u:a');
     expect(readSnapshot(a).bags.map((x) => x.id), ['A-b']);
-    a.connection.dispose();
+    a.connection.close();
   });
 
   test('استعادة ملف ببيانات مالكها بمعرفات لا تتصادم تعمل لمالك ثانٍ دون المساس بالأول', () {
@@ -100,10 +100,10 @@ void main() {
     final fresh = BackupSnapshot(bags: [bag('B-new', '3')]);
     applyRestore(b, fresh, RestoreMode.replace);
     expect(readSnapshot(b).bags.map((x) => x.id), ['B-new']);
-    b.connection.dispose();
+    b.connection.close();
     final a = open('u:a');
     expect(readSnapshot(a).total, 4);
-    a.connection.dispose();
+    a.connection.close();
   });
 
   test('الحذف والتعديل بمعرف مالك آخر لا يعمل', () {
@@ -113,10 +113,10 @@ void main() {
     expect(b.removeGoal('A-g'), isFalse);
     final al = AlertsDb.sharingConnection(b.connection, ownerId: 'u:b');
     expect(al.removeRule('A-a'), isFalse);
-    b.connection.dispose();
+    b.connection.close();
     final a = open('u:a');
     expect(readSnapshot(a).total, 4);
-    a.connection.dispose();
+    a.connection.close();
   });
 
   test('كتابة بمعرف يخص مالكًا آخر ترمي ولا تعدّل صف الآخر', () {
@@ -127,12 +127,12 @@ void main() {
     expect(() => b.upsertGoal(Goal(id: 'A-g', metal: 'GOLD', targetGrams: Decimal.parse('1'), name: 'x')), throwsA(anything));
     expect(() => al.upsertRule(rule('A-a')), throwsA(anything));
     expect(() => b.restoreSale(sale('A-s', 'A-b')), throwsA(anything));
-    b.connection.dispose();
+    b.connection.close();
     final a = open('u:a');
     final s = readSnapshot(a);
     expect(s.bags.single.weightGrams, Decimal.parse('9'));
     expect(s.goals.single.name, 'A');
     expect(s.sales.length, 1);
-    a.connection.dispose();
+    a.connection.close();
   });
 }

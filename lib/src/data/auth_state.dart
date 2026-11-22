@@ -40,3 +40,6 @@ final currentOwnerProvider = Provider<String>((ref) {
   final auth = ref.watch(authProvider);
   return auth.status == AuthStatus.signedIn && auth.email != null ? 'u:${auth.email}' : 'local';
 });
+
+/// سجل الزكاة بيانات شخصية: لا يُكتب في وضع الضيف (قاعدة الضيف في 19.x).
+final isSignedInForRecords = Provider<bool>((ref) => !ref.watch(authProvider).isGuest);
