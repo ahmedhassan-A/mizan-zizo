@@ -19,64 +19,91 @@ class WaveNav extends StatelessWidget {
   /// شارة عدد غير المقروء على تبويب التنبيهات.
   final int unreadAlerts;
 
+  /// هامش طرفي: القوس المحيط بالأيقونة النشطة يبقى كاملًا حتى في التبويب الأول والأخير (لا قص عند زوايا الكبسولة).
+  static const double endInset = 34;
+
   static const tabs = [
     (icon: Icons.home_outlined, activeIcon: Icons.home, label: 'الرئيسية'),
     (icon: Icons.show_chart, activeIcon: Icons.show_chart, label: 'الأسعار'),
-    (icon: Icons.account_balance_wallet_outlined, activeIcon: Icons.account_balance_wallet, label: 'المحفظة'),
-    (icon: Icons.notifications_outlined, activeIcon: Icons.notifications, label: 'التنبيهات'),
+    (
+      icon: Icons.account_balance_wallet_outlined,
+      activeIcon: Icons.account_balance_wallet,
+      label: 'المحفظة',
+    ),
+    (
+      icon: Icons.notifications_outlined,
+      activeIcon: Icons.notifications,
+      label: 'التنبيهات',
+    ),
     (icon: Icons.more_horiz, activeIcon: Icons.more_horiz, label: 'المزيد'),
   ];
 
   @override
   Widget build(BuildContext context) {
-    final reduceMotion = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    final reduceMotion =
+        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(
-            MizanSpacing.x4, 0, MizanSpacing.x4, MizanSpacing.x2),
+          MizanSpacing.x4,
+          0,
+          MizanSpacing.x4,
+          MizanSpacing.x2,
+        ),
         child: Container(
-          height: 74,
+          height: 64,
           decoration: BoxDecoration(
             color: const Color(0xFF12151A), // داكن في الثيمين (3.2)
             borderRadius: BorderRadius.circular(MizanRadii.pill),
             boxShadow: const [
-              BoxShadow(color: Color(0x66000000), blurRadius: 16, offset: Offset(0, 6)),
+              BoxShadow(
+                color: Color(0x66000000),
+                blurRadius: 16,
+                offset: Offset(0, 6),
+              ),
             ],
           ),
           clipBehavior: Clip.antiAlias,
           child: LayoutBuilder(
             builder: (context, constraints) {
-              final tabWidth = constraints.maxWidth / tabs.length;
+              final tabWidth =
+                  (constraints.maxWidth - 2 * endInset) / tabs.length;
               return Stack(
                 children: [
                   // التلّة الذهبية المنزلقة تحت التبويب النشط.
                   AnimatedPositioned(
                     duration: reduceMotion ? Duration.zero : MizanMotion.base,
                     curve: MizanMotion.ease,
-                    right: tabWidth * currentIndex, // RTL: الأول يمينًا
+                    right:
+                        endInset + tabWidth * currentIndex, // RTL: الأول يمينًا
                     bottom: 0,
                     width: tabWidth,
-                    height: 74,
+                    height: 64,
                     child: IgnorePointer(
                       child: CustomPaint(
                         painter: _BumpPainter(color: MizanPalette.dark.navGold),
                       ),
                     ),
                   ),
-                  Row(
-                    children: [
-                      for (var i = 0; i < tabs.length; i++)
-                        Expanded(
-                          child: _WaveTab(
-                            icon: i == currentIndex ? tabs[i].activeIcon : tabs[i].icon,
-                            label: tabs[i].label,
-                            active: i == currentIndex,
-                            badgeCount: i == 3 ? unreadAlerts : 0,
-                            reduceMotion: reduceMotion,
-                            onTap: () => onTap(i),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: endInset),
+                    child: Row(
+                      children: [
+                        for (var i = 0; i < tabs.length; i++)
+                          Expanded(
+                            child: _WaveTab(
+                              icon: i == currentIndex
+                                  ? tabs[i].activeIcon
+                                  : tabs[i].icon,
+                              label: tabs[i].label,
+                              active: i == currentIndex,
+                              badgeCount: i == 3 ? unreadAlerts : 0,
+                              reduceMotion: reduceMotion,
+                              onTap: () => onTap(i),
+                            ),
                           ),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
                 ],
               );
@@ -117,16 +144,15 @@ class _WaveTab extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(MizanRadii.pill),
         child: SizedBox(
-          height: 74,
+          height: 64,
           child: Column(
-            mainAxisAlignment: MainAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const SizedBox(height: 10),
               Stack(
                 clipBehavior: Clip.none,
                 children: [
                   AnimatedSlide(
-                    offset: active ? const Offset(0, -0.14) : Offset.zero, // الأيقونة النشطة ترتفع داخل القوس
+                    offset: Offset.zero, // الأيقونة النشطة ترتفع داخل القوس
                     duration: reduceMotion ? Duration.zero : MizanMotion.base,
                     curve: MizanMotion.ease,
                     child: AnimatedScale(
@@ -146,19 +172,28 @@ class _WaveTab extends StatelessWidget {
                           color: Color(0xFFF0CE7A),
                           shape: BoxShape.circle,
                         ),
-                        constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+                        constraints: const BoxConstraints(
+                          minWidth: 16,
+                          minHeight: 16,
+                        ),
                         child: Text(
                           '$badgeCount',
                           textAlign: TextAlign.center,
                           style: const TextStyle(
-                              color: Color(0xFF17140E), fontSize: 10, height: 1),
+                            color: Color(0xFF17140E),
+                            fontSize: 10,
+                            height: 1,
+                          ),
                         ),
                       ),
                     ),
                 ],
               ),
               const SizedBox(height: 2),
-              Text(label, style: TextStyle(color: color, fontSize: 12, height: 1.2)),
+              Text(
+                label,
+                style: TextStyle(color: color, fontSize: 12, height: 1.2),
+              ),
             ],
           ),
         ),
@@ -167,48 +202,47 @@ class _WaveTab extends StatelessWidget {
   }
 }
 
-/// يرسم الكنتور: خط ذهبي رفيع على الحافة السفلية يرتفع في قوس جرسي (~14px) تحت التبويب النشط
-/// بتوهج ناعم وتعبئة خافتة، ويمتد الخط على عرض الشريط كله لأن الرسم يتجاوز حدود التبويب (مرجع Ahmed:
-/// الشريط الأسود بكنتور متحرك حول الأيقونة النشطة؛ اللون ذهب ميزان لا الأحمر).
+/// يرسم الكنتور (مرجع Ahmed: الشريط الأسود بقوس يحيط بالأيقونة النشطة): خط ذهبي رفيع على الحافة السفلية
+/// يرتفع في قوس جرسي شبه كامل الارتفاع يحيط بأيقونة التبويب النشط واسمه، بتوهج ناعم وتدرج داخلي.
+/// اللون ذهب ميزان لا الأحمر. الخط يمتد خارج حدود التبويب ويُقص بزوايا الكبسولة.
 class _BumpPainter extends CustomPainter {
   _BumpPainter({required this.color});
 
   final Color color;
 
-  static const double bumpHeight = 16;
-
   @override
   void paint(Canvas canvas, Size size) {
     final base = size.height - 1.5;
+    final top = 4.0;
     final c = size.width / 2;
-    final half = size.width * 0.46; // الكتف يمتد حتى حافتي التبويب
-    final top = base - bumpHeight;
+    final half = size.width * 0.74;
+    final far = size.width * 8;
 
     final contour = Path()
-      ..moveTo(-size.width * 8, base)
+      ..moveTo(-far, base)
       ..lineTo(c - half, base)
-      ..cubicTo(c - half * 0.45, base, c - half * 0.5, top, c, top)
-      ..cubicTo(c + half * 0.5, top, c + half * 0.45, base, c + half, base)
-      ..lineTo(size.width * 8, base);
+      ..cubicTo(c - half * 0.5, base, c - half * 0.72, top, c, top)
+      ..cubicTo(c + half * 0.72, top, c + half * 0.5, base, c + half, base)
+      ..lineTo(far, base);
 
     final fill = Path.from(contour)
-      ..lineTo(size.width * 8, size.height)
-      ..lineTo(-size.width * 8, size.height)
+      ..lineTo(far, size.height)
+      ..lineTo(-far, size.height)
       ..close();
     canvas.drawPath(
       fill,
       Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [color.withValues(alpha: 0.16), color.withValues(alpha: 0.0)],
-        ).createShader(Rect.fromLTWH(0, top, size.width, bumpHeight + 2)),
+        ..shader = RadialGradient(
+          center: const Alignment(0, 0.9),
+          radius: 0.9,
+          colors: [color.withValues(alpha: 0.20), color.withValues(alpha: 0.0)],
+        ).createShader(Rect.fromLTWH(c - half, top, half * 2, base - top)),
     );
 
     canvas.drawPath(
       contour,
       Paint()
-        ..color = color.withValues(alpha: 0.55)
+        ..color = color.withValues(alpha: 0.5)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 4
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
@@ -218,7 +252,7 @@ class _BumpPainter extends CustomPainter {
       Paint()
         ..color = color
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.6
+        ..strokeWidth = 1.8
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round,
     );
