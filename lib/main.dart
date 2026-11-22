@@ -1,10 +1,14 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 
 import 'src/app.dart';
 import 'src/data/auth_gateway.dart';
 import 'src/data/auth_state.dart';
+import 'src/data/local_price_history.dart';
+import 'src/data/price_history.dart';
 import 'src/data/pricing_service.dart';
 import 'src/data/supabase_config.dart';
 import 'src/data/supabase_remote_store.dart';
@@ -21,8 +25,12 @@ Future<void> main() async {
     gateway = SupabaseAuthGateway(Supabase.instance.client);
     remote = SupabaseRemoteStore(Supabase.instance.client);
   }
+  final dir = await getApplicationDocumentsDirectory();
+  final history = LocalPriceHistory.openAt(p.join(dir.path, 'mizan_prices.db'));
   runApp(ProviderScope(
     overrides: [
+      priceHistoryRecorderProvider.overrideWithValue(history),
+      priceHistoryProvider.overrideWithValue(history),
       authGatewayProvider.overrideWithValue(gateway),
       remoteStoreProvider.overrideWithValue(remote),
       spotProviderProvider.overrideWithValue(
