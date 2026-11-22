@@ -337,6 +337,31 @@ class PortfolioDb {
           ))
       .toList(growable: false);
 
+  /// إدراج سجل بيع كما هو من نسخة احتياطية دون المساس بالقطع (الاستعادة لا تعيد حساب شيء).
+  /// يتجاهل المعرف الموجود. يرجع true إن أُدرج.
+  bool restoreSale(Sale sale) {
+    _db.execute(
+      '''INSERT OR IGNORE INTO sales (id, owner_id, bag_id, asset_code, sold_grams, gross_egp, fees_egp, cost_basis_egp, realized_profit_egp, sold_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
+      [
+        sale.id,
+        ownerId,
+        sale.bagId,
+        sale.assetCode,
+        sale.soldGrams.toString(),
+        sale.grossEgp.toString(),
+        sale.feesEgp.toString(),
+        sale.costBasisEgp.toString(),
+        sale.realizedProfitEgp.toString(),
+        sale.soldAt.toUtc().toIso8601String(),
+      ],
+    );
+    return _db.updatedRows > 0;
+  }
+
+  /// حذف كل المبيعات (للاستعادة بالاستبدال فقط).
+  void removeAllSales() => _db.execute('DELETE FROM sales WHERE owner_id = ?', [ownerId]);
+
   /// تسجيل بيع ذري: يُدخل العملية ويحدّث وزن القطعة أو يحذفها عند البيع الكلي،
   /// في معاملة واحدة — لا يُسجَّل بيع بلا أثره على القطعة ولا العكس.
   void applySale(Sale sale, {Decimal? remainingGrams}) {

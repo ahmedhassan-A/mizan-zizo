@@ -1,0 +1,367 @@
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
+import 'package:decimal/decimal.dart';
+
+import '../core/assets/catalog.dart';
+import '../engines/alert_engine.dart';
+import 'alerts_db.dart';
+import 'portfolio_db.dart';
+
+/// النسخة الاحتياطية المحمولة (12.6أ، القناة 1): ملف JSON بيانات المستخدم المحلية فقط.
+///
+/// حدود صادقة:
+/// - الملف **غير مشفر** في هذا البناء: التشفير بكلمة سر «قرار تصميم مقترح» لم يعتمده المالك بعد.
+/// - بصمة التحقق (SHA-256) تكشف الملف الناقص أو المشوه عرضيًّا، ولا توثّق المصدر ولا تمنع التلاعب.
+/// - لا أسرار: القائمة البيضاء حقول المحفظة والأهداف والمبيعات وقواعد التنبيه فقط.
+const kBackupFormat = 'mizan-backup';
+const kBackupFormatVersion = 1;
+
+class BackupFormatException implements Exception {
+  const BackupFormatException(this.message);
+  final String message;
+  @override
+  String toString() => message;
+}
+
+class BackupSnapshot {
+  const BackupSnapshot({
+    this.bags = const [],
+    this.goals = const [],
+    this.sales = const [],
+    this.alerts = const [],
+  });
+
+  final List<Bag> bags;
+  final List<Goal> goals;
+  final List<Sale> sales;
+  final List<AlertRule> alerts;
+
+  int get total => bags.length + goals.length + sales.length + alerts.length;
+}
+
+class BackupFile {
+  const BackupFile({required this.createdAt, required this.snapshot});
+  final DateTime createdAt;
+  final BackupSnapshot snapshot;
+}
+
+enum RestoreMode { merge, replace }
+
+class RestorePreview {
+  const RestorePreview({
+    required this.added,
+    required this.same,
+    required this.conflicts,
+    required this.removedOnReplace,
+  });
+
+  /// عناصر ستضاف (معرفها غير موجود محليًّا) لكل نوع.
+  final Map<String, int> added;
+
+  /// عناصر مطابقة تمامًا لما هو موجود.
+  final Map<String, int> same;
+
+  /// معرف موجود محليًّا بمحتوى مختلف: الدمج يُبقي المحلي، والاستبدال يأخذ الملف.
+  final Map<String, int> conflicts;
+
+  /// ما سيُحذف محليًّا لو اختير الاستبدال (غير موجود في الملف).
+  final Map<String, int> removedOnReplace;
+}
+
+String _d(Decimal v) => v.toString();
+
+Map<String, Object?> _bagJson(Bag b) => {
+      'id': b.id,
+      'assetCode': b.assetCode,
+      'weightGrams': _d(b.weightGrams),
+      'paidEgpPerGram': _d(b.paidEgpPerGram),
+      'makingPaidEgp': _d(b.makingPaidEgp),
+      'boughtAt': b.boughtAt.toUtc().toIso8601String(),
+      'note': b.note,
+    };
+
+Map<String, Object?> _goalJson(Goal g) =>
+    {'id': g.id, 'metal': g.metal, 'targetGrams': _d(g.targetGrams), 'name': g.name};
+
+Map<String, Object?> _saleJson(Sale s) => {
+      'id': s.id,
+      'bagId': s.bagId,
+      'assetCode': s.assetCode,
+      'soldGrams': _d(s.soldGrams),
+      'grossEgp': _d(s.grossEgp),
+      'feesEgp': _d(s.feesEgp),
+      'costBasisEgp': _d(s.costBasisEgp),
+      'realizedProfitEgp': _d(s.realizedProfitEgp),
+      'soldAt': s.soldAt.toUtc().toIso8601String(),
+    };
+
+Map<String, Object?> _alertJson(AlertRule a) => {
+      'id': a.id,
+      'assetCode': a.assetCode,
+      'kind': a.kind.name,
+      'direction': a.direction?.name,
+      'thresholdEgp': a.thresholdEgp == null ? null : _d(a.thresholdEgp!),
+      'changePct': a.changePct == null ? null : _d(a.changePct!),
+      'basis': a.basis.name,
+      'cooldownMin': a.cooldownMin,
+      'active': a.active,
+      'lastTriggeredAt': a.lastTriggeredAt?.toUtc().toIso8601String(),
+    };
+
+/// ترتيب ثابت بالمعرف: نفس البيانات تعطي نفس الملف والبصمة أيًّا كان ترتيب القراءة.
+List<Map<String, Object?>> _sorted<T>(List<T> items, String Function(T) id, Map<String, Object?> Function(T) js) =>
+    (items.toList()..sort((x, y) => id(x).compareTo(id(y)))).map(js).toList();
+
+Map<String, Object?> _payload(BackupSnapshot s) => {
+      'bags': _sorted<Bag>(s.bags, (b) => b.id, _bagJson),
+      'goals': _sorted<Goal>(s.goals, (g) => g.id, _goalJson),
+      'sales': _sorted<Sale>(s.sales, (x) => x.id, _saleJson),
+      'alerts': _sorted<AlertRule>(s.alerts, (x) => x.id, _alertJson),
+    };
+
+String _checksum(Object? payload) => sha256.convert(utf8.encode(jsonEncode(payload))).toString();
+
+/// يبني نص ملف النسخة الاحتياطية.
+String encodeBackup(BackupSnapshot snapshot, {required DateTime now}) {
+  final payload = _payload(snapshot);
+  return const JsonEncoder.withIndent('  ').convert({
+    'format': kBackupFormat,
+    'formatVersion': kBackupFormatVersion,
+    'createdAt': now.toUtc().toIso8601String(),
+    'counts': {
+      'bags': snapshot.bags.length,
+      'goals': snapshot.goals.length,
+      'sales': snapshot.sales.length,
+      'alerts': snapshot.alerts.length,
+    },
+    'checksum': _checksum(payload),
+    'payload': payload,
+  });
+}
+
+T _req<T>(Map<String, dynamic> m, String k, String where) {
+  final v = m[k];
+  if (v is! T) throw BackupFormatException('الملف تالف: الحقل «$k» ناقص أو غلط في $where');
+  return v;
+}
+
+Decimal _dec(Map<String, dynamic> m, String k, String where) {
+  final v = _req<String>(m, k, where);
+  final d = Decimal.tryParse(v);
+  if (d == null) throw BackupFormatException('الملف تالف: القيمة «$k» مش رقم في $where');
+  return d;
+}
+
+DateTime _time(Map<String, dynamic> m, String k, String where) {
+  final v = DateTime.tryParse(_req<String>(m, k, where));
+  if (v == null) throw BackupFormatException('الملف تالف: التاريخ «$k» غلط في $where');
+  return v;
+}
+
+List<Map<String, dynamic>> _list(Map<String, dynamic> payload, String k) {
+  final v = payload[k];
+  if (v is! List) throw BackupFormatException('الملف تالف: القسم «$k» ناقص');
+  return [
+    for (final e in v)
+      if (e is Map<String, dynamic>) e else throw BackupFormatException('الملف تالف: عنصر غلط في «$k»'),
+  ];
+}
+
+/// يقرأ الملف ويتحقق من هويته وإصداره وبصمته وحقوله. أي خلل يرمي [BackupFormatException]
+/// برسالة بالعامية ولا يُعدّل أي بيانات.
+BackupFile decodeBackup(String text) {
+  final Object? root;
+  try {
+    root = jsonDecode(text);
+  } on FormatException {
+    throw const BackupFormatException('الملف ده مش نسخة احتياطية من ميزان أو ناقص.');
+  }
+  if (root is! Map<String, dynamic> || root['format'] != kBackupFormat) {
+    throw const BackupFormatException('الملف ده مش نسخة احتياطية من ميزان.');
+  }
+  final version = root['formatVersion'];
+  if (version is! int || version < 1) throw const BackupFormatException('إصدار الملف غير معروف.');
+  if (version > kBackupFormatVersion) {
+    throw const BackupFormatException('الملف ده من إصدار أحدث من التطبيق. حدّث التطبيق الأول.');
+  }
+  final payload = root['payload'];
+  if (payload is! Map<String, dynamic>) throw const BackupFormatException('الملف تالف: مفيش بيانات.');
+  if (root['checksum'] != _checksum(payload)) {
+    throw const BackupFormatException('الملف تالف أو اتعدّل: بصمة التحقق مش مطابقة.');
+  }
+  final created = _time(root.cast<String, dynamic>(), 'createdAt', 'الملف');
+
+  void knownAsset(String code, String where) {
+    if (!kAssetByCode.containsKey(code)) throw BackupFormatException('كود أصل غير معروف «$code» في $where');
+  }
+
+  final bags = <Bag>[
+    for (final m in _list(payload, 'bags'))
+      () {
+        final code = _req<String>(m, 'assetCode', 'قطعة');
+        knownAsset(code, 'قطعة');
+        return Bag(
+          id: _req<String>(m, 'id', 'قطعة'),
+          assetCode: code,
+          weightGrams: _dec(m, 'weightGrams', 'قطعة'),
+          paidEgpPerGram: _dec(m, 'paidEgpPerGram', 'قطعة'),
+          makingPaidEgp: _dec(m, 'makingPaidEgp', 'قطعة'),
+          boughtAt: _time(m, 'boughtAt', 'قطعة'),
+          note: _req<String>(m, 'note', 'قطعة'),
+        );
+      }(),
+  ];
+  final goals = <Goal>[
+    for (final m in _list(payload, 'goals'))
+      Goal(
+        id: _req<String>(m, 'id', 'هدف'),
+        metal: () {
+          final metal = _req<String>(m, 'metal', 'هدف');
+          if (metal != 'GOLD' && metal != 'SILVER') throw const BackupFormatException('الملف تالف: معدن الهدف غير معروف');
+          return metal;
+        }(),
+        targetGrams: _dec(m, 'targetGrams', 'هدف'),
+        name: _req<String>(m, 'name', 'هدف'),
+      ),
+  ];
+  final sales = <Sale>[
+    for (final m in _list(payload, 'sales'))
+      () {
+        final code = _req<String>(m, 'assetCode', 'عملية بيع');
+        knownAsset(code, 'عملية بيع');
+        return Sale(
+          id: _req<String>(m, 'id', 'عملية بيع'),
+          bagId: _req<String>(m, 'bagId', 'عملية بيع'),
+          assetCode: code,
+          soldGrams: _dec(m, 'soldGrams', 'عملية بيع'),
+          grossEgp: _dec(m, 'grossEgp', 'عملية بيع'),
+          feesEgp: _dec(m, 'feesEgp', 'عملية بيع'),
+          costBasisEgp: _dec(m, 'costBasisEgp', 'عملية بيع'),
+          realizedProfitEgp: _dec(m, 'realizedProfitEgp', 'عملية بيع'),
+          soldAt: _time(m, 'soldAt', 'عملية بيع'),
+        );
+      }(),
+  ];
+  final alerts = <AlertRule>[
+    for (final m in _list(payload, 'alerts'))
+      () {
+        final code = _req<String>(m, 'assetCode', 'تنبيه');
+        knownAsset(code, 'تنبيه');
+        T? en<T extends Enum>(List<T> values, String k) {
+          final v = m[k];
+          if (v == null) return null;
+          for (final e in values) {
+            if (e.name == v) return e;
+          }
+          throw BackupFormatException('الملف تالف: قيمة «$k» غير معروفة في تنبيه');
+        }
+
+        Decimal? optDec(String k) => m[k] == null ? null : _dec(m, k, 'تنبيه');
+        return AlertRule(
+          id: _req<String>(m, 'id', 'تنبيه'),
+          assetCode: code,
+          kind: en(AlertKind.values, 'kind') ?? (throw const BackupFormatException('الملف تالف: نوع التنبيه ناقص')),
+          direction: en(AlertDirection.values, 'direction'),
+          thresholdEgp: optDec('thresholdEgp'),
+          changePct: optDec('changePct'),
+          basis: en(AlertBasis.values, 'basis') ?? AlertBasis.raw,
+          cooldownMin: _req<int>(m, 'cooldownMin', 'تنبيه'),
+          active: _req<bool>(m, 'active', 'تنبيه'),
+          lastTriggeredAt: m['lastTriggeredAt'] == null ? null : _time(m, 'lastTriggeredAt', 'تنبيه'),
+        );
+      }(),
+  ];
+  return BackupFile(
+    createdAt: created,
+    snapshot: BackupSnapshot(bags: bags, goals: goals, sales: sales, alerts: alerts),
+  );
+}
+
+/// يقرأ لقطة من القواعد المحلية الحالية.
+BackupSnapshot readSnapshot(PortfolioDb portfolio, AlertsDb alerts) => BackupSnapshot(
+      bags: portfolio.loadAll(),
+      goals: portfolio.loadGoals(),
+      sales: portfolio.loadSales(),
+      alerts: alerts.loadRules(),
+    );
+
+/// معاينة الأثر قبل أي كتابة (لا استبدال صامت).
+RestorePreview previewRestore(BackupSnapshot current, BackupSnapshot incoming) {
+  final added = <String, int>{};
+  final same = <String, int>{};
+  final conflicts = <String, int>{};
+  final removed = <String, int>{};
+
+  void tally<T>(String name, List<T> cur, List<T> inc, String Function(T) id, Map<String, Object?> Function(T) js) {
+    final curById = {for (final c in cur) id(c): jsonEncode(js(c))};
+    final incIds = <String>{};
+    var a = 0, s = 0, c = 0;
+    for (final i in inc) {
+      incIds.add(id(i));
+      final existing = curById[id(i)];
+      if (existing == null) {
+        a++;
+      } else if (existing == jsonEncode(js(i))) {
+        s++;
+      } else {
+        c++;
+      }
+    }
+    added[name] = a;
+    same[name] = s;
+    conflicts[name] = c;
+    removed[name] = curById.keys.where((k) => !incIds.contains(k)).length;
+  }
+
+  tally<Bag>('bags', current.bags, incoming.bags, (b) => b.id, _bagJson);
+  tally<Goal>('goals', current.goals, incoming.goals, (g) => g.id, _goalJson);
+  tally<Sale>('sales', current.sales, incoming.sales, (s) => s.id, _saleJson);
+  tally<AlertRule>('alerts', current.alerts, incoming.alerts, (a) => a.id, _alertJson);
+  return RestorePreview(added: added, same: same, conflicts: conflicts, removedOnReplace: removed);
+}
+
+/// يطبق الاستعادة. الدمج: يضيف الناقص فقط ويُبقي المحلي عند التعارض. الاستبدال: يطابق الملف.
+/// الاستعادة لا تُشغّل أي منطق بيع أو تنبيه: السجلات تُدرج كما هي.
+void applyRestore(PortfolioDb portfolio, AlertsDb alerts, BackupSnapshot incoming, RestoreMode mode) {
+  if (mode == RestoreMode.replace) {
+    for (final b in portfolio.loadAll()) {
+      portfolio.remove(b.id);
+    }
+    for (final g in portfolio.loadGoals()) {
+      portfolio.removeGoal(g.id);
+    }
+    portfolio.removeAllSales();
+    for (final r in alerts.loadRules()) {
+      alerts.removeRule(r.id);
+    }
+    for (final b in incoming.bags) {
+      portfolio.upsert(b);
+    }
+    for (final g in incoming.goals) {
+      portfolio.upsertGoal(g);
+    }
+    for (final s in incoming.sales) {
+      portfolio.restoreSale(s);
+    }
+    for (final a in incoming.alerts) {
+      alerts.upsertRule(a);
+    }
+    return;
+  }
+  final bagIds = portfolio.loadAll().map((b) => b.id).toSet();
+  final goalIds = portfolio.loadGoals().map((g) => g.id).toSet();
+  final ruleIds = alerts.loadRules().map((r) => r.id).toSet();
+  for (final b in incoming.bags) {
+    if (!bagIds.contains(b.id)) portfolio.upsert(b);
+  }
+  for (final g in incoming.goals) {
+    if (!goalIds.contains(g.id)) portfolio.upsertGoal(g);
+  }
+  for (final s in incoming.sales) {
+    portfolio.restoreSale(s);
+  }
+  for (final a in incoming.alerts) {
+    if (!ruleIds.contains(a.id)) alerts.upsertRule(a);
+  }
+}
