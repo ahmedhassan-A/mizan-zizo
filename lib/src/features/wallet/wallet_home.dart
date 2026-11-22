@@ -14,6 +14,7 @@ import '../../pricing/models.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
 import '../widgets/mizan_widgets.dart';
+import 'wallet_goals_sales.dart';
 
 const _engine = PortfolioEngine();
 
@@ -254,6 +255,8 @@ class _WalletBodyState extends ConsumerState<_WalletBody> {
           onSelectionChanged: (s) => setState(() => _sort = s.first),
         ),
         const SizedBox(height: MizanSpacing.x2),
+        GoalsSection(bags: bags),
+        const SizedBox(height: MizanSpacing.x2),
         Card(
           child: Column(
             children: [
@@ -273,6 +276,8 @@ class _WalletBodyState extends ConsumerState<_WalletBody> {
             label: const Text('أضف قطعة'),
           ),
         ),
+        const SizedBox(height: MizanSpacing.x3),
+        const SalesSection(),
       ],
     );
   }
@@ -405,6 +410,14 @@ class _HoldingRow extends ConsumerWidget {
               onTap: () {
                 Navigator.of(ctx).pop();
                 showAddBagSheet(context, existing: bag);
+              },
+            ),
+            ListTile(
+              leading: Icon(Icons.sell_outlined, color: p.gold),
+              title: const Text('سجّل بيع'),
+              onTap: () {
+                Navigator.of(ctx).pop();
+                showSaleSheet(context, bag);
               },
             ),
             ListTile(

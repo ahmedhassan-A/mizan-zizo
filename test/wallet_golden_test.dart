@@ -59,8 +59,23 @@ void main() {
       paidEgpPerGram: Decimal.parse('2100'),
       boughtAt: DateTime.utc(2026, 9, 15),
     ));
+    db.upsertGoal(Goal(id: 'g1', metal: 'GOLD', targetGrams: Decimal.parse('100'), name: 'جهاز'));
+    db.applySale(
+      Sale(
+        id: 's1',
+        bagId: 'b1',
+        assetCode: 'GOLD_21',
+        soldGrams: Decimal.parse('10'),
+        grossEgp: Decimal.parse('40000'),
+        feesEgp: Decimal.parse('500'),
+        costBasisEgp: Decimal.parse('30100'),
+        realizedProfitEgp: Decimal.parse('9400'),
+        soldAt: DateTime.utc(2026, 11, 20),
+      ),
+      remainingGrams: Decimal.parse('40'),
+    );
 
-    tester.view.physicalSize = const Size(780, 1688);
+    tester.view.physicalSize = const Size(780, 2200);
     tester.view.devicePixelRatio = 2.0;
     addTearDown(tester.view.reset);
 
@@ -78,7 +93,7 @@ void main() {
         home: const Directionality(textDirection: TextDirection.rtl, child: Scaffold(body: WalletHome())),
       ),
     ));
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
     await expectLater(find.byType(WalletHome), matchesGoldenFile('goldens/wallet.png'));
   });
 }
