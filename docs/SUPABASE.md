@@ -39,4 +39,4 @@ Status:
 - `supabase/tests/live_sync_isolation_check.py`: sync RPCs and tombstones. anon denied on sync_pull/sync_push and trigger functions not callable by anon or authenticated; forged owner_id/rev inside rows and at top level ignored; B cannot update/delete/read A's rows or tombstones through the RPC; stale or missing base_rev never writes; snapshot tables insert-only; tombstones cannot be written directly; sequence usable by authenticated (empty push and inserts succeed). 32/32 passed.
 - Not rerun this round: `rls_check_all.sql` in the SQL editor (the HTTP checks above cover the same operations with real sessions).
 - Test users were created with the dashboard (reserved domain, confirmed by SQL), then deleted; bags, sales, goals, alerts, zakat and tombstones verified at 0.
-- Known and accepted: a user can set `rev` on their own rows directly; this only affects their own rows' compare-and-swap, never another user's.
+- Open: direct client writes to the `rev` column were not tested; only own rows could be affected (RLS), but this is unverified.
