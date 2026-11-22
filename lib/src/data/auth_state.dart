@@ -33,3 +33,10 @@ class LoginReminderDismissed extends Notifier<Set<String>> {
 
 final loginReminderDismissedProvider =
     NotifierProvider<LoginReminderDismissed, Set<String>>(LoginReminderDismissed.new);
+
+/// نطاق المالك المحلي: «local» للضيف، و`u:<email>` بعد دخول فعلي.
+/// لا محاكاة دخول — يتبع authProvider كما هو.
+final currentOwnerProvider = Provider<String>((ref) {
+  final auth = ref.watch(authProvider);
+  return auth.status == AuthStatus.signedIn && auth.email != null ? 'u:\${auth.email}' : 'local';
+});

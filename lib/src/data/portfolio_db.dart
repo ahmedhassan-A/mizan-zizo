@@ -91,38 +91,77 @@ class Sale {
 /// معاملات ذرية، قيود سلامة CHECK على المدخلات، وWAL للاتساق عند الإيقاف المفاجئ.
 /// المزامنة مع سوبا بيز لاحقًا فوق نفس المخطط بعد قرار المالك.
 class PortfolioDb {
-  PortfolioDb._(this._db);
+  PortfolioDb._(this._db, {this.ownerId = 'local'});
 
   final Database _db;
 
+  /// نطاق المالك: كل قراءة وكتابة مقيّدة به — عزل محلي بين الحسابات على نفس
+  /// الجهاز. «local» للضيف، و`u:<email>` بعد الدخول الفعلي.
+  final String ownerId;
+
   /// يفتح قاعدة الإنتاج في دليل مستندات التطبيق.
-  static Future<PortfolioDb> open() async {
+  static Future<PortfolioDb> open({String ownerId = 'local'}) async {
     final dir = await getApplicationDocumentsDirectory();
-    return openAt(p.join(dir.path, 'mizan.db'));
+    return openAt(p.join(dir.path, 'mizan.db'), ownerId: ownerId);
   }
 
   /// يفتح قاعدة في مسار محدد (أو :memory: للاختبارات).
-  static PortfolioDb openAt(String path) {
+  static PortfolioDb openAt(String path, {String ownerId = 'local'}) {
     final db = path == ':memory:' ? sqlite3.openInMemory() : sqlite3.open(path);
-    final store = PortfolioDb._(db);
+    final store = PortfolioDb._(db, ownerId: ownerId);
     store._init();
     return store;
   }
 
   /// إصدار المخطط الحالي. كل تغيير لاحق يزيده ويضيف خطوة ترحيل في [_migrate] —
   /// لا تُعاد كتابة CREATE TABLE فوق بيانات قائمة بلا ترحيل صريح.
-  static const int kSchemaVersion = 1;
+  static const int kSchemaVersion = 2;
 
-  /// الترحيل بين الإصدارات: user_version 0 (قاعدة قديمة بلا إصدار) تُعامل كـ1
-  /// لأن المخطط الحالي هو الإصدار الأول؛ الترقيات المستقبلية تُضاف هنا بخطوات
-  /// متسلسلة داخل معاملة حتى لا تبقى قاعدة بين إصدارين عند فشل منتصف الترحيل.
+  /// الترحيل بين الإصدارات بخطوات متسلسلة داخل معاملة حتى لا تبقى قاعدة بين
+  /// إصدارين عند فشل منتصف الترحيل. v0 إما قاعدة جديدة (يُبنى أحدث مخطط) أو
+  /// قاعدة ما قبل الترقيم بمخطط إصدار 1 (تُرحَّل). v1→v2: عمود owner_id على كل
+  /// الجداول وإعادة بناء لقطات التقييم بمفتاح (مالك، يوم) للعزل بين الحسابات.
   void _migrate() {
-    final v = _db.userVersion;
+    var v = _db.userVersion;
     if (v > kSchemaVersion) {
       throw StateError('إصدار قاعدة أحدث من التطبيق: $v > $kSchemaVersion');
     }
-    // v == 0: إما قاعدة جديدة أو ما قبل الترقيم؛ المخطط الحالي هو 1.
-    _db.userVersion = kSchemaVersion;
+    if (v == 0) {
+      final hasBags = _db
+          .select("SELECT name FROM sqlite_master WHERE type='table' AND name='bags'")
+          .isNotEmpty;
+      if (!hasBags) {
+        _db.userVersion = kSchemaVersion;
+        return;
+      }
+      v = 1;
+    }
+    if (v == 1) {
+      _db.execute('BEGIN IMMEDIATE');
+      try {
+        for (final t in ['bags', 'goals', 'sales']) {
+          _db.execute("ALTER TABLE $t ADD COLUMN owner_id TEXT NOT NULL DEFAULT 'local'");
+        }
+        _db.execute('''
+          CREATE TABLE valuation_snapshots_v2 (
+            owner_id TEXT NOT NULL DEFAULT 'local',
+            captured_day TEXT NOT NULL,
+            total_egp TEXT NOT NULL CHECK (CAST(total_egp AS REAL) >= 0),
+            stamp TEXT NOT NULL DEFAULT 'demo' CHECK (stamp IN ('global','local','demo')),
+            PRIMARY KEY (owner_id, captured_day)
+          )
+        ''');
+        _db.execute(
+            "INSERT INTO valuation_snapshots_v2 (owner_id, captured_day, total_egp, stamp) SELECT 'local', captured_day, total_egp, stamp FROM valuation_snapshots");
+        _db.execute('DROP TABLE valuation_snapshots');
+        _db.execute('ALTER TABLE valuation_snapshots_v2 RENAME TO valuation_snapshots');
+        _db.userVersion = 2;
+        _db.execute('COMMIT');
+      } catch (_) {
+        _db.execute('ROLLBACK');
+        rethrow;
+      }
+    }
   }
 
   void _init() {
@@ -133,6 +172,7 @@ class PortfolioDb {
       ..execute('''
         CREATE TABLE IF NOT EXISTS bags (
           id TEXT PRIMARY KEY,
+          owner_id TEXT NOT NULL DEFAULT 'local',
           weight_grams TEXT NOT NULL CHECK (CAST(weight_grams AS REAL) > 0),
           asset_code TEXT NOT NULL CHECK (asset_code IN ('GOLD_24','GOLD_22','GOLD_21','GOLD_18','GOLD_14','SILVER_999','SILVER_925','SILVER_800')),
           paid_egp_per_gram TEXT NOT NULL CHECK (CAST(paid_egp_per_gram AS REAL) >= 0),
@@ -148,6 +188,7 @@ class PortfolioDb {
       ..execute('''
         CREATE TABLE IF NOT EXISTS goals (
           id TEXT PRIMARY KEY,
+          owner_id TEXT NOT NULL DEFAULT 'local',
           metal TEXT NOT NULL CHECK (metal IN ('GOLD','SILVER')),
           target_grams TEXT NOT NULL CHECK (CAST(target_grams AS REAL) > 0),
           name TEXT NOT NULL DEFAULT '',
@@ -158,6 +199,7 @@ class PortfolioDb {
       ..execute('''
         CREATE TABLE IF NOT EXISTS sales (
           id TEXT PRIMARY KEY,
+          owner_id TEXT NOT NULL DEFAULT 'local',
           bag_id TEXT NOT NULL,
           asset_code TEXT NOT NULL CHECK (asset_code IN ('GOLD_24','GOLD_22','GOLD_21','GOLD_18','GOLD_14','SILVER_999','SILVER_925','SILVER_800')),
           sold_grams TEXT NOT NULL CHECK (CAST(sold_grams AS REAL) > 0),
@@ -173,16 +215,17 @@ class PortfolioDb {
           'CREATE INDEX IF NOT EXISTS idx_sales_sold_at ON sales (sold_at)')
       ..execute('''
         CREATE TABLE IF NOT EXISTS valuation_snapshots (
-          id INTEGER PRIMARY KEY AUTOINCREMENT,
-          captured_day TEXT NOT NULL UNIQUE,
+          owner_id TEXT NOT NULL DEFAULT 'local',
+          captured_day TEXT NOT NULL,
           total_egp TEXT NOT NULL CHECK (CAST(total_egp AS REAL) >= 0),
-          stamp TEXT NOT NULL DEFAULT 'demo' CHECK (stamp IN ('global','local','demo'))
+          stamp TEXT NOT NULL DEFAULT 'demo' CHECK (stamp IN ('global','local','demo')),
+          PRIMARY KEY (owner_id, captured_day)
         )
       ''');
   }
 
   List<Bag> loadAll() => _db
-      .select('SELECT * FROM bags ORDER BY bought_at DESC, rowid DESC')
+      .select('SELECT * FROM bags WHERE owner_id = ? ORDER BY bought_at DESC, rowid DESC', [ownerId])
       .map(_rowToBag)
       .toList(growable: false);
 
@@ -191,8 +234,8 @@ class PortfolioDb {
     _db.execute('BEGIN IMMEDIATE');
     try {
       _db.execute(
-        '''INSERT INTO bags (id, asset_code, weight_grams, paid_egp_per_gram, making_paid_egp, bought_at, note, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+        '''INSERT INTO bags (id, owner_id, asset_code, weight_grams, paid_egp_per_gram, making_paid_egp, bought_at, note, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ','now'))
            ON CONFLICT(id) DO UPDATE SET
              asset_code = excluded.asset_code,
              weight_grams = excluded.weight_grams,
@@ -203,6 +246,7 @@ class PortfolioDb {
              updated_at = excluded.updated_at''',
         [
           bag.id,
+          ownerId,
           bag.assetCode,
           bag.weightGrams.toString(),
           bag.paidEgpPerGram.toString(),
@@ -221,7 +265,7 @@ class PortfolioDb {
   bool remove(String id) {
     _db.execute('BEGIN IMMEDIATE');
     try {
-      _db.execute('DELETE FROM bags WHERE id = ?', [id]);
+      _db.execute('DELETE FROM bags WHERE id = ? AND owner_id = ?', [id, ownerId]);
       final changed = _db.updatedRows > 0;
       _db.execute('COMMIT');
       return changed;
@@ -234,7 +278,7 @@ class PortfolioDb {
   // — الأهداف (19.3) —
 
   List<Goal> loadGoals() => _db
-      .select('SELECT * FROM goals ORDER BY rowid')
+      .select('SELECT * FROM goals WHERE owner_id = ? ORDER BY rowid', [ownerId])
       .map((r) => Goal(
             id: r['id'] as String,
             metal: r['metal'] as String,
@@ -247,14 +291,14 @@ class PortfolioDb {
     _db.execute('BEGIN IMMEDIATE');
     try {
       _db.execute(
-        '''INSERT INTO goals (id, metal, target_grams, name, updated_at)
-           VALUES (?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+        '''INSERT INTO goals (id, owner_id, metal, target_grams, name, updated_at)
+           VALUES (?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ','now'))
            ON CONFLICT(id) DO UPDATE SET
              metal = excluded.metal,
              target_grams = excluded.target_grams,
              name = excluded.name,
              updated_at = excluded.updated_at''',
-        [goal.id, goal.metal, goal.targetGrams.toString(), goal.name],
+        [goal.id, ownerId, goal.metal, goal.targetGrams.toString(), goal.name],
       );
       _db.execute('COMMIT');
     } catch (_) {
@@ -266,7 +310,7 @@ class PortfolioDb {
   bool removeGoal(String id) {
     _db.execute('BEGIN IMMEDIATE');
     try {
-      _db.execute('DELETE FROM goals WHERE id = ?', [id]);
+      _db.execute('DELETE FROM goals WHERE id = ? AND owner_id = ?', [id, ownerId]);
       final changed = _db.updatedRows > 0;
       _db.execute('COMMIT');
       return changed;
@@ -279,7 +323,7 @@ class PortfolioDb {
   // — عمليات البيع (19.7) —
 
   List<Sale> loadSales() => _db
-      .select('SELECT * FROM sales ORDER BY sold_at DESC, rowid DESC')
+      .select('SELECT * FROM sales WHERE owner_id = ? ORDER BY sold_at DESC, rowid DESC', [ownerId])
       .map((r) => Sale(
             id: r['id'] as String,
             bagId: r['bag_id'] as String,
@@ -299,10 +343,11 @@ class PortfolioDb {
     _db.execute('BEGIN IMMEDIATE');
     try {
       _db.execute(
-        '''INSERT INTO sales (id, bag_id, asset_code, sold_grams, gross_egp, fees_egp, cost_basis_egp, realized_profit_egp, sold_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)''',
+        '''INSERT INTO sales (id, owner_id, bag_id, asset_code, sold_grams, gross_egp, fees_egp, cost_basis_egp, realized_profit_egp, sold_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
         [
           sale.id,
+          ownerId,
           sale.bagId,
           sale.assetCode,
           sale.soldGrams.toString(),
@@ -314,11 +359,11 @@ class PortfolioDb {
         ],
       );
       if (remainingGrams == null) {
-        _db.execute('DELETE FROM bags WHERE id = ?', [sale.bagId]);
+        _db.execute('DELETE FROM bags WHERE id = ? AND owner_id = ?', [sale.bagId, ownerId]);
       } else {
         _db.execute(
-          "UPDATE bags SET weight_grams = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?",
-          [remainingGrams.toString(), sale.bagId],
+          "UPDATE bags SET weight_grams = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ? AND owner_id = ?",
+          [remainingGrams.toString(), sale.bagId, ownerId],
         );
       }
       _db.execute('COMMIT');
@@ -336,9 +381,9 @@ class PortfolioDb {
   void recordSnapshot(Decimal totalEgp, {DateTime? now, String stamp = 'demo'}) {
     final day = (now ?? DateTime.now()).toUtc().toIso8601String().substring(0, 10);
     _db.execute(
-      '''INSERT INTO valuation_snapshots (captured_day, total_egp, stamp) VALUES (?, ?, ?)
-         ON CONFLICT(captured_day) DO UPDATE SET total_egp = excluded.total_egp, stamp = excluded.stamp''',
-      [day, totalEgp.toString(), stamp],
+      '''INSERT INTO valuation_snapshots (owner_id, captured_day, total_egp, stamp) VALUES (?, ?, ?, ?)
+         ON CONFLICT(owner_id, captured_day) DO UPDATE SET total_egp = excluded.total_egp, stamp = excluded.stamp''',
+      [ownerId, day, totalEgp.toString(), stamp],
     );
   }
 
@@ -350,14 +395,15 @@ class PortfolioDb {
   }) {
     final cutoff = (now ?? DateTime.now()).toUtc().subtract(minAge).toIso8601String().substring(0, 10);
     final rows = _db.select(
-      'SELECT captured_day, total_egp FROM valuation_snapshots WHERE captured_day <= ? AND stamp = ? ORDER BY captured_day LIMIT 1',
-      [cutoff, stamp],
+      'SELECT captured_day, total_egp FROM valuation_snapshots WHERE owner_id = ? AND captured_day <= ? AND stamp = ? ORDER BY captured_day LIMIT 1',
+      [ownerId, cutoff, stamp],
     );
     if (rows.isEmpty) return null;
     return (day: rows.first['captured_day'] as String, totalEgp: Decimal.parse(rows.first['total_egp'] as String));
   }
 
-  int get count => _db.select('SELECT COUNT(*) AS c FROM bags').first['c'] as int;
+  int get count =>
+      _db.select('SELECT COUNT(*) AS c FROM bags WHERE owner_id = ?', [ownerId]).first['c'] as int;
 
   void close() => _db.close();
 

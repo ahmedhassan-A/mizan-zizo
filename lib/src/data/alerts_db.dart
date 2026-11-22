@@ -24,29 +24,66 @@ class AlertEvent {
 
 /// مخزن التنبيهات المحلي على نفس قاعدة mizan.db بمعاملات وقيود سلامة.
 class AlertsDb {
-  AlertsDb._(this._db);
+  AlertsDb._(this._db, {this.ownerId = 'local'});
 
   final Database _db;
 
-  static Future<AlertsDb> open() async {
+  /// نطاق المالك — نفس عزل المحفظة: لا قاعدة ولا حدث يظهر خارج مالكه.
+  final String ownerId;
+
+  static Future<AlertsDb> open({String ownerId = 'local'}) async {
     final dir = await getApplicationDocumentsDirectory();
-    return openAt(p.join(dir.path, 'mizan.db'));
+    return openAt(p.join(dir.path, 'mizan.db'), ownerId: ownerId);
   }
 
-  static AlertsDb openAt(String path) {
+  static AlertsDb openAt(String path, {String ownerId = 'local'}) {
     final db = path == ':memory:' ? sqlite3.openInMemory() : sqlite3.open(path);
-    final store = AlertsDb._(db);
+    final store = AlertsDb._(db, ownerId: ownerId);
     store._init();
     return store;
   }
 
+  /// إصدار المخطط — نفس نمط ترحيل PortfolioDb. v1→v2: owner_id للعزل.
+  static const int kSchemaVersion = 2;
+
+  void _migrate() {
+    var v = _db.userVersion;
+    if (v > kSchemaVersion) {
+      throw StateError('إصدار قاعدة أحدث من التطبيق: $v > $kSchemaVersion');
+    }
+    if (v == 0) {
+      final hasAlerts = _db
+          .select("SELECT name FROM sqlite_master WHERE type='table' AND name='alerts'")
+          .isNotEmpty;
+      if (!hasAlerts) {
+        _db.userVersion = kSchemaVersion;
+        return;
+      }
+      v = 1;
+    }
+    if (v == 1) {
+      _db.execute('BEGIN IMMEDIATE');
+      try {
+        _db.execute("ALTER TABLE alerts ADD COLUMN owner_id TEXT NOT NULL DEFAULT 'local'");
+        _db.execute("ALTER TABLE alert_events ADD COLUMN owner_id TEXT NOT NULL DEFAULT 'local'");
+        _db.userVersion = 2;
+        _db.execute('COMMIT');
+      } catch (_) {
+        _db.execute('ROLLBACK');
+        rethrow;
+      }
+    }
+  }
+
   void _init() {
+    _migrate();
     _db
       ..execute('PRAGMA journal_mode=WAL')
       ..execute('PRAGMA foreign_keys=ON')
       ..execute('''
         CREATE TABLE IF NOT EXISTS alerts (
           id TEXT PRIMARY KEY,
+          owner_id TEXT NOT NULL DEFAULT 'local',
           asset_code TEXT NOT NULL,
           kind TEXT NOT NULL CHECK (kind IN ('threshold','changePct')),
           direction TEXT CHECK (direction IN ('above','below')),
@@ -63,6 +100,7 @@ class AlertsDb {
       ..execute('''
         CREATE TABLE IF NOT EXISTS alert_events (
           id TEXT PRIMARY KEY,
+          owner_id TEXT NOT NULL DEFAULT 'local',
           alert_id TEXT NOT NULL REFERENCES alerts(id) ON DELETE CASCADE,
           price_egp TEXT NOT NULL,
           fired_at TEXT NOT NULL,
@@ -74,16 +112,19 @@ class AlertsDb {
 
   // ---- قواعد ----
 
-  List<AlertRule> loadRules() =>
-      _db.select('SELECT * FROM alerts ORDER BY created_at DESC, rowid DESC').map(_rowToRule).toList(growable: false);
+  List<AlertRule> loadRules() => _db
+      .select('SELECT * FROM alerts WHERE owner_id = ? ORDER BY created_at DESC, rowid DESC', [ownerId])
+      .map(_rowToRule)
+      .toList(growable: false);
 
   /// 7.5: تطابق النوع والأصل والاتجاه والحد والأساس مع تنبيه نشط = 409 ودية.
   AlertRule? findDuplicate(AlertRule rule) {
     final rows = _db.select(
-      '''SELECT * FROM alerts WHERE active = 1 AND id != ? AND asset_code = ? AND kind = ?
+      '''SELECT * FROM alerts WHERE owner_id = ? AND active = 1 AND id != ? AND asset_code = ? AND kind = ?
          AND IFNULL(direction,'') = IFNULL(?, '') AND IFNULL(threshold_egp,'') = IFNULL(?, '')
          AND IFNULL(change_pct,'') = IFNULL(?, '') AND basis = ?''',
       [
+        ownerId,
         rule.id,
         rule.assetCode,
         rule.kind.name,
@@ -100,8 +141,8 @@ class AlertsDb {
     _db.execute('BEGIN IMMEDIATE');
     try {
       _db.execute(
-        '''INSERT INTO alerts (id, asset_code, kind, direction, threshold_egp, change_pct, basis, cooldown_min, active, last_triggered_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+        '''INSERT INTO alerts (id, owner_id, asset_code, kind, direction, threshold_egp, change_pct, basis, cooldown_min, active, last_triggered_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ','now'))
            ON CONFLICT(id) DO UPDATE SET
              asset_code = excluded.asset_code, kind = excluded.kind, direction = excluded.direction,
              threshold_egp = excluded.threshold_egp, change_pct = excluded.change_pct,
@@ -109,6 +150,7 @@ class AlertsDb {
              last_triggered_at = excluded.last_triggered_at, updated_at = excluded.updated_at''',
         [
           rule.id,
+          ownerId,
           rule.assetCode,
           rule.kind.name,
           rule.direction?.name,
@@ -130,7 +172,7 @@ class AlertsDb {
   bool removeRule(String id) {
     _db.execute('BEGIN IMMEDIATE');
     try {
-      _db.execute('DELETE FROM alerts WHERE id = ?', [id]);
+      _db.execute('DELETE FROM alerts WHERE id = ? AND owner_id = ?', [id, ownerId]);
       final changed = _db.updatedRows > 0;
       _db.execute('COMMIT');
       return changed;
@@ -160,7 +202,7 @@ class AlertsDb {
   // ---- أحداث ----
 
   List<AlertEvent> loadEvents() => _db
-      .select('SELECT * FROM alert_events ORDER BY fired_at DESC')
+      .select('SELECT * FROM alert_events WHERE owner_id = ? ORDER BY fired_at DESC', [ownerId])
       .map((r) => AlertEvent(
             id: r['id'] as String,
             alertId: r['alert_id'] as String,
@@ -174,12 +216,12 @@ class AlertsDb {
     _db.execute('BEGIN IMMEDIATE');
     try {
       _db.execute(
-        'INSERT INTO alert_events (id, alert_id, price_egp, fired_at) VALUES (?, ?, ?, ?)',
-        [event.id, event.alertId, event.priceEgp.toString(), event.firedAt.toUtc().toIso8601String()],
+        'INSERT INTO alert_events (id, owner_id, alert_id, price_egp, fired_at) VALUES (?, ?, ?, ?, ?)',
+        [event.id, ownerId, event.alertId, event.priceEgp.toString(), event.firedAt.toUtc().toIso8601String()],
       );
       _db.execute(
-        "UPDATE alerts SET last_triggered_at = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?",
-        [event.firedAt.toUtc().toIso8601String(), event.alertId],
+        "UPDATE alerts SET last_triggered_at = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ? AND owner_id = ?",
+        [event.firedAt.toUtc().toIso8601String(), event.alertId, ownerId],
       );
       _db.execute('COMMIT');
     } catch (_) {
@@ -188,7 +230,7 @@ class AlertsDb {
     }
   }
 
-  void markAllRead() => _db.execute('UPDATE alert_events SET read = 1');
+  void markAllRead() => _db.execute('UPDATE alert_events SET read = 1 WHERE owner_id = ?', [ownerId]);
 
   void close() => _db.close();
 

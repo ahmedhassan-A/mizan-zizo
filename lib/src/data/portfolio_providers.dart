@@ -2,10 +2,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:decimal/decimal.dart';
 
+import 'auth_state.dart';
 import 'portfolio_db.dart';
 
 /// قاعدة المحفظة المحلية؛ تُستبدل بمزامنة سوبا بيز بعد قرار المالك.
-final portfolioDbProvider = FutureProvider<PortfolioDb>((ref) => PortfolioDb.open());
+final portfolioDbProvider = FutureProvider<PortfolioDb>(
+    (ref) => PortfolioDb.open(ownerId: ref.watch(currentOwnerProvider)));
 
 /// حيازات المحفظة الحية من القاعدة المحلية.
 class BagsController extends AsyncNotifier<List<Bag>> {

@@ -3,9 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../engines/alert_engine.dart';
 import 'alert_evaluator.dart';
 import 'alerts_db.dart';
+import 'auth_state.dart';
 import 'pricing_service.dart';
 
-final alertsDbProvider = FutureProvider<AlertsDb>((ref) => AlertsDb.open());
+final alertsDbProvider = FutureProvider<AlertsDb>(
+    (ref) => AlertsDb.open(ownerId: ref.watch(currentOwnerProvider)));
 
 class AlertRulesController extends AsyncNotifier<List<AlertRule>> {
   @override
