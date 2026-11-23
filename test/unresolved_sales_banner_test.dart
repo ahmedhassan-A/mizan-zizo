@@ -12,6 +12,7 @@ import 'package:mizan/src/data/portfolio_providers.dart';
 import 'package:mizan/src/data/pricing_service.dart';
 import 'package:mizan/src/data/sync_engine.dart';
 import 'package:mizan/src/data/sync_providers.dart';
+import 'package:mizan/src/features/home/home_screen.dart';
 import 'package:mizan/src/features/wallet/wallet_home.dart';
 import 'package:mizan/src/pricing/provider.dart';
 import 'package:mizan/src/theme/app_theme.dart';
@@ -79,7 +80,7 @@ void main() {
     return db;
   }
 
-  Future<ProviderContainer> pump(WidgetTester t, PortfolioDb db) async {
+  Future<ProviderContainer> pump(WidgetTester t, PortfolioDb db, {Widget body = const WalletHome()}) async {
     t.view.physicalSize = const Size(780, 1700);
     t.view.devicePixelRatio = 2.0;
     addTearDown(t.view.reset);
@@ -98,7 +99,7 @@ void main() {
           locale: const Locale('ar'),
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
           supportedLocales: const [Locale('ar')],
-          home: const Directionality(textDirection: TextDirection.rtl, child: Scaffold(body: WalletHome())),
+          home: Directionality(textDirection: TextDirection.rtl, child: Scaffold(body: body)),
         );
       }),
     ));
@@ -134,5 +135,25 @@ void main() {
     await pump(t, db);
     expect(find.byKey(const Key('unresolved-sales-banner')), findsNothing);
     db.close();
+  });
+
+  testWidgets('الرئيسية: بطاقة المحفظة تحذّر من بيع غير محسوب (نص + دلالة)، وتختفي بعد الحسم', (t) async {
+    final db = await t.runAsync(withRolledBackSale) as PortfolioDb;
+    final h = t.ensureSemantics();
+    final c = await pump(t, db, body: const HomeScreen());
+    expect(find.textContaining('فيه بيع مش محسوب في الدفتر'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('^محفظتك')), findsOneWidget);
+    final sem = t.getSemantics(find.bySemanticsLabel(RegExp('^محفظتك')));
+    expect(sem.hint, contains('مش محسوبة في الدفتر'));
+    final id = SyncEngine.listConflicts(db.connection, owner).firstWhere((x) => x.isUnresolvedSale).id;
+    SyncEngine.markConflictReviewed(db.connection, owner, id);
+    c.invalidate(conflictsProvider);
+    await t.pumpAndSettle();
+    expect(find.textContaining('فيه بيع مش محسوب في الدفتر'), findsOneWidget, reason: 'المراجعة وحدها لا تخفيه');
+    SyncEngine.declareSaleDuplicate(db.connection, owner, id);
+    c.invalidate(conflictsProvider);
+    await t.pumpAndSettle();
+    expect(find.textContaining('فيه بيع مش محسوب في الدفتر'), findsNothing);
+    h.dispose();
   });
 }

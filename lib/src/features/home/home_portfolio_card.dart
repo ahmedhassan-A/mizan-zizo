@@ -7,6 +7,7 @@ import '../../data/portfolio_providers.dart';
 import '../../data/settings.dart';
 import '../../engines/portfolio_engine.dart';
 import '../../pricing/models.dart';
+import '../../data/sync_providers.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
 import '../widgets/mizan_widgets.dart';
@@ -25,6 +26,7 @@ class HomePortfolioCard extends ConsumerWidget {
     final bags = ref.watch(bagsProvider).value;
     if (bags == null || bags.isEmpty) return const SizedBox.shrink();
     final format = ref.watch(formatProvider);
+    final unresolvedSales = ref.watch(unresolvedSaleConflictsProvider);
     final p = context.palette;
 
     var total = Decimal.zero;
@@ -59,6 +61,7 @@ class HomePortfolioCard extends ConsumerWidget {
         label: priced == 0
             ? 'محفظتك، لا يوجد سعر صالح لقطعك الآن، افتح المحفظة'
             : 'محفظتك، القيمة التقديرية ${format.egpExact(total)}، افتح المحفظة. $basis',
+        hint: unresolvedSales > 0 ? 'تنبيه: فيه $unresolvedSales ${unresolvedSales == 1 ? 'بيع' : 'مبيعات'} مش محسوبة في الدفتر، فأوزان الأكياس ممكن تكون ناقصة' : null,
         child: ExcludeSemantics(
           child: InkWell(
             borderRadius: BorderRadius.circular(MizanRadii.lg),
@@ -108,6 +111,16 @@ class HomePortfolioCard extends ConsumerWidget {
                         ] else
                           Text('مفيش سعر صالح لقطعك دلوقتي، فمفيش إجمالي',
                               style: TextStyle(color: p.text, fontSize: MizanType.s14)),
+                        if (unresolvedSales > 0)
+                          Padding(
+                            padding: const EdgeInsets.only(top: MizanSpacing.x1),
+                            child: Text(
+                              unresolvedSales == 1
+                                  ? 'فيه بيع مش محسوب في الدفتر، فأوزان الأكياس هنا ممكن تكون ناقصة. راجعه من المحفظة.'
+                                  : 'فيه $unresolvedSales مبيعات مش محسوبة في الدفتر، فأوزان الأكياس هنا ممكن تكون ناقصة. راجعها من المحفظة.',
+                              style: TextStyle(color: p.gold, fontSize: MizanType.s12, height: 1.5),
+                            ),
+                          ),
                         if (unpriced > 0)
                           Padding(
                             padding: const EdgeInsets.only(top: MizanSpacing.x1),

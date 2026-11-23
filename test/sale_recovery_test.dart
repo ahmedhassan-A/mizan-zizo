@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:decimal/decimal.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mizan/src/data/alerts_db.dart';
@@ -11,15 +13,15 @@ void main() {
   const owner = 'u:alice';
 
   Future<({FakeRemote remote, PortfolioDb a, PortfolioDb b, SyncEngine Function(PortfolioDb) eng, int cid})> scenario(
-      {String soldAtB = '2026-11-20T00:00:00.000Z', Decimal? grossB}) async {
+      {String soldAtB = '2026-11-20T00:00:00.000Z', Decimal? grossB, String? pathB}) async {
     final remote = FakeRemote();
-    PortfolioDb open() {
-      final d = PortfolioDb.openAt(':memory:', ownerId: owner);
+    PortfolioDb open([String path = ':memory:']) {
+      final d = PortfolioDb.openAt(path, ownerId: owner);
       AlertsDb.sharingConnection(d.connection, ownerId: owner);
       return d;
     }
 
-    final a = open(), b = open();
+    final a = open(), b = open(pathB ?? ':memory:');
     addTearDown(a.close);
     addTearDown(b.close);
     SyncEngine eng(PortfolioDb d) => SyncEngine(db: d.connection, ownerId: owner, remote: remote);
@@ -142,5 +144,50 @@ void main() {
     expect(SyncEngine.recordRolledBackSale(s.b.connection, owner, s.cid, confirmDistinct: true).status,
         SaleRecoveryStatus.notRecoverable);
     expect(SyncEngine.declareSaleDuplicate(s.b.connection, owner, s.cid), isFalse, reason: 'لا يُقرّ مرتين');
+  });
+
+  test('ذرّية: لو فشل خصم رصيد الكيس في منتصف المعاملة لا يبقى بيع ولا قرار (تراجع كامل)', () async {
+    final s = await scenario();
+    s.b.connection.execute(
+        "CREATE TRIGGER fail_bag BEFORE UPDATE OF weight_grams ON bags BEGIN SELECT RAISE(ABORT, 'boom'); END");
+    expect(() => SyncEngine.recordRolledBackSale(s.b.connection, owner, s.cid, confirmDistinct: true), throwsA(anything));
+    expect(s.b.loadSales().map((x) => x.id), ['sa'], reason: 'لم يُدرج البيع');
+    expect(s.b.loadAll().single.weightGrams, Decimal.fromInt(20));
+    final c = SyncEngine.listConflicts(s.b.connection, owner).singleWhere((x) => x.id == s.cid);
+    expect(c.isUnresolvedSale, isTrue, reason: 'يبقى غير محسوم، لا قرار نصف مكتمل');
+    s.b.connection.execute('DROP TRIGGER fail_bag');
+    // بعد زوال العطل ينجح مرة واحدة بلا أثر من المحاولة الفاشلة.
+    expect(SyncEngine.recordRolledBackSale(s.b.connection, owner, s.cid, confirmDistinct: true).status, SaleRecoveryStatus.recorded);
+    expect(s.b.loadAll().single.weightGrams, Decimal.fromInt(19));
+  });
+
+  test('إعادة تشغيل التطبيق: الحالة تبقى، إعادة المحاولة لا تخصم ثانية، والمزامنة تتقارب بلا تعارض جديد', () async {
+    final dir = Directory.systemTemp.createTempSync('mizan_recov');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final path = '${dir.path}/b.db';
+    final s = await scenario(pathB: path);
+    expect(SyncEngine.recordRolledBackSale(s.b.connection, owner, s.cid, confirmDistinct: true).status, SaleRecoveryStatus.recorded);
+    s.b.close();
+
+    final b2 = PortfolioDb.openAt(path, ownerId: owner);
+    AlertsDb.sharingConnection(b2.connection, ownerId: owner);
+    addTearDown(b2.close);
+    expect(b2.loadAll().single.weightGrams, Decimal.fromInt(19));
+    final sb = b2.loadSales().singleWhere((x) => x.id == 'sb');
+    expect(sb.costBasisEgp, Decimal.parse('3000'));
+    expect(sb.soldAt.toUtc(), DateTime.utc(2026, 11, 20));
+    expect(SyncEngine.recordRolledBackSale(b2.connection, owner, s.cid, confirmDistinct: true).status, SaleRecoveryStatus.alreadyRecorded);
+    expect(b2.loadAll().single.weightGrams, Decimal.fromInt(19));
+    for (var i = 0; i < 3; i++) {
+      await s.eng(b2).sync();
+      await s.eng(s.a).sync();
+    }
+    expect(s.remote.data['sales']!.keys.toSet(), {'sa', 'sb'});
+    expect(Decimal.parse('${s.remote.data['bags']!['b1']!['weight_grams']}'), Decimal.fromInt(19));
+    expect(s.a.loadAll().single.weightGrams, Decimal.fromInt(19));
+    final sbA = s.a.loadSales().singleWhere((x) => x.id == 'sb');
+    expect(sbA.costBasisEgp, Decimal.parse('3000'));
+    expect(sbA.soldAt.toUtc(), DateTime.utc(2026, 11, 20));
+    expect(SyncEngine.listConflicts(b2.connection, owner).where((c) => c.isUnresolvedSale), isEmpty);
   });
 }
