@@ -316,3 +316,18 @@ Notification permission UI, exact dependency: (1) no plugin in pubspec (no permi
 - 4:47 PM correction to the 4:00 PM per-asset goal entry: migration 0006 HAS now been run on the dev project (4:18 PM) and an asset goal HAS been synced live through the real client engine and the server RPCs (docs/SUPABASE.md, test/live_goal_asset_test.dart). Still not verified: a simultaneous edit conflict on an asset goal, and any device.
 
 - 4:50 PM: (a) the reduced-motion gap noted for login is closed by test/login_reduce_motion_test.dart (wave painter absent under disableAnimations, back under normal motion, toggles live; widget level, no device). Note: the wave controller still ticks invisibly under reduced motion; not changed. (b) simultaneous edit of one asset goal on two devices: covered in test/goal_per_asset_test.dart (server wins, loser's version incl. its asset_code kept in sync_conflicts, no silent merge); local FakeRemote only, not live.
+
+## 8:30 PM reconciliation before next build (Ahmed's sequencing: prepare everything first, then build once)
+Stale entries corrected against code and history (not retested, just reconciled):
+- Header item 3 (detailed sales view lacks the unresolved-sale caveat): CLOSED since 09:41 (0164c40). The wallet sales section carries "sales-unresolved-note" and the realized-profit line caveat. There is no separate sales screen; the section is the sales view.
+- 12:40 note "declare-duplicate guarded but no dedicated test": CLOSED 12:44 (56d6f33, "«ده مكرر» يفشل: رسالة، ولا يُحسم").
+- 10:42 zakat "running total bar + per-field live value absent": the live result card (إجمالي مالك + النصاب) recomputes on every field change (onChanged -> setState). Only the literal 300 ms debounce is absent; recompute is instant, which satisfies the intent. Recorded as satisfied, not rebuilt.
+- Header item 2 (nav at large text): waisted contour built 10:45 (8d80ae9, visual check only). Still open: a NUMERIC clearance assertion (icon side and label side) and device/TalkBack.
+- Header item 4 (dedup by field match only): still current behavior. Widening to fuzzy matching is a product choice (money data, false-positive risk), moved to owner choices, not engineering.
+- Header item 5 (property tests fake-server only): still true; mitigated by the live RPC and live client roundtrips. Live-server property runs stay optional engineering.
+
+Genuinely open engineering (unambiguous, approved plan):
+1. Home dark-design section composition over real data beyond the card and quick actions (item 1; untouched since 12:06).
+2. Nav numeric clearance assertion for the waisted contour (named at 10:42, contour built 10:44).
+
+Device-required after the next build (unchanged, honest): install + smoke on a real phone, TalkBack/VoiceOver, real keyboard, file_picker/share_plus, real lock behavior, email-link restore into the app.
