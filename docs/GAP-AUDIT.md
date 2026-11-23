@@ -226,3 +226,7 @@ Checked against the spec text (spec labels are not owner approval):
 ## 10:42 7.6 tests added
 - zakat_breakdown_test: below-nisab neutral line vs "مالك بلغ النصاب، زكاتك" with exact 2.5% on cash only (100,000,000 -> 2,500,000); stale prices (30 days old) show only the refusal message, no fields, no result.
 - Still absent in 7.6: the running "إجمالي مالك حتى الآن" bar, per-field live value with 300 ms debounce.
+
+## 10:44 nav compact lobe: waisted contour built (visual check only)
+- Wide-label compact case now draws a waisted contour (narrow at the icon row, flaring around the label). Normal mode and non-wide compact cases (e.g. "المزيد" at 320 x2) unchanged. Text not shrunk.
+- Evidence: zoomed renders of wave_nav_alerts_320_x2.0, narrow_320_x2.0, alerts_360_x1.5: wallet icon clear, label clear of the contour on both sides by eye. There is NO numeric clearance assertion; the guarantee is by shape constants, and it is a widget render, not a device.

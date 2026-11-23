@@ -389,12 +389,33 @@ class _BumpPainter extends CustomPainter {
       }
     }
 
-    final contour = Path()
-      ..moveTo(-far, base)
-      ..lineTo(c - half, base)
-      ..cubicTo(c - bx, base, c - ax, top, c, top)
-      ..cubicTo(c + ax, top, c + bx, base, c + half, base)
-      ..lineTo(far, base);
+    // تسمية أعرض مما يسمح به كتف الأيقونات: لا يوجد منحنى جرسي بسيط يحققهما معًا (قيس عدديًا)،
+    // فنرسم كنتورًا بخصر: ضيق عند صف الأيقونات ثم ينفرج حول التسمية. الوضع العادي لا يمر من هنا.
+    final waisted = shoulder.isFinite && labelHalf + 6 > shoulder;
+    final Path contour;
+    if (waisted) {
+      final sh = shoulder - 4; // نصف عرض الخصر
+      final lw = (labelHalf + 12).clamp(sh + 8, half); // نصف عرض الكنتور حول التسمية
+      final yTop = 36.0; // نهاية صف الأيقونات
+      final yLab = 52.0 + labelShift / 2;
+      contour = Path()
+        ..moveTo(-far, base)
+        ..lineTo(c - half, base)
+        ..cubicTo(c - (lw + half) / 2, base, c - lw, base - 8, c - lw, yLab)
+        ..cubicTo(c - lw, (yTop + yLab) / 2, c - sh, (yTop + yLab) / 2, c - sh, yTop)
+        ..cubicTo(c - sh, 16, c - sh * 0.6, top, c, top)
+        ..cubicTo(c + sh * 0.6, top, c + sh, 16, c + sh, yTop)
+        ..cubicTo(c + sh, (yTop + yLab) / 2, c + lw, (yTop + yLab) / 2, c + lw, yLab)
+        ..cubicTo(c + lw, base - 8, c + (lw + half) / 2, base, c + half, base)
+        ..lineTo(far, base);
+    } else {
+      contour = Path()
+        ..moveTo(-far, base)
+        ..lineTo(c - half, base)
+        ..cubicTo(c - bx, base, c - ax, top, c, top)
+        ..cubicTo(c + ax, top, c + bx, base, c + half, base)
+        ..lineTo(far, base);
+    }
 
     final fill = Path.from(contour)
       ..lineTo(far, size.height)
