@@ -193,7 +193,7 @@ class _GoalSheetState extends ConsumerState<_GoalSheet> {
               controller: _target,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               style: TextStyle(color: p.text),
-              decoration: const InputDecoration(labelText: 'الوزن المستهدف بالجرام'),
+              decoration: const InputDecoration(label: Text('الوزن المستهدف بالجرام', maxLines: 2)),
               validator: (v) {
                 final d = Decimal.tryParse(v ?? '');
                 if (d == null || d <= Decimal.zero) return 'اكتب وزنًا أكبر من صفر';

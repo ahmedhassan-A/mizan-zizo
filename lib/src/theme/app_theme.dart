@@ -24,6 +24,7 @@ class MizanTheme {
       ),
     );
     return base.copyWith(
+      inputDecorationTheme: const InputDecorationTheme(helperMaxLines: 4, errorMaxLines: 4),
       dividerTheme: DividerThemeData(color: p.hairline, thickness: 1, space: 1),
       cardTheme: CardThemeData(
         color: p.surface,
