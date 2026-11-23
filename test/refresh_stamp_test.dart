@@ -12,7 +12,6 @@ import 'package:mizan/src/features/home/home_screen.dart';
 import 'package:mizan/src/features/prices/prices_screen.dart';
 import 'package:mizan/src/pricing/models.dart';
 import 'package:mizan/src/pricing/provider.dart';
-import 'package:mizan/src/pricing/provider.dart';
 import 'package:mizan/src/theme/app_theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

@@ -88,3 +88,8 @@ Computed from tokens.dart on bg/surface/surface2. Before: dark `faint` 3.03-3.47
 - Prices and home support pull-to-refresh through the same provider; the live provider still returns its last good answer inside its 30 s minimum interval and keeps its 429 handling, so a pull cannot bypass backoff. Tested with a counting provider.
 - Tapping any StampBadge opens a "مصدر السعر" sheet: what the stamp means (global derived / local estimate / demo), age of the snapshot, a stale warning when applicable, and the daily-reference note for FX. No claim of a local shop source.
 Still open for 7.1: range switcher and hero sparkline need real history coverage (local history exists only from collection start; nothing interpolated), per-asset sparklines, asset page candle toggle/range bar/share button.
+
+## Light-theme state check (checked by eye on rendered goldens, no device)
+- light_alerts, light_alerts_fired, light_wallet, light_zakat goldens added. Unread, off/on toggles, P/L, breakdown and gold-filled buttons read clearly.
+- Correction: login/lock/search hints already use `faint`, which is now AA on all surfaces (contrast_test). Not a gap.
+- Not covered: translucent tints, goldBright/goldDeep contrast; light faint is close to muted (hierarchy by size only); error/disabled in light not rendered.
