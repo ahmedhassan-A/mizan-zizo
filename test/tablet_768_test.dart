@@ -1,4 +1,5 @@
 import 'package:riverpod/misc.dart' show Override;
+import 'package:mizan/src/features/widgets/mizan_widgets.dart';
 import 'dart:io';
 import 'flutter_test_config.dart' show kTestNow;
 import 'package:decimal/decimal.dart';
@@ -56,7 +57,7 @@ Future<void> _pumpAt768(WidgetTester tester, Widget screen, List<Override> overr
       locale: const Locale('ar'),
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       supportedLocales: const [Locale('ar')],
-      home: Directionality(textDirection: TextDirection.rtl, child: Scaffold(body: screen)),
+      home: Directionality(textDirection: TextDirection.rtl, child: ContentWidth(child: Scaffold(body: screen))),
     ),
   ));
   await tester.pump(const Duration(milliseconds: 400));
@@ -98,5 +99,23 @@ void main() {
     await _pumpAt768(tester, const WalletHome(), [portfolioDbProvider.overrideWith((ref) async => db)]);
     expect(tester.takeException(), isNull);
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/tablet768_wallet.png'));
+  });
+
+  testWidgets('ContentWidth: wide screen is capped at kMaxContentWidth and centered; phone width is unchanged', (tester) async {
+    Future<Size> sizeAt(double w) async {
+      tester.view.physicalSize = Size(w * 2, 2000);
+      tester.view.devicePixelRatio = 2.0;
+      await tester.pumpWidget(MaterialApp(
+        theme: MizanTheme.dark(),
+        home: const ContentWidth(child: SizedBox.expand(key: Key('inner'))),
+      ));
+      return tester.getSize(find.byKey(const Key('inner')));
+    }
+
+    addTearDown(tester.view.reset);
+    expect((await sizeAt(390)).width, 390);
+    expect((await sizeAt(768)).width, kMaxContentWidth);
+    final r = tester.getRect(find.byKey(const Key('inner')));
+    expect(r.center.dx, closeTo(384, 0.5));
   });
 }

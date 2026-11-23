@@ -29,6 +29,7 @@ import 'features/more/sync_conflicts_screen.dart';
 import 'features/auth/reset_password_screen.dart';
 import 'nav/wave_nav.dart';
 import 'theme/app_theme.dart';
+import 'features/widgets/mizan_widgets.dart';
 
 /// التطبيق: RTL عربي بالكامل (5.8) مع الثيم الغامق افتراضيًّا.
 class MizanApp extends ConsumerStatefulWidget {
@@ -107,7 +108,7 @@ class _MizanAppState extends ConsumerState<MizanApp> with WidgetsBindingObserver
         canPop: !locked,
         child: Stack(
           children: [
-            child ?? const SizedBox.shrink(),
+            ContentWidth(child: child ?? const SizedBox.shrink()),
             if (locked)
               const Positioned.fill(
                 // لا استعادة محلية ولا مسح بلا إعادة مصادقة موثقة (19.5) —

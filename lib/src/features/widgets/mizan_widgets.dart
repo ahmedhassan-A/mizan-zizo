@@ -308,3 +308,25 @@ class SkeletonBox extends StatelessWidget {
     );
   }
 }
+
+
+/// أقصى عرض للمحتوى على الشاشات العريضة (768 فما فوق): يبقى تخطيط الموبايل المعتمد
+/// متمركزًا بدل التمدد. على الموبايل لا يغيّر شيئًا. تعليق التصميم: 600 نقطة منطقية.
+const double kMaxContentWidth = 600;
+
+class ContentWidth extends StatelessWidget {
+  const ContentWidth({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return ColoredBox(
+      color: Theme.of(context).scaffoldBackgroundColor,
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: kMaxContentWidth), child: child),
+      ),
+    );
+  }
+}
