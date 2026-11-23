@@ -47,7 +47,7 @@ class _JewelryScreenState extends ConsumerState<JewelryScreen> {
       appBar: AppBar(backgroundColor: p.bg.withValues(alpha: 0.9), title: const Text('حاسبة المشغولات')),
       body: board.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('خطأ', style: TextStyle(color: p.muted))),
+        error: (e, _) => Center(child: Text('مقدرناش نحمّل الأسعار دلوقتي.', style: TextStyle(color: p.muted))),
         data: (b) {
           final q = b['GOLD_$_karat'];
           final raw = q?.rawEgpPerGram;

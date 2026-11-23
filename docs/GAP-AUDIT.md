@@ -64,3 +64,13 @@ Not audited yet: 7.6 zakat, 7.7 jewelry, 7.10-7.14, chapters 4.x, 5, 6.
 - Alert rows show creation age (created_at is now read and kept on restore/edit); tap or long-press edits the limit, keeping asset, direction, basis and last trigger; a duplicate of another active alert is refused with the friendly text.
 - Real bug found and fixed: zero was accepted by the "positive" parser for bag weight (crashed on the DB CHECK), buy price and alert limits. New parseGreaterThanZero rejects zero for those; parsePositiveDecimal unchanged for zakat/jewelry/making fee.
 Still open from 7.4/7.5: push registration/permission states/device list (no sender), full per-number spoken labels, donut text alternative unconfirmed, no alert-age/edit device check.
+
+## Audit: 7.6 zakat, 7.7 jewelry, 7.10-7.13 (code search, not device-run)
+Present: live result card, nisab text, hawl and guidance disclaimers, save, history with delete confirm, share/PDF; jewelry invoice lines, scrap estimate, loss vs invoice, karat comparison with tap-to-select, estimated VAT labelled as user-entered; 404 route handler, legal screens with disclaimer, forgot-password entry.
+Gaps (listed only; spec labels are not owner approval):
+- Zakat: no accordion breakdown found, no per-field live value or debounce, no 50-record cap (auto-delete of user records not built on purpose), no reuse-as-draft from history; no spoken labels in zakat/jewelry.
+- Jewelry: price share card (1080x1350, canvas, share path) absent; load error text was a bare "خطأ" (now explanatory).
+- Auth: "remember me" absent (changes session persistence scope, not built without owner choice); no Retry-After UI beyond price provider; no social login (correct, none configured).
+- Legal: ExchangeRate attribution not applicable, no ExchangeRate API used in code (docs only).
+- 7.13: no "waking up" state; generic 500 page not confirmed.
+Not audited yet: 7.1 details, chapters 4, 5, 6, 19.
