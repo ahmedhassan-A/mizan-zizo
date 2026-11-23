@@ -161,3 +161,18 @@ Still open for 7.1: range switcher and hero sparkline need real history coverage
 ## 768x1024 and large-text reachability (8:22)
 - test/tablet_768_test.dart renders alerts, more, prices and wallet at 768x1024 (real font) with no layout exception. Result: the phone layouts simply stretch to full width. There is no max-width or tablet-specific layout, so rows have wide empty middles (price list, wallet cards). It works and nothing overflows, but it is NOT a tablet design. Goldens: tablet768_*.png. Not reviewed at 768: zakat, jewelry, asset page, sheets, login.
 - Login at 2x text on a 360x450 logical screen: the last control ("اعمل حساب") scrolls into the viewport and its button is at least 48 px tall (tested). Other screens were not checked for last-control reachability at large text.
+
+## Owner decisions vs ordinary engineering (8:28)
+
+Owner decisions (one at a time, none assumed):
+1. Guest mode (19.1): changes auth scope.
+2. Account deletion (4.5) and /admin (4.4): need a grounded scope and a privileged path.
+3. Push notifications: no sender exists.
+4. Ads/AdMob and the reward gate (compare 19.10a stays gated; user is a minor).
+5. Goal per asset (spec) vs per metal (app).
+6. Whether to add a separately labelled device-day change comparison (19.2). A device-day snapshot is not a verified market close.
+7. Sale correction rules (docs/SALE-CORRECTION-DESIGN.md open questions).
+8. SMTP sender/domain (nonurgent).
+
+Ordinary engineering still open (no decision needed): native build/device/TalkBack checks, 6.x glass fallbacks, large-text reachability on screens other than login, 768 review of zakat/jewelry/asset/sheets, skeleton tests for sync-conflicts and alert-events, wallet lists at 1x/2x with real data, keyboard-open sheets, other sheets' field errors, 19.8 and 19.4 clause checks, "تقديري" chip on compare numbers.
+Absent data (documented, not looped on): candles/OHLC, sparklines, market map.
