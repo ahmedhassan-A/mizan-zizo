@@ -1,3 +1,4 @@
+import 'flutter_test_config.dart' show kTestNow;
 import 'support/flutter_paths.dart';
 import 'dart:io';
 
@@ -120,5 +121,35 @@ void main() {
     final btn = find.ancestor(of: share, matching: find.byType(TextButton)).first;
     expect(tester.getSize(btn).height, greaterThanOrEqualTo(48));
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('7.6: أقل من النصاب يعرض السطر المحايد، وفوقه يعرض الزكاة 2.5% بالضبط (نقد فقط يُقارن بنصاب الذهب)', (tester) async {
+    tester.view.physicalSize = const Size(780, 2600);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_app(const ZakatScreen(), const []));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, '100');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('لسه أقل من النصاب'), findsOneWidget);
+    expect(find.textContaining('مالك بلغ النصاب'), findsNothing);
+    await tester.enterText(find.byType(TextField).last, '100000000');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('مالك بلغ النصاب، زكاتك:'), findsOneWidget);
+    expect(find.textContaining('2,500,000'), findsWidgets);
+    expect(find.textContaining('لسه أقل من النصاب'), findsNothing);
+  });
+
+  testWidgets('7.6: أسعار قديمة تمنع الحساب كله: لا حقول ولا نتيجة، فقط الرسالة', (tester) async {
+    await tester.pumpWidget(_app(const ZakatScreen(), [
+      freshBoardProvider.overrideWith((ref) {
+        final far = kTestNow.add(const Duration(days: 30));
+        return ref.watch(priceBoardProvider).whenData((b) => b.withAgeAt(far));
+      }),
+    ]));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('مش هينفع نحسب على أرقام قديمة'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+    expect(find.textContaining('زكاتك'), findsNothing);
   });
 }

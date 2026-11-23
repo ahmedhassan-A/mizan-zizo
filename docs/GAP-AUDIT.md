@@ -218,3 +218,11 @@ Checked against the spec text (spec labels are not owner approval):
 - Found by inspecting the real render: the active-tab lobe contour crossed the neighbouring wallet icon, and the lobe was wide because the label is long.
 - Change (compact mode only; normal-scale renders unchanged): the contour is shaped so that at icon-row height it stays at least 4 dp clear of the neighbour icon, and the longest label (when it needs it) sits 8 dp lower so the contour can widen around it. Text is NOT shrunk.
 - Evidence: wave_nav_alerts_320_x2.0 zoom and full-screen end_fired_w320 / x2_wallet renders inspected. The wallet icon now clears the contour. Limit: the label edges still sit within a few dp of the contour inside the lobe (tight, not clipped); there is no numeric clearance assertion for the label side, only the icon side by construction. Widget render only, no device.
+
+## 10:42 nav compact lobe: NOT signed off
+- At 320 px x2 text the longest label ("التنبيهات", about 79 dp wide) cannot sit inside a simple bell contour while that contour also stays 4 dp clear of the neighbouring icons (neighbour icon edge is 36 dp from the active centre, label half-width about 40). Numerical search over the existing cubic shape: no feasible curve at the current gap; only a spiky apex becomes feasible with a much taller bar. The committed change clears the icon side but the label edge still touches the contour (confirmed by inspection, main also saw it).
+- Next candidate (not built): a "waisted" lobe path for the wide-label case only (narrow at icon row, flaring at label row), with a numeric clearance test on BOTH sides. Alternatives to weigh: a taller bar in that case only, or moving the label outside the lobe. Text is not to be shrunk; normal mode unchanged.
+
+## 10:42 7.6 tests added
+- zakat_breakdown_test: below-nisab neutral line vs "مالك بلغ النصاب، زكاتك" with exact 2.5% on cash only (100,000,000 -> 2,500,000); stale prices (30 days old) show only the refusal message, no fields, no result.
+- Still absent in 7.6: the running "إجمالي مالك حتى الآن" bar, per-field live value with 300 ms debounce.
