@@ -52,7 +52,7 @@ void main() {
     a.insertZakatRecord(rec('r2', '120'));
     final text = encodeBackup(readSnapshot(a), now: now);
     final root = jsonDecode(text) as Map<String, dynamic>;
-    expect(root['formatVersion'], 2);
+    expect(root['formatVersion'], 3);
     expect((root['counts'] as Map)['zakatRecords'], 2);
     final file = decodeBackup(text);
     expect(file.snapshot.zakatRecords, hasLength(2));

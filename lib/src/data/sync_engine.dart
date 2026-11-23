@@ -83,6 +83,7 @@ const _tables = <_Table>[
     'goals',
     {
       'metal': _K.text,
+      'asset_code': _K.text,
       'target_grams': _K.dec,
       'name': _K.text,
       'created_at': _K.ts,
@@ -488,6 +489,8 @@ class SyncEngine {
     final m = <String, Object?>{};
     for (final k in remoteForm.keys) {
       if (k == 'updated_at' || k == 'created_at' || k == 'owner_id' || k == 'rev') continue;
+      // هدف قديم بلا أصل: يُحذف المفتاح الفارغ حتى لا يتغير محتوى الأهداف القائمة (ولا تظهر تعارضات كاذبة بعد الترقية).
+      if (k == 'asset_code' && remoteForm[k] == null && remoteForm.containsKey('metal')) continue;
       m[k] = remoteForm[k];
     }
     return jsonEncode(_sortJson(m));

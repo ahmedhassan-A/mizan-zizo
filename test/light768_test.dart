@@ -178,4 +178,28 @@ void main() {
       db.close();
     });
   }
+
+  for (final cfg in [('cards', false, 1.0, 'goal_asset_cards'), ('legacy sheet 2x', true, 2.0, 'goal_asset_sheet_legacy_x2')]) {
+    testWidgets('per-asset goal: ${cfg.$1}', (t) async {
+      final db = PortfolioDb.openAt(':memory:');
+      db.upsert(Bag(id: 'b1', assetCode: 'GOLD_21', weightGrams: Decimal.parse('30'), paidEgpPerGram: Decimal.parse('3000'), boughtAt: DateTime.utc(2026, 10, 1)));
+      db.upsert(Bag(id: 'b2', assetCode: 'GOLD_24', weightGrams: Decimal.parse('20'), paidEgpPerGram: Decimal.parse('3500'), boughtAt: DateTime.utc(2026, 10, 2)));
+      db.upsertGoal(Goal(id: 'g21', metal: 'GOLD', assetCode: 'GOLD_21', targetGrams: Decimal.parse('50'), name: 'جواز'));
+      db.upsertGoal(Goal(id: 'gold', metal: 'GOLD', targetGrams: Decimal.parse('100'), name: 'جهاز'));
+      await _pump(t, const WalletHome(), [portfolioDbProvider.overrideWith((ref) async => db)],
+          light: false, size: const Size(720, 1280), scale: cfg.$3, wide: false);
+      if (cfg.$2) {
+        await t.scrollUntilVisible(find.text('جهاز'), 200, scrollable: find.byType(Scrollable).first);
+        await t.pumpAndSettle();
+        await t.tap(find.text('جهاز'));
+        await t.pumpAndSettle();
+      } else {
+        await t.scrollUntilVisible(find.text('جهاز'), 200, scrollable: find.byType(Scrollable).first);
+        await t.pumpAndSettle();
+      }
+      expect(t.takeException(), isNull);
+      await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/${cfg.$4}.png'));
+      db.close();
+    });
+  }
 }

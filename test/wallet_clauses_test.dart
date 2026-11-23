@@ -324,4 +324,59 @@ void main() {
     expect(db.loadAll().single.weightGrams, Decimal.parse('50'));
     db.close();
   });
+
+  group('هدف على أصل محدد', () {
+    testWidgets('هدف جديد: الاختيار الافتراضي عيار 21 ظاهر، ويُحفظ بالأصل المختار (24) لا بالمعدن', (t) async {
+      final db = seeded();
+      await pump(t, db);
+      await t.ensureVisible(find.text('حدد هدفك'));
+      await t.tap(find.text('حدد هدفك'));
+      await t.pumpAndSettle();
+      expect(find.text('ذهب عيار 21'), findsWidgets, reason: 'الافتراضي ظاهر للمستخدم');
+      await t.tap(find.byKey(const Key('goal-asset')));
+      await t.pumpAndSettle();
+      await t.tap(find.text('ذهب عيار 24').last);
+      await t.pumpAndSettle();
+      await t.enterText(find.widgetWithText(TextFormField, 'الوزن المستهدف بالجرام'), '40');
+      await t.tap(find.widgetWithText(FilledButton, 'احفظ الهدف'));
+      await t.pumpAndSettle();
+      final g = db.loadGoals().single;
+      expect(g.assetCode, 'GOLD_24');
+      expect(g.metal, 'GOLD');
+      expect(g.targetGrams, Decimal.parse('40'));
+      expect(t.takeException(), isNull);
+      db.close();
+    });
+
+    testWidgets('بطاقة هدف عيار 21 بحيازة 50 جم من 21: 50%؛ وهدف عيار 24 لا يعدّها', (t) async {
+      final db = seeded();
+      db.upsertGoal(Goal(id: 'g21', metal: 'GOLD', assetCode: 'GOLD_21', targetGrams: Decimal.parse('100'), name: 'جواز'));
+      db.upsertGoal(Goal(id: 'g24', metal: 'GOLD', assetCode: 'GOLD_24', targetGrams: Decimal.parse('100'), name: 'سبيكة'));
+      await pump(t, db);
+      await t.ensureVisible(find.text('جواز'));
+      expect(find.textContaining('فاضل 50'), findsOneWidget);
+      await t.ensureVisible(find.text('سبيكة'));
+      expect(find.textContaining('لسه مضفتش قطعة ذهب عيار 24'), findsOneWidget);
+      expect(find.byKey(const Key('legacy-goal-note')), findsNothing);
+      db.close();
+    });
+
+    testWidgets('هدف قديم: ملاحظة صريحة، وحفظه بلا تغيير في الأصل يُبقيه قديمًا (لا تحويل صامت)', (t) async {
+      final db = seeded();
+      db.upsertGoal(Goal(id: 'g1', metal: 'GOLD', targetGrams: Decimal.parse('100'), name: 'جهاز'));
+      await pump(t, db);
+      await t.ensureVisible(find.text('جهاز'));
+      expect(find.byKey(const Key('legacy-goal-note')), findsOneWidget);
+      await t.tap(find.text('جهاز'));
+      await t.pumpAndSettle();
+      expect(find.textContaining('هدف قديم'), findsWidgets);
+      await t.enterText(find.widgetWithText(TextFormField, 'الوزن المستهدف بالجرام'), '120');
+      await t.tap(find.widgetWithText(FilledButton, 'احفظ الهدف'));
+      await t.pumpAndSettle();
+      final g = db.loadGoals().single;
+      expect(g.assetCode, isNull);
+      expect(g.targetGrams, Decimal.parse('120'));
+      db.close();
+    });
+  });
 }

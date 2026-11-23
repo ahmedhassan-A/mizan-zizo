@@ -29,6 +29,19 @@ Decimal pureGramsOfMetal(List<Bag> bags, String metal) {
   return sum;
 }
 
+/// الجرامات الخام لحيازات أصل واحد فقط (الهدف ذو الأصل: لا تحويل بين العيارات).
+Decimal rawGramsOfAsset(List<Bag> bags, String assetCode) {
+  var sum = Decimal.zero;
+  for (final b in bags) {
+    if (b.assetCode == assetCode) sum += b.weightGrams;
+  }
+  return sum;
+}
+
+/// المنجَز الحالي للهدف: خام الأصل المحدد، أو (للهدف القديم بلا أصل) خالص المعدن كله.
+Decimal goalCurrentGrams(List<Bag> bags, Goal g) =>
+    g.assetCode != null ? rawGramsOfAsset(bags, g.assetCode!) : pureGramsOfMetal(bags, g.metal);
+
 /// قسم «هدفي» أعلى قائمة الحيازات (19.3): بطاقة لكل هدف، أو سطر دعوة واحد.
 class GoalsSection extends ConsumerWidget {
   const GoalsSection({super.key, required this.bags});
@@ -55,7 +68,7 @@ class GoalsSection extends ConsumerWidget {
     return Column(
       children: [
         for (final goal in goals) ...[
-          _GoalCard(goal: goal, currentGrams: pureGramsOfMetal(bags, goal.metal), format: format),
+          _GoalCard(goal: goal, currentGrams: goalCurrentGrams(bags, goal), format: format),
           const SizedBox(height: MizanSpacing.x2),
         ],
       ],
@@ -75,11 +88,14 @@ class _GoalCard extends ConsumerWidget {
     final p = context.palette;
     final progress = _goalEngine.progress(targetGrams: goal.targetGrams, currentGrams: currentGrams);
     final pct = progress.progressPct.toDouble();
+    final assetName = goal.assetCode == null ? null : kAssetByCode[goal.assetCode!]?.nameAr;
     final title = goal.name.isNotEmpty
         ? goal.name
-        : goal.metal == 'GOLD'
-            ? 'هدف دهب'
-            : 'هدف فضة';
+        : assetName != null
+            ? 'هدف $assetName'
+            : goal.metal == 'GOLD'
+                ? 'هدف دهب'
+                : 'هدف فضة';
 
     return Card(
       child: InkWell(
@@ -118,12 +134,21 @@ class _GoalCard extends ConsumerWidget {
               const SizedBox(height: MizanSpacing.x2),
               Text(
                 currentGrams == Decimal.zero
-                    ? 'لسه مضفتش قطعة ${goal.metal == 'GOLD' ? 'دهب' : 'فضة'} — الهدف ${format.number(goal.targetGrams, decimals: 2)} جم'
+                    ? 'لسه مضفتش قطعة ${assetName ?? (goal.metal == 'GOLD' ? 'دهب' : 'فضة')} — الهدف ${format.number(goal.targetGrams, decimals: 2)} جم'
                     : progress.completed
                     ? 'وصلت لهدفك — ${format.number(goal.targetGrams, decimals: 2)} جم'
-                    : 'فاضل ${format.number(progress.remainingGrams, decimals: 2)} جم من ${format.number(goal.targetGrams, decimals: 2)}',
+                    : 'فاضل ${format.number(progress.remainingGrams, decimals: 2)} جم من ${format.number(goal.targetGrams, decimals: 2)}${assetName == null ? '' : ' ($assetName)'}',
                 style: TextStyle(color: p.muted, fontSize: MizanType.s14),
               ),
+              if (goal.assetCode == null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    'هدف قديم: بيحسب كل ${goal.metal == 'GOLD' ? 'الدهب' : 'الفضة'} بعد تحويله لوزن صافي. اضغط عليه لو عايز تحدد عيار.',
+                    key: const Key('legacy-goal-note'),
+                    style: TextStyle(color: p.muted, fontSize: MizanType.s14),
+                  ),
+                ),
             ],
           ),
         ),
@@ -158,7 +183,12 @@ class _GoalSheetState extends ConsumerState<_GoalSheet> {
   late final TextEditingController _name = TextEditingController(text: widget.existing?.name ?? '');
   late final TextEditingController _target =
       TextEditingController(text: widget.existing?.targetGrams.toString() ?? '');
-  late String _metal = widget.existing?.metal ?? 'GOLD';
+  /// null = هدف قديم على المعدن كله؛ لا يتغير إلا باختيار أصل صريح. الهدف الجديد يبدأ بعيار 21 ظاهرًا ويمكن تغييره.
+  static const _legacyGold = 'LEGACY_GOLD';
+  static const _legacySilver = 'LEGACY_SILVER';
+  late String _choice = widget.existing == null
+      ? 'GOLD_21'
+      : (widget.existing!.assetCode ?? (widget.existing!.metal == 'GOLD' ? _legacyGold : _legacySilver));
   bool _saving = false;
   bool _failed = false;
 
@@ -183,14 +213,24 @@ class _GoalSheetState extends ConsumerState<_GoalSheet> {
             ),
             const SizedBox(height: MizanSpacing.x2),
             DropdownButtonFormField<String>(
-              initialValue: _metal,
+              key: const Key('goal-asset'),
+              initialValue: _choice,
+              isExpanded: true,
               dropdownColor: p.surface2,
-              items: const [
-                DropdownMenuItem(value: 'GOLD', child: Text('دهب')),
-                DropdownMenuItem(value: 'SILVER', child: Text('فضة')),
+              items: [
+                if (_choice == _legacyGold)
+                  const DropdownMenuItem(value: _legacyGold, child: Text('كل الدهب بوزن صافي (هدف قديم)')),
+                if (_choice == _legacySilver)
+                  const DropdownMenuItem(value: _legacySilver, child: Text('كل الفضة بوزن صافي (هدف قديم)')),
+                for (final a in kAssets)
+                  DropdownMenuItem(value: a.code, child: Text(a.nameAr)),
               ],
-              onChanged: (v) => setState(() => _metal = v!),
-              decoration: const InputDecoration(labelText: 'المعدن'),
+              onChanged: (v) => setState(() => _choice = v!),
+              decoration: const InputDecoration(
+                labelText: 'الأصل',
+                helperText: 'الهدف بيعدّ حيازات الأصل ده بس',
+                helperMaxLines: 3,
+              ),
             ),
             const SizedBox(height: MizanSpacing.x2),
             TextFormField(
@@ -258,7 +298,12 @@ class _GoalSheetState extends ConsumerState<_GoalSheet> {
     try {
       await ref.read(goalsProvider.notifier).upsert(Goal(
             id: widget.existing?.id ?? 'goal-${DateTime.now().microsecondsSinceEpoch}',
-            metal: _metal,
+            metal: switch (_choice) {
+              _legacyGold => 'GOLD',
+              _legacySilver => 'SILVER',
+              final c => kAssetByCode[c]!.kind == AssetKind.goldGram ? 'GOLD' : 'SILVER',
+            },
+            assetCode: (_choice == _legacyGold || _choice == _legacySilver) ? null : _choice,
             targetGrams: Decimal.parse(_target.text.trim()),
             name: _name.text.trim(),
           ));

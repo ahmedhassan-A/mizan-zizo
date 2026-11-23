@@ -22,7 +22,7 @@ import 'package:sqlite3/sqlite3.dart' show Database;
 const kBackupFormat = 'mizan-backup';
 /// 1: محفظة وأهداف ومبيعات وتنبيهات. 2: يضيف سجلات الزكاة المحفوظة. ملفات v1 تُقرأ كما هي
 /// ولا تمسّ السجلات المحلية عند الاستبدال (غياب الحقل ≠ «لا سجلات»).
-const kBackupFormatVersion = 2;
+const kBackupFormatVersion = 3;
 
 class BackupFormatException implements Exception {
   const BackupFormatException(this.message);
@@ -95,7 +95,13 @@ Map<String, Object?> _bagJson(Bag b) => {
     };
 
 Map<String, Object?> _goalJson(Goal g) =>
-    {'id': g.id, 'metal': g.metal, 'targetGrams': _d(g.targetGrams), 'name': g.name};
+    {
+      'id': g.id,
+      'metal': g.metal,
+      'targetGrams': _d(g.targetGrams),
+      'name': g.name,
+      if (g.assetCode != null) 'assetCode': g.assetCode,
+    };
 
 Map<String, Object?> _saleJson(Sale s) => {
       'id': s.id,
@@ -246,6 +252,13 @@ BackupFile decodeBackup(String text) {
         }(),
         targetGrams: _dec(m, 'targetGrams', 'هدف'),
         name: _req<String>(m, 'name', 'هدف'),
+        assetCode: () {
+          final code = m['assetCode'];
+          if (code == null) return null;
+          if (code is! String) throw const BackupFormatException('الملف تالف: أصل الهدف غير صالح');
+          knownAsset(code, 'هدف');
+          return code;
+        }(),
       ),
   ];
   final sales = <Sale>[

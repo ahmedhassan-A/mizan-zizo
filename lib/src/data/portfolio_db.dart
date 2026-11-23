@@ -53,12 +53,19 @@ class Goal {
     required this.metal,
     required this.targetGrams,
     this.name = '',
+    this.assetCode,
   });
 
   final String id;
 
-  /// 'GOLD' أو 'SILVER' — الهدف على المعدن لا على عيار بعينه.
+  /// 'GOLD' أو 'SILVER'. للهدف ذي الأصل يُشتق من الأصل؛ وللهدف القديم (بلا أصل) هو معيار الحساب.
   final String metal;
+
+  /// الأصل المحدد (مثل GOLD_21). null = هدف قديم على المعدن كله بالجرامات الخالصة، ويبقى كما هو
+  /// حتى يختار المستخدم أصلًا صراحةً. الهدف ذو الأصل يعدّ الجرامات الخام لحيازات هذا الأصل فقط.
+  final String? assetCode;
+
+  bool get isLegacyMetalGoal => assetCode == null;
   final Decimal targetGrams;
   final String name;
 }
@@ -143,7 +150,7 @@ class PortfolioDb {
 
   /// إصدار المخطط الحالي. كل تغيير لاحق يزيده ويضيف خطوة ترحيل في [_migrate] —
   /// لا تُعاد كتابة CREATE TABLE فوق بيانات قائمة بلا ترحيل صريح.
-  static const int kSchemaVersion = 2;
+  static const int kSchemaVersion = 3;
 
   /// الترحيل بين الإصدارات بخطوات متسلسلة داخل معاملة حتى لا تبقى قاعدة بين
   /// إصدارين عند فشل منتصف الترحيل. v0 إما قاعدة جديدة (يُبنى أحدث مخطط) أو
@@ -191,6 +198,24 @@ class PortfolioDb {
         rethrow;
       }
     }
+
+    if (v == 2) {
+      // v2→v3: أصل اختياري للهدف. الأهداف القديمة تبقى بلا أصل (معيارها القديم) ولا تُعاد تفسيرها.
+      final ownTx = _db.autocommit;
+      if (ownTx) _db.execute('BEGIN IMMEDIATE');
+      try {
+        final hasGoals = _db.select("SELECT 1 FROM sqlite_master WHERE type='table' AND name='goals'").isNotEmpty;
+        if (hasGoals) {
+          _db.execute(
+              "ALTER TABLE goals ADD COLUMN asset_code TEXT CHECK (asset_code IS NULL OR asset_code IN ('GOLD_24','GOLD_22','GOLD_21','GOLD_18','GOLD_14','SILVER_999','SILVER_925','SILVER_800'))");
+        }
+        _db.userVersion = 3;
+        if (ownTx) _db.execute('COMMIT');
+      } catch (_) {
+        if (ownTx) _db.execute('ROLLBACK');
+        rethrow;
+      }
+    }
   }
 
   void _init() {
@@ -221,6 +246,7 @@ class PortfolioDb {
           metal TEXT NOT NULL CHECK (metal IN ('GOLD','SILVER')),
           target_grams TEXT NOT NULL CHECK (CAST(target_grams AS REAL) > 0),
           name TEXT NOT NULL DEFAULT '',
+          asset_code TEXT CHECK (asset_code IS NULL OR asset_code IN ('GOLD_24','GOLD_22','GOLD_21','GOLD_18','GOLD_14','SILVER_999','SILVER_925','SILVER_800')),
           created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
           updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
         )
@@ -369,6 +395,7 @@ class PortfolioDb {
             metal: r['metal'] as String,
             targetGrams: Decimal.parse(r['target_grams'] as String),
             name: r['name'] as String,
+            assetCode: r['asset_code'] as String?,
           ))
       .toList(growable: false);
 
@@ -377,15 +404,20 @@ class PortfolioDb {
     if (ownTx) _db.execute('BEGIN IMMEDIATE');
     try {
       _guardOwner('goals', goal.id);
+      final code = goal.assetCode;
+      if (code != null && (kAssetByCode[code] == null || (kAssetByCode[code]!.kind == AssetKind.goldGram) != (goal.metal == 'GOLD'))) {
+        throw ArgumentError('أصل الهدف لا يطابق معدنه');
+      }
       _db.execute(
-        '''INSERT INTO goals (id, owner_id, metal, target_grams, name, updated_at)
-           VALUES (?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+        '''INSERT INTO goals (id, owner_id, metal, target_grams, name, asset_code, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ','now'))
            ON CONFLICT(id) DO UPDATE SET
              metal = excluded.metal,
              target_grams = excluded.target_grams,
              name = excluded.name,
+             asset_code = excluded.asset_code,
              updated_at = excluded.updated_at''',
-        [goal.id, ownerId, goal.metal, goal.targetGrams.toString(), goal.name],
+        [goal.id, ownerId, goal.metal, goal.targetGrams.toString(), goal.name, code],
       );
       if (ownTx) _db.execute('COMMIT');
     } catch (_) {
