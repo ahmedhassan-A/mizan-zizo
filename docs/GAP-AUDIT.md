@@ -176,3 +176,9 @@ Owner decisions (one at a time, none assumed):
 
 Ordinary engineering still open (no decision needed): native build/device/TalkBack checks, 6.x glass fallbacks, large-text reachability on screens other than login, 768 review of zakat/jewelry/asset/sheets, skeleton tests for sync-conflicts and alert-events, wallet lists at 1x/2x with real data, keyboard-open sheets, other sheets' field errors, 19.8 and 19.4 clause checks, "تقديري" chip on compare numbers.
 Absent data (documented, not looped on): candles/OHLC, sparklines, market map.
+
+## 19.4 and 19.8 clause check (9:15)
+Checked against the spec text (spec labels are not owner approval):
+- 19.4 share: button on the result; mandatory preview with the card exactly as sent (the captured PNG is from the same RepaintBoundary); toggles default wealth shown, bags hidden; fixed content (due, nisab, basis line, date, disclaimer, "تقديري"); disabled with tooltip "احسب الأول" without a result. Tests: zakat_share_test, zakat_share_sheet_test (new, defaults and toggles change the previewed card), zakat_breakdown_test (new, disabled then enabled then preview opens).
+- 19.8 PDF: generated on device with the bundled font, white A4, one page for the sample (pdfinfo), text extractable, basis and disclaimer and "تقديري" in every report (zakat_pdf_test). The button lives in the saved-record detail (zakat_history) and also on the calculator. I inspected a rendered page image of the sample.
+- Not verified: sharing through the real WhatsApp/share sheet, printing on a real device, the share-sheet path on a phone. Stale prices: the screen refuses to calculate (existing), so no card or PDF is produced on stale data; no test drives the stale-price screen state in this pass.

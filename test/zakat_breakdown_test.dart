@@ -75,4 +75,25 @@ void main() {
       handle.dispose();
     });
   }
+
+  testWidgets('19.4/19.8: بلا حساب الشارك والـPDF معطّلان بتلميح «احسب الأول»؛ بعد الحساب يفتح الشارك المعاينة', (tester) async {
+    tester.view.physicalSize = const Size(780, 2600);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_app(const ZakatScreen(), const []));
+    await tester.pumpAndSettle();
+    TextButton btn(String label) => tester.widget<TextButton>(find.ancestor(of: find.text(label), matching: find.byType(TextButton)).first);
+    expect(btn('شارك النتيجة').onPressed, isNull);
+    expect(btn('اطبع أو حمّل PDF').onPressed, isNull);
+    expect(find.byTooltip('احسب الأول'), findsNWidgets(2));
+    await tester.enterText(find.byType(TextField).at(1), '100');
+    await tester.pumpAndSettle();
+    expect(btn('شارك النتيجة').onPressed, isNotNull);
+    expect(btn('اطبع أو حمّل PDF').onPressed, isNotNull);
+    await tester.tap(find.text('شارك النتيجة'));
+    await tester.pumpAndSettle();
+    // المعاينة الإلزامية تظهر ولا مشاركة قبل ضغط «شارك البطاقة».
+    expect(find.text('معاينة البطاقة قبل المشاركة'), findsOneWidget);
+    expect(find.text('شارك البطاقة'), findsOneWidget);
+  });
 }
