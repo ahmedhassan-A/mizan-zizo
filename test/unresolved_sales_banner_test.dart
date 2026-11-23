@@ -145,6 +145,9 @@ void main() {
     expect(find.bySemanticsLabel(RegExp('^محفظتك')), findsOneWidget);
     final sem = t.getSemantics(find.bySemanticsLabel(RegExp('^محفظتك')));
     expect(sem.hint, contains('مش محسوبة في الدفتر'));
+    expect(find.textContaining('ناقصة'), findsNothing, reason: 'لا نخمّن اتجاه الخطأ');
+    expect(find.textContaining('مش دقيقة'), findsOneWidget);
+    await expectLater(find.byType(HomeScreen), matchesGoldenFile('goldens/home_unresolved_sale.png'));
     final id = SyncEngine.listConflicts(db.connection, owner).firstWhere((x) => x.isUnresolvedSale).id;
     SyncEngine.markConflictReviewed(db.connection, owner, id);
     c.invalidate(conflictsProvider);

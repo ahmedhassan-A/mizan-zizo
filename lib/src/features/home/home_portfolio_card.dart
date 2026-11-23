@@ -61,19 +61,22 @@ class HomePortfolioCard extends ConsumerWidget {
         label: priced == 0
             ? 'محفظتك، لا يوجد سعر صالح لقطعك الآن، افتح المحفظة'
             : 'محفظتك، القيمة التقديرية ${format.egpExact(total)}، افتح المحفظة. $basis',
-        hint: unresolvedSales > 0 ? 'تنبيه: فيه $unresolvedSales ${unresolvedSales == 1 ? 'بيع' : 'مبيعات'} مش محسوبة في الدفتر، فأوزان الأكياس ممكن تكون ناقصة' : null,
+        hint: unresolvedSales > 0 ? 'تنبيه: فيه $unresolvedSales ${unresolvedSales == 1 ? 'بيع' : 'مبيعات'} مش محسوبة في الدفتر، فأوزان الأكياس والإجماليات ممكن تكون مش دقيقة' : null,
         child: ExcludeSemantics(
-          child: InkWell(
-            borderRadius: BorderRadius.circular(MizanRadii.lg),
-            onTap: () => context.go('/wallet'),
-            child: Ink(
-              padding: const EdgeInsets.all(MizanSpacing.x4),
-              decoration: BoxDecoration(
-                color: p.surface,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: p.surface,
+              borderRadius: BorderRadius.circular(MizanRadii.lg),
+              border: Border.all(color: p.hairline),
+            ),
+            child: Material(
+              type: MaterialType.transparency,
+              child: InkWell(
                 borderRadius: BorderRadius.circular(MizanRadii.lg),
-                border: Border.all(color: p.hairline),
-              ),
-              child: Row(
+                onTap: () => context.go('/wallet'),
+                child: Padding(
+                  padding: const EdgeInsets.all(MizanSpacing.x4),
+                  child: Row(
                 children: [
                   Expanded(
                     child: Column(
@@ -116,8 +119,8 @@ class HomePortfolioCard extends ConsumerWidget {
                             padding: const EdgeInsets.only(top: MizanSpacing.x1),
                             child: Text(
                               unresolvedSales == 1
-                                  ? 'فيه بيع مش محسوب في الدفتر، فأوزان الأكياس هنا ممكن تكون ناقصة. راجعه من المحفظة.'
-                                  : 'فيه $unresolvedSales مبيعات مش محسوبة في الدفتر، فأوزان الأكياس هنا ممكن تكون ناقصة. راجعها من المحفظة.',
+                                  ? 'فيه بيع مش محسوب في الدفتر، فأوزان الأكياس والإجماليات هنا ممكن تكون مش دقيقة. راجعه من المحفظة.'
+                                  : 'فيه $unresolvedSales مبيعات مش محسوبة في الدفتر، فأوزان الأكياس والإجماليات هنا ممكن تكون مش دقيقة. راجعها من المحفظة.',
                               style: TextStyle(color: p.gold, fontSize: MizanType.s12, height: 1.5),
                             ),
                           ),
@@ -132,6 +135,8 @@ class HomePortfolioCard extends ConsumerWidget {
                   ),
                   Icon(Icons.chevron_left, color: p.faint),
                 ],
+              ),
+                ),
               ),
             ),
           ),
