@@ -228,13 +228,15 @@ class _WaveTab extends StatelessWidget {
                   ),
                   if (badgeCount > 0)
                     PositionedDirectional(
-                      top: -4,
-                      start: -8,
+                      top: 0,
+                      start: -6,
                       child: Container(
                         padding: const EdgeInsets.all(3),
-                        decoration: const BoxDecoration(
-                          color: Color(0xFFF0CE7A),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF0CE7A),
                           shape: BoxShape.circle,
+                          // حلقة داكنة تفصل الشارة عن الجرس الذهبي خلفها.
+                          border: Border.all(color: const Color(0xFF101318), width: 1.5),
                         ),
                         constraints: const BoxConstraints(
                           minWidth: 16,
