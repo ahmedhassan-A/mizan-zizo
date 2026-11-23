@@ -365,3 +365,14 @@ Device-required after the next build (unchanged, honest): install + smoke on a r
   مثل المحفظة. لا مساس بتصفح الضيف ولا بالتذكيرات القابلة للتخطي في مواضعها.
 - اختبارات +4 (alerts_guest_gate_test) تغلق السياسة؛ إثبات بصري للبوابة عادي/1.3 في التقرير.
 - النتائج: 559 ناجحة / 5 متخطاة تصميميًّا / 0 فاشلة. تحليل نظيف. HEAD ed574ea9dbb15c708ab218df74d0507e33bdbd44 (8 غير مدفوعة، الحزمة mizan-unpushed35).
+
+## 2026-11-23 23:36 — تصحيح وعد بوابة التنبيهات + تسوية حقائق سوبا بيز/الأسعار
+- نسخة البوابة كانت تعد بتوصيل تنبيه والتطبيق مقفول وFCM غير مربوط؛ صُححت إلى
+  «تحفظ تنبيهاتك وتديرها من أي جهاز». إثبات بصري مجدد في التقرير.
+- تسوية حقائق (تصحيح ادعاء سابق): مشروع سوبا بيز dev قائم فعلًا (lbonmgjnmdqcfabdregt)،
+  الهجرات 0001-0006 مطبقة، وعميل SyncEngine الحي مر بجولة كاملة موثقة 16:47 اليوم
+  مع تنظيف مستخدم الاختبار. authGatewayProvider=null معناه بناء بلا dart-define
+  (SUPABASE_URL/ANON_KEY عبر String.fromEnvironment)، لا غياب كود ولا مشروع.
+- الأسعار: MockProvider هو الافتراضي فقط؛ LiveSpotProvider (gold-api.com للمعادن +
+  Frankfurter للعملات، مجانيان بلا مفتاح) وLiveWithCacheProvider منفذان فعليًّا
+  في lib/src/pricing/live_provider.dart وموسومان global مشتق عالمي لا سوق محلي.
