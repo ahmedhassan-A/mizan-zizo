@@ -13,6 +13,7 @@ import '../../data/sync_engine.dart';
 import '../../data/sync_providers.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
+import '../widgets/mizan_widgets.dart';
 
 const _tableNames = {
   'bags': 'كيس في المحفظة',
@@ -202,7 +203,7 @@ class SyncConflictsScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('تعارضات المزامنة')),
       body: list.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const SkeletonBlocks(heights: [96, 96]),
         error: (_, _) => const Center(child: Text('ماقدرناش نقرا التعارضات.')),
         data: (items) {
           if (items.isEmpty) {

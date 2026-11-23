@@ -9,6 +9,7 @@ import '../../data/price_history.dart';
 import '../../data/settings.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
+import '../widgets/mizan_widgets.dart';
 
 final priceSeriesProvider = FutureProvider.family<List<DatedPrice>, String>((ref, code) {
   return ref.watch(priceHistoryProvider).series(code);
@@ -61,7 +62,7 @@ class _HistoryChartState extends ConsumerState<HistoryChart> {
     }
     final series = ref.watch(priceSeriesProvider(widget.code));
     return series.when(
-      loading: () => const SizedBox(height: 120, child: Center(child: CircularProgressIndicator())),
+      loading: () => const SkeletonBox(height: 120),
       error: (_, _) => Text('مقدرناش نقرا سجل الأسعار المحفوظ.', style: TextStyle(color: p.muted, fontSize: MizanType.s12)),
       data: (all) {
         final pts = pointsInRange(all, _range, mizanNow());

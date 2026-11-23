@@ -9,6 +9,7 @@ import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
 import 'zakat_pdf.dart';
 import 'zakat_pdf_sheet.dart';
+import '../widgets/mizan_widgets.dart';
 
 Future<void> showZakatHistory(BuildContext context) => showModalBottomSheet<void>(
       context: context,
@@ -37,7 +38,7 @@ class ZakatHistorySheet extends ConsumerWidget {
               style: TextStyle(color: p.muted, fontSize: 12)),
           const SizedBox(height: MizanSpacing.x3),
           records.when(
-            loading: () => const Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()),
+            loading: () => const SkeletonBox(height: 96),
             error: (_, _) => Text('السجل ماتفتحش.', style: TextStyle(color: p.warn)),
             data: (list) => list.isEmpty
                 ? Padding(

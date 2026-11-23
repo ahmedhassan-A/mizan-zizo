@@ -323,7 +323,7 @@ class _FiredTab extends ConsumerWidget {
             ),
             TextButton(onPressed: () => ref.invalidate(alertEventsProvider), child: const Text('حاول تاني')),
           ])),
-      _ => const Center(child: CircularProgressIndicator()),
+      _ => const SkeletonBlocks(heights: [72, 72, 72]),
     };
   }
 }

@@ -285,3 +285,26 @@ class SkeletonBlocks extends StatelessWidget {
     );
   }
 }
+
+
+/// كتلة تحميل واحدة غير قابلة للتمرير للاستخدام داخل عمود أو ورقة (5.10): بلا حركة، وقارئ الشاشة يسمع «بيحمّل».
+class SkeletonBox extends StatelessWidget {
+  const SkeletonBox({super.key, this.height = 72});
+
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Semantics(
+      label: 'بيحمّل',
+      liveRegion: true,
+      child: ExcludeSemantics(
+        child: Container(
+          height: height,
+          decoration: BoxDecoration(color: p.surface2, borderRadius: BorderRadius.circular(MizanRadii.md)),
+        ),
+      ),
+    );
+  }
+}
