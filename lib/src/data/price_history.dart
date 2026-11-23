@@ -31,6 +31,9 @@ abstract class PriceHistorySource {
 
   /// أقدم وأحدث تاريخ موثوق متاح، لو وُجد — لتقييد منتقي التاريخ.
   Future<(DateTime, DateTime)?> trustedRange(String assetCode);
+
+  /// كل اللقطات الموثوقة المسجلة للأصل، من الأقدم للأحدث، يومًا بيوم. لا تعبئة ولا استيفاء.
+  Future<List<DatedPrice>> series(String assetCode);
 }
 
 /// الوضع الحالي بصدق: لا يوجد مصدر أسعار حي ولا سلسلة تاريخية محلية موثوقة بعد
@@ -44,6 +47,9 @@ class EmptyPriceHistory implements PriceHistorySource {
 
   @override
   Future<(DateTime, DateTime)?> trustedRange(String assetCode) async => null;
+
+  @override
+  Future<List<DatedPrice>> series(String assetCode) async => const [];
 }
 
 final priceHistoryProvider = Provider<PriceHistorySource>((ref) => const EmptyPriceHistory());

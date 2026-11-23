@@ -8,6 +8,7 @@ import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
 import '../alerts/alerts_home.dart';
 import '../widgets/mizan_widgets.dart';
+import 'history_chart.dart';
 import 'price_share.dart';
 
 /// صفحة الأصل (7.2).
@@ -91,6 +92,8 @@ class AssetScreen extends ConsumerWidget {
                   ],
                 ),
               ],
+              const SizedBox(height: MizanSpacing.x4),
+              HistoryChart(code: code, supported: q.asset.kind == AssetKind.goldGram || q.asset.kind == AssetKind.silverGram),
               const SizedBox(height: MizanSpacing.x4),
               StampBadge(stamp: q.stamp, stale: q.stale, capturedAt: q.capturedAt, fxAsOf: q.fxAsOf),
               const SizedBox(height: MizanSpacing.x4),

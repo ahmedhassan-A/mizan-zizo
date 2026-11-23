@@ -31,6 +31,9 @@ class _FakeHistory implements PriceHistorySource {
     ),
   };
 
+  @override
+  Future<List<DatedPrice>> series(String assetCode) async => _rows.values.toList();
+
   String _key(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
   @override

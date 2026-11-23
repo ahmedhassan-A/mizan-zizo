@@ -122,6 +122,19 @@ class LocalPriceHistory implements PriceHistorySource {
     return (ymd(a), ymd(b));
   }
 
+  @override
+  Future<List<DatedPrice>> series(String assetCode) async {
+    final rows = _db.select('SELECT day FROM price_snapshots WHERE asset_code = ? ORDER BY day ASC', [assetCode]);
+    final out = <DatedPrice>[];
+    for (final r in rows) {
+      final d = DateTime.parse(r['day'] as String);
+      // نفس التحقق الصارم في priceOn: صف غير سليم يُسقَط ولا يُفسَّر.
+      final p = await priceOn(assetCode, DateTime(d.year, d.month, d.day));
+      if (p != null) out.add(p);
+    }
+    return out;
+  }
+
   /// للاختبارات فقط: الصفوف الخام.
   List<Map<String, Object?>> debugRows() => _db.select('SELECT * FROM price_snapshots').map((r) => Map<String, Object?>.from(r)).toList();
 

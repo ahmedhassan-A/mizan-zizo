@@ -1,0 +1,146 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/clock.dart';
+import '../../data/price_history.dart';
+import '../../data/settings.dart';
+import '../../theme/app_theme.dart';
+import '../../theme/tokens.dart';
+
+final priceSeriesProvider = FutureProvider.family<List<DatedPrice>, String>((ref, code) {
+  return ref.watch(priceHistoryProvider).series(code);
+});
+
+enum HistoryRange { week, month, year, all }
+
+extension on HistoryRange {
+  String get label => switch (this) { HistoryRange.week => 'أسبوع', HistoryRange.month => 'شهر', HistoryRange.year => 'سنة', HistoryRange.all => 'الكل' };
+  int? get days => switch (this) { HistoryRange.week => 7, HistoryRange.month => 30, HistoryRange.year => 365, HistoryRange.all => null };
+}
+
+/// نقاط المدى المختار من السلسلة المسجلة فقط (لا استيفاء). المدى يُحسب من اليوم المحلي الحالي.
+List<DatedPrice> pointsInRange(List<DatedPrice> all, HistoryRange r, DateTime now) {
+  final d = r.days;
+  if (d == null) return all;
+  final today = DateTime(now.year, now.month, now.day);
+  final from = today.subtract(Duration(days: d - 1));
+  return [for (final p in all) if (!p.date.isBefore(from)) p];
+}
+
+/// هل النقطتان في يومين متتاليين؟ الخط يُرسم بينهما فقط؛ أي فجوة تكسر الخط ولا تُوصَل.
+bool areConsecutiveDays(DateTime a, DateTime b) {
+  final x = DateTime.utc(a.year, a.month, a.day);
+  final y = DateTime.utc(b.year, b.month, b.day);
+  return y.difference(x).inDays == 1;
+}
+
+/// سجل السعر المسجل على الجهاز (7.2): نقاط يومية حقيقية فقط، فجوات ظاهرة، بلا شموع ولا OHLC.
+class HistoryChart extends ConsumerStatefulWidget {
+  const HistoryChart({super.key, required this.code, required this.supported});
+  final String code;
+
+  /// الأصول التي يسجّلها السجل المحلي فقط (سعر جرام عالمي). غيرها: نقول إنه غير متاح.
+  final bool supported;
+
+  @override
+  ConsumerState<HistoryChart> createState() => _HistoryChartState();
+}
+
+class _HistoryChartState extends ConsumerState<HistoryChart> {
+  HistoryRange _range = HistoryRange.month;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final format = ref.watch(formatProvider);
+    if (!widget.supported) {
+      return Text('مفيش سجل أسعار محفوظ للأصل ده.', style: TextStyle(color: p.muted, fontSize: MizanType.s12));
+    }
+    final series = ref.watch(priceSeriesProvider(widget.code));
+    return series.when(
+      loading: () => const SizedBox(height: 120, child: Center(child: CircularProgressIndicator())),
+      error: (_, _) => Text('مقدرناش نقرا سجل الأسعار المحفوظ.', style: TextStyle(color: p.muted, fontSize: MizanType.s12)),
+      data: (all) {
+        final pts = pointsInRange(all, _range, mizanNow());
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Wrap(spacing: MizanSpacing.x2, children: [
+            for (final r in HistoryRange.values)
+              ChoiceChip(
+                label: Text(r.label),
+                selected: r == _range,
+                onSelected: (_) => setState(() => _range = r),
+                selectedColor: p.gold,
+                labelStyle: TextStyle(color: r == _range ? p.onGold : p.text),
+              ),
+          ]),
+          const SizedBox(height: MizanSpacing.x2),
+          if (pts.length < 2)
+            Text(
+              all.isEmpty
+                  ? 'السجل بيبدأ من أول تشغيل على الجهاز ده، ولسه مفيش أيام متسجلة.'
+                  : 'مفيش نقطتين متسجلين في المدى ده. المتسجل على الجهاز ${all.length} يوم بس.',
+              style: TextStyle(color: p.muted, fontSize: MizanType.s14),
+            )
+          else
+            Semantics(
+              label: 'رسم سعر الجرام من ${pts.length} يوم متسجل على الجهاز، '
+                  'من ${format.egp(pts.first.priceEgpPerGram)} إلى ${format.egp(pts.last.priceEgpPerGram)}',
+              excludeSemantics: true,
+              child: SizedBox(
+                height: 140,
+                width: double.infinity,
+                child: CustomPaint(painter: _SeriesPainter(pts, p.gold, p.hairline, p.muted)),
+              ),
+            ),
+          const SizedBox(height: MizanSpacing.x2),
+          Text('من لقطات يومية سجّلها الجهاز بنفسه، مش مصدر تاريخي. الأيام الناقصة بتفضل فاضية.',
+              style: TextStyle(color: p.faint, fontSize: MizanType.s12, height: 1.5)),
+        ]);
+      },
+    );
+  }
+}
+
+class _SeriesPainter extends CustomPainter {
+  _SeriesPainter(this.pts, this.line, this.grid, this.dim);
+  final List<DatedPrice> pts;
+  final Color line;
+  final Color grid;
+  final Color dim;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final vals = [for (final p in pts) p.priceEgpPerGram.toDouble()];
+    var lo = vals.reduce((a, b) => a < b ? a : b);
+    var hi = vals.reduce((a, b) => a > b ? a : b);
+    if (hi == lo) {
+      hi += 1;
+      lo -= 1;
+    }
+    final t0 = DateTime.utc(pts.first.date.year, pts.first.date.month, pts.first.date.day);
+    final span = DateTime.utc(pts.last.date.year, pts.last.date.month, pts.last.date.day).difference(t0).inDays;
+    const pad = 8.0;
+    Offset at(int i) {
+      final d = DateTime.utc(pts[i].date.year, pts[i].date.month, pts[i].date.day).difference(t0).inDays;
+      final x = pad + (size.width - 2 * pad) * (span == 0 ? 0 : d / span);
+      final y = pad + (size.height - 2 * pad) * (1 - (vals[i] - lo) / (hi - lo));
+      return Offset(x, y);
+    }
+
+    canvas.drawLine(Offset(0, size.height - 0.5), Offset(size.width, size.height - 0.5), Paint()..color = grid);
+    final stroke = Paint()
+      ..color = line
+      ..strokeWidth = 2
+      ..style = PaintingStyle.stroke;
+    for (var i = 1; i < pts.length; i++) {
+      if (areConsecutiveDays(pts[i - 1].date, pts[i].date)) canvas.drawLine(at(i - 1), at(i), stroke);
+    }
+    final dot = Paint()..color = line;
+    for (var i = 0; i < pts.length; i++) {
+      canvas.drawCircle(at(i), 3, dot);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_SeriesPainter old) => old.pts != pts || old.line != line;
+}

@@ -79,6 +79,7 @@ void main() {
       addTearDown(tester.view.reset);
       await tester.pumpWidget(_wrap(entry.value));
       await tester.pump(const Duration(milliseconds: 300));
+      if (entry.key == 'asset_gold21') await tester.pump(const Duration(milliseconds: 300)); // سجل الأسعار يُقرأ async
       await expectLater(
         find.byType(entry.value.runtimeType),
         matchesGoldenFile('goldens/${entry.key}.png'),
