@@ -188,5 +188,16 @@ void main() {
       applyRestore(pf, good, RestoreMode.replace);
       expect(pf.loadAll().length, 2);
     });
+
+    test('tryApplyRestore: تراجع مؤكد، نتيجة مجهولة عند تعذر التحقق، نجاح عادي، ولا إعادة محاولة', () {
+      seed();
+      final before = dump();
+      expect(tryApplyRestore(pf, poisoned(badAlert: true), RestoreMode.replace), RestoreResult.rolledBack);
+      expect(dump(), before);
+      final good = decodeBackup(encodeBackup(readSnapshot(pf), now: now)).snapshot;
+      expect(tryApplyRestore(pf, good, RestoreMode.merge), RestoreResult.applied);
+      pf.connection.close(); // لا نستطيع قراءة الحالة بعد الفشل: لا ندّعي تراجعًا
+      expect(tryApplyRestore(pf, good, RestoreMode.replace), RestoreResult.unknown);
+    });
   });
 }

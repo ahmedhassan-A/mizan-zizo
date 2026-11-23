@@ -114,4 +114,18 @@ void main() {
     expect(find.text('احفظ أو شارك PDF'), findsOneWidget);
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/zakat_saved_record.png'));
   });
+
+  testWidgets('فشل حذف سجل الزكاة: رسالة، السجل باقٍ، لا استثناء', (tester) async {
+    final db = seeded();
+    db.connection.execute("CREATE TRIGGER fail_zr_del BEFORE DELETE ON zakat_records BEGIN SELECT RAISE(ABORT, 'disk'); END");
+    await pumpSheet(tester, db);
+    await tester.tap(find.byIcon(Icons.delete_outline).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('احذف'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('مقدرناش نمسح السجل'), findsOneWidget);
+    expect(db.loadZakatRecords(), hasLength(2));
+    expect(tester.takeException(), isNull);
+    db.close();
+  });
 }

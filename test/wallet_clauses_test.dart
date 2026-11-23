@@ -269,4 +269,29 @@ void main() {
     expect(t.takeException(), isNull);
     db.close();
   });
+
+  testWidgets('فشل حفظ الهدف وحذفه: رسالة داخل الورقة، لا إغلاق، لا تغيير، الزر يعود', (t) async {
+    final db = seeded();
+    db.upsertGoal(Goal(id: 'g1', metal: 'GOLD', targetGrams: Decimal.parse('100'), name: 'جهاز'));
+    db.connection.execute("CREATE TRIGGER fail_goal_upd BEFORE UPDATE ON goals BEGIN SELECT RAISE(ABORT, 'disk'); END");
+    db.connection.execute("CREATE TRIGGER fail_goal_del BEFORE DELETE ON goals BEGIN SELECT RAISE(ABORT, 'disk'); END");
+    await pump(t, db);
+    await t.ensureVisible(find.text('جهاز'));
+    await t.tap(find.text('جهاز'));
+    await t.pumpAndSettle();
+    await t.enterText(find.widgetWithText(TextFormField, 'اسم الهدف (اختياري)'), 'جديد');
+    await t.tap(find.widgetWithText(FilledButton, 'احفظ الهدف'));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('save-error')), findsOneWidget);
+    expect(db.loadGoals().single.name, 'جهاز');
+    expect(t.widget<FilledButton>(find.widgetWithText(FilledButton, 'احفظ الهدف')).onPressed, isNotNull);
+    await t.ensureVisible(find.text('امسح الهدف'));
+    await t.tap(find.text('امسح الهدف'));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('save-error')), findsOneWidget, reason: 'الورقة مفتوحة والخطأ ظاهر');
+    expect(find.text('اتمسح الهدف'), findsNothing);
+    expect(db.loadGoals().map((g) => g.id), ['g1']);
+    expect(t.takeException(), isNull);
+    db.close();
+  });
 }

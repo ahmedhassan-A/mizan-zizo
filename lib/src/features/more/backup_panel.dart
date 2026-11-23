@@ -126,12 +126,24 @@ class _BackupPanelState extends ConsumerState<BackupPanel> {
         ),
       );
       if (mode == null) return;
-      applyRestore(pf, file.snapshot, mode);
-      ref.invalidate(bagsProvider);
-      ref.invalidate(goalsProvider);
-      ref.invalidate(salesProvider);
-      ref.invalidate(alertRulesProvider);
-      _say(mode == RestoreMode.merge ? 'تم الدمج.' : 'تم الاستبدال.');
+      final result = tryApplyRestore(pf, file.snapshot, mode);
+      if (result == RestoreResult.applied) {
+        ref.invalidate(bagsProvider);
+        ref.invalidate(goalsProvider);
+        ref.invalidate(salesProvider);
+        ref.invalidate(alertRulesProvider);
+        _say(mode == RestoreMode.merge ? 'تم الدمج.' : 'تم الاستبدال.');
+      } else if (result == RestoreResult.rolledBack) {
+        _say('الاستعادة ماكملتش، وبياناتك زي ما كانت بالظبط. جرّب تاني.', error: true);
+      } else {
+        // لا نعرف الحالة: نحدّث العرض من القاعدة ونطلب المراجعة قبل أي محاولة جديدة.
+        ref.invalidate(bagsProvider);
+        ref.invalidate(goalsProvider);
+        ref.invalidate(salesProvider);
+        ref.invalidate(alertRulesProvider);
+        _say('الاستعادة وقفت ومش قادرين نتأكد من حالة بياناتك. راجع محفظتك وأهدافك وتنبيهاتك قبل ما تحاول تاني.',
+            error: true);
+      }
     } catch (_) {
       _say('الاستعادة ماكملتش. جرّب تاني.', error: true);
     } finally {

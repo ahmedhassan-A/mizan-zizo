@@ -90,7 +90,16 @@ class _Row extends ConsumerWidget {
               ],
             ),
           );
-          if (ok == true) await ref.read(zakatRecordsProvider.notifier).remove(rec.id);
+          if (ok == true) {
+            try {
+              await ref.read(zakatRecordsProvider.notifier).remove(rec.id);
+            } catch (_) {
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('مقدرناش نمسح السجل، وهو لسه موجود. حاول تاني.')));
+              }
+            }
+          }
         },
       ),
       onTap: () => showModalBottomSheet<void>(

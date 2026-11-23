@@ -430,3 +430,38 @@ void applyRestore(PortfolioDb portfolio, BackupSnapshot incoming, RestoreMode mo
     }
   });
 }
+
+
+/// نتيجة محاولة الاستعادة كما تُعرف فعلًا، لا كما يُفترض.
+enum RestoreResult {
+  /// نجحت وثُبّتت.
+  applied,
+
+  /// فشلت والقاعدة مطابقة تمامًا لما قبل المحاولة (تراجع مؤكد بالمقارنة).
+  rolledBack,
+
+  /// فشلت ولا يمكن الجزم بالحالة (تعذرت القراءة أو تغيّرت القاعدة): لا تُعاد المحاولة تلقائيًّا.
+  unknown,
+}
+
+/// يطبق الاستعادة ويفرّق بين التراجع المؤكد والنتيجة المجهولة. لا إعادة محاولة هنا أبدًا.
+RestoreResult tryApplyRestore(PortfolioDb portfolio, BackupSnapshot incoming, RestoreMode mode) {
+  String? before;
+  try {
+    before = _checksum(_payload(readSnapshot(portfolio)));
+  } catch (_) {
+    before = null;
+  }
+  try {
+    applyRestore(portfolio, incoming, mode);
+    return RestoreResult.applied;
+  } catch (_) {
+    if (before == null) return RestoreResult.unknown;
+    try {
+      final after = _checksum(_payload(readSnapshot(portfolio)));
+      return after == before ? RestoreResult.rolledBack : RestoreResult.unknown;
+    } catch (_) {
+      return RestoreResult.unknown;
+    }
+  }
+}
