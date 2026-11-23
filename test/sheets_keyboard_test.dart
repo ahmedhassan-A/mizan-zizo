@@ -27,7 +27,7 @@ class _SignedIn extends AuthController {
 
 Future<void> _fonts() async {
   final loader = services.FontLoader('IBMPlexSansArabic');
-  for (final f in ['assets/fonts/IBMPlexSansArabic-Regular.ttf', 'assets/fonts/IBMPlexSansArabic-Medium.ttf']) {
+  for (final f in ['assets/fonts/IBMPlexSansArabic-Regular.ttf', 'assets/fonts/IBMPlexSansArabic-Medium.ttf', 'assets/fonts/IBMPlexSansArabic-SemiBold.ttf']) {
     loader.addFont(File(f).readAsBytes().then((b) => b.buffer.asByteData()));
   }
   await loader.load();
@@ -50,7 +50,7 @@ void main() {
       paidEgpPerGram: Decimal.parse('3000'),
       boughtAt: DateTime.utc(2026, 10, 1));
 
-  Future<void> run(WidgetTester tester, void Function(BuildContext) open, String primaryText) async {
+  Future<void> run(WidgetTester tester, void Function(BuildContext) open, String primaryText, {String? golden}) async {
     tester.platformDispatcher.textScaleFactorTestValue = 2.0;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     tester.view.physicalSize = const Size(720, 1280);
@@ -85,6 +85,20 @@ void main() {
     await tester.tap(find.text('افتح'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+    if (golden != null) {
+      // يضغط الحفظ بلا إدخال ليظهر خطأ الحقول، ثم يلتقط أعلى النافذة وأسفلها كما يمرّرها المستخدم.
+      final b = find.widgetWithText(FilledButton, primaryText);
+      await tester.ensureVisible(b.first);
+      await tester.tap(b.first, warnIfMissed: false);
+      await tester.pumpAndSettle();
+      final sc = find.descendant(of: find.byType(BottomSheet), matching: find.byType(Scrollable)).first;
+      await tester.drag(sc, const Offset(0, 3000));
+      await tester.pumpAndSettle();
+      await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/${golden}_top.png'));
+      await tester.drag(sc, const Offset(0, -3000));
+      await tester.pumpAndSettle();
+      await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/${golden}_bottom.png'));
+    }
     final primary = find.widgetWithText(FilledButton, primaryText);
     expect(primary, findsWidgets, reason: 'زر $primaryText غير موجود في النافذة');
     await tester.ensureVisible(primary.first);
@@ -96,8 +110,8 @@ void main() {
     expect(tester.takeException(), isNull);
   }
 
-  testWidgets('نافذة إضافة قطعة', (tester) async => run(tester, (c) => showAddBagSheet(c), 'احفظ'));
-  testWidgets('نافذة هدف', (tester) async => run(tester, (c) => showGoalSheet(c), 'احفظ الهدف'));
-  testWidgets('نافذة سجّل بيع', (tester) async => run(tester, (c) => showSaleSheet(c, bag), 'سجّل البيع'));
-  testWidgets('نافذة تنبيه جديد', (tester) async => run(tester, (c) => showAddAlertSheet(c), 'احفظ التنبيه'));
+  testWidgets('نافذة إضافة قطعة', (tester) async => run(tester, (c) => showAddBagSheet(c), 'احفظ', golden: 'kb_addbag_x2'));
+  testWidgets('نافذة هدف', (tester) async => run(tester, (c) => showGoalSheet(c), 'احفظ الهدف', golden: 'kb_goal_x2'));
+  testWidgets('نافذة سجّل بيع', (tester) async => run(tester, (c) => showSaleSheet(c, bag), 'سجّل البيع', golden: 'kb_sale_x2'));
+  testWidgets('نافذة تنبيه جديد', (tester) async => run(tester, (c) => showAddAlertSheet(c), 'احفظ التنبيه', golden: 'kb_alert_x2'));
 }

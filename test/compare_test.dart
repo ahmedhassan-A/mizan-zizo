@@ -145,6 +145,9 @@ void main() {
   });
 
   testWidgets('نتيجة مكتملة: السعران بختميهما والفرق بسهم واتجاه', (tester) async {
+    tester.view.physicalSize = const Size(780, 1688);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(wrap(const CompareScreen(), overrides: [
       compareUnlockProvider.overrideWith(_Unlocked.new),
       priceHistoryProvider.overrideWithValue(_FakeHistory()),
@@ -163,5 +166,6 @@ void main() {
     // وسم «تقديري» وسطر التنويه: ليست سعر صايغ ولا سعر معاملة.
     expect(find.text('تقديري'), findsOneWidget);
     expect(find.textContaining('مش سعر صايغ ولا سعر معاملة'), findsOneWidget);
+    await expectLater(find.byType(CompareScreen), matchesGoldenFile('goldens/compare_result.png'));
   });
 }

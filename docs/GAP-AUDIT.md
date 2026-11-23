@@ -54,6 +54,7 @@ Gaps vs spec 7.4/7.5 (spec labels are not owner approval; listed only, nothing b
 - Load failure in wallet and alerts shows a bare "حاول تاني" button with no explanatory text (spec: ErrorState).
 - Holding rows show name, weight, cost per gram and value but no per-holding profit/loss line.
 - Active alert rows do not show "اتعمل من N أيام"; no long-press edit-limit action (only delete/toggle found).
+  (Update 9:30: the edit-limit dialog does exist via tap or long-press, and test/alerts_edit_limit_test.dart covers it; this line was stale.)
 - No push registration, "شغّل الإشعارات" button, permission states, or device list (no push sender exists).
 - Per-number full spoken labels ("قيمة القطعة التقديرية ...") only partly present; donut text alternative not confirmed.
 Not audited yet: 7.6 zakat, 7.7 jewelry, 7.10-7.14, chapters 4.x, 5, 6.
@@ -192,3 +193,4 @@ Checked against the spec text (spec labels are not owner approval):
 - Defect found and fixed: the goal sheet and the "سجّل بيع" sheet overflowed (131 px and 226 px) with the keyboard open at 2x text on 360x640. Both are now scrollable. test/sheets_keyboard_test.dart covers add-bag, goal, sale and new-alert sheets: no exception, and the primary button is reachable above a 300 px keyboard, at least 48 px tall.
 - Compare (19.10a): the result now carries a "تقديري" tag and a line saying the numbers come from daily device snapshots and are not a jeweler price or a transaction price. The reward gate is unchanged; compare stays user-unreachable without the entitlement.
 - Not covered: the edit-limit dialog, field-error rendering inside the other sheets with the keyboard open, a real keyboard on a device.
+- 9:30: real-font goldens of the sheets with 2x text, a 300 px keyboard inset and validation errors showing (goal, sale, add-bag, new-alert, each scrolled to top and bottom: kb_*_x2_top/bottom) and of the compare result card (compare_result.png). The inset area is empty in the render (no real keyboard drawn), so these show the layout above a keyboard, not a device keyboard.
