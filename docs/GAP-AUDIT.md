@@ -80,3 +80,6 @@ Not audited yet: 7.1 details, chapters 4, 5, 6, 19.
 - Per-field value previews and breakdown lines carry spoken labels. Breakdown stacks label over value at large text (checked at 320/2x; numbers no longer split).
 - Zakat price-load error text is explanatory.
 Still open on zakat: no 50-record cap (deliberate), no reuse-as-draft, no debounce (preview is synchronous; fine), screen-reader behavior unverified on device.
+
+### Contrast check (5.4), computed from tokens.dart by test/contrast_test.dart
+Dark (default): every foreground token reaches 4.5:1 on bg/surface/surface2 except `faint` (3.03 to 3.47). `faint` is used for secondary lines (weights, captions, age text). Light: `faint` 2.55-2.99, `gold` 3.25-3.81, `warn` 3.15-3.68, `up` 3.73-4.37, `silver` 3.96-4.21 (bg, surface2), `down` 4.28 (surface2), `info` 4.20-4.47 (bg, surface2) are below AA. Colors NOT changed: tokens are a design decision for Ahmed; the test fails if any new pair drops below AA or a known gap is fixed (shrink the list). Large text (>=18.66px bold or 24px) needs only 3:1, not assessed per use.
