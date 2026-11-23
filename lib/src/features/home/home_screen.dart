@@ -133,7 +133,6 @@ class _HeroCard extends StatelessWidget {
               stale: quote.stale,
               capturedAt: quote.capturedAt,
               fxAsOf: quote.fxAsOf,
-              onTap: () {},
             ),
           ],
         ),

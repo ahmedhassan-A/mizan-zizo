@@ -249,3 +249,10 @@ Checked against the spec text (spec labels are not owner approval):
 - The rollback fingerprint was only the logical snapshot (bags, goals, sales, alerts, zakat records). Restore can also change other tables through triggers (sync_tombstones) and columns such as updated_at, so a "rolledBack" claim could have been wrong. dbFingerprint now hashes every row of every table. If reading it fails before or after, the result is unknown. Test: an extra table, its rows and updated_at each change the fingerprint.
 - Panel wording is now tested through injected pickBytes/restoreRunner (test/backup_panel_outcome_test.dart): applied merge, applied replace, rolledBack ("data exactly as it was", no "can't confirm"), unknown ("can't confirm", no "exactly as it was"), exactly one attempt each. UI shows fixed strings only, never raw errors.
 - Still not exercised: a real COMMIT failure, the real file picker.
+
+## 12:06 home vs spec 7.3
+- DEFECT fixed: the home hero source stamp had an empty onTap, so tapping it did nothing. Spec 7.3 says it opens the explainer. The no-op is removed so the default explainer sheet opens. Test added; it failed before.
+- Cannot build, by design: glowing chart on the hero and sparklines on the asset cards. No real price history exists, and no fabricated series is drawn (comment in code kept).
+- Present: hero with big number and change badge ("—" while no verified prevClose), secondary cards (24, 18, pound, silver 999, USD), unread alerts row (only with real unread events, opens the fired tab), greeting line without emoji, quick links, freshness stamp.
+- Differences recorded, not changed: quick link labels are short ("أضف ذهب", "تنبيه") versus spec ("أضف ذهب للمحفظة", "اعمل تنبيه"), and the alert link does not prefill an asset. The home also has "الزكاة" and "قارن" shortcuts beyond the spec. "قارن" opens the reward-gated locked screen, which was never bypassed (19.10a unchanged).
+- Not reviewed yet: 7.1, 7.2, 7.10-7.14.

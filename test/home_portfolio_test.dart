@@ -10,6 +10,7 @@ import 'package:mizan/src/data/portfolio_providers.dart';
 
 import 'package:mizan/src/features/home/home_portfolio_card.dart';
 import 'package:mizan/src/features/home/home_screen.dart';
+import 'package:mizan/src/features/widgets/mizan_widgets.dart';
 import 'package:mizan/src/pricing/models.dart';
 import 'package:mizan/src/pricing/provider.dart';
 import 'package:mizan/src/data/pricing_service.dart';
@@ -67,6 +68,18 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   SharedPreferences.setMockInitialValues(<String, Object>{});
   setUp(() async => _fonts());
+
+  testWidgets('7.3: الضغط على ختم المصدر في الرئيسية يفتح صفحة الشرح', (tester) async {
+    tester.view.physicalSize = const Size(780, 2200);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_app(PortfolioDb.openAt(':memory:')));
+    await tester.pumpAndSettle();
+    expect(find.text('مصدر السعر'), findsNothing);
+    await tester.tap(find.byType(StampBadge).first);
+    await tester.pumpAndSettle();
+    expect(find.text('مصدر السعر'), findsOneWidget);
+  });
 
   testWidgets('بلا قطع: لا تظهر بطاقة المحفظة ولا أي رقم محفظة', (tester) async {
     tester.view.physicalSize = const Size(780, 2200);
