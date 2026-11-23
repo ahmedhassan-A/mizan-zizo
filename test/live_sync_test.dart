@@ -62,6 +62,11 @@ void main() {
       d1.upsert(bag('live-b1', '10.5', note: 'أول'));
       d1.upsertGoal(Goal(id: 'live-g1', metal: 'GOLD', targetGrams: Decimal.parse('100'), name: 'هدف'));
       final r1 = await eng(d1, ownerA, storeA).sync();
+      // pushed == 2 يفترض حسابًا بلا بقايا: صف مطابق المحتوى على الخادم (من تشغيل ملغى) يُربط ولا يُرفع.
+      if (r1.pushed != 2) {
+        // ignore: avoid_print
+        print('LIVE-SYNC-PRECONDITION: pushed=${r1.pushed} (leftover identical rows on the server?) server=${(await storeA.pull()).rows.map((k, v) => MapEntry(k, v.keys.toList()))}');
+      }
       expect(r1.failures, isEmpty);
       expect(r1.pushed, 2);
       final r2 = await eng(d2, ownerA, storeA).sync();
