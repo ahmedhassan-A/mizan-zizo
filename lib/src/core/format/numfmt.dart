@@ -44,6 +44,12 @@ class MizanFormat {
   String percent(Decimal value, {bool alwaysSign = false}) =>
       '${number(value, decimals: 2, alwaysSign: alwaysSign)}%';
 
+  /// تاريخ yyyy/MM/dd بأرقام المستخدم المختارة (بدون فواصل آلاف).
+  String dateLabel(DateTime d) {
+    final t = '${d.year.toString().padLeft(4, '0')}/${d.month.toString().padLeft(2, '0')}/${d.day.toString().padLeft(2, '0')}';
+    return numerals == MizanNumerals.arab ? _toArabicDigits(t) : t;
+  }
+
   String _toArabicDigits(String s) {
     final b = StringBuffer();
     for (final ch in s.split('')) {

@@ -1,7 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:decimal/decimal.dart';
+
 import '../../core/clock.dart';
+import '../../core/format/numfmt.dart';
 import '../../data/price_history.dart';
 import '../../data/settings.dart';
 import '../../theme/app_theme.dart';
@@ -82,16 +85,11 @@ class _HistoryChartState extends ConsumerState<HistoryChart> {
               style: TextStyle(color: p.muted, fontSize: MizanType.s14),
             )
           else
-            Semantics(
-              label: 'رسم سعر الجرام من ${pts.length} يوم متسجل على الجهاز، '
-                  'من ${format.egp(pts.first.priceEgpPerGram)} إلى ${format.egp(pts.last.priceEgpPerGram)}',
-              excludeSemantics: true,
-              child: SizedBox(
-                height: 140,
-                width: double.infinity,
-                child: CustomPaint(painter: _SeriesPainter(pts, p.gold, p.hairline, p.muted)),
-              ),
-            ),
+            _ChartWithAxes(pts: pts, format: format),
+          if (pts.length >= 2) ...[
+            const SizedBox(height: MizanSpacing.x3),
+            _PointsList(pts: pts, format: format),
+          ],
           const SizedBox(height: MizanSpacing.x2),
           Text('من لقطات يومية سجّلها الجهاز بنفسه، مش مصدر تاريخي. الأيام الناقصة بتفضل فاضية.',
               style: TextStyle(color: p.faint, fontSize: MizanType.s12, height: 1.5)),
@@ -143,4 +141,75 @@ class _SeriesPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_SeriesPainter old) => old.pts != pts || old.line != line;
+}
+
+
+Widget _rtl(Widget w) => Directionality(textDirection: TextDirection.rtl, child: w);
+
+/// الرسم مع محاور مكتوبة: أعلى/أدنى سعر (ج للجرام) على اليسار، وأول/آخر تاريخ مسجل أسفله.
+class _ChartWithAxes extends StatelessWidget {
+  const _ChartWithAxes({required this.pts, required this.format});
+  final List<DatedPrice> pts;
+  final MizanFormat format;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final vals = [for (final x in pts) x.priceEgpPerGram];
+    final hi = vals.reduce((a, b) => a > b ? a : b);
+    final lo = vals.reduce((a, b) => a < b ? a : b);
+    final small = TextStyle(color: p.muted, fontSize: MizanType.s12);
+    return Semantics(
+      label: 'رسم سعر الجرام من ${pts.length} يوم متسجل على الجهاز، من ${format.dateLabel(pts.first.date)} إلى ${format.dateLabel(pts.last.date)}. '
+          'أقل سعر ${format.egpExact(lo)} للجرام وأعلى سعر ${format.egpExact(hi)} للجرام',
+      excludeSemantics: true,
+      child: Directionality(
+        textDirection: TextDirection.ltr,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Align(alignment: Alignment.centerLeft, child: _rtl(Text('${format.egpExact(hi)} للجرام', style: small))),
+          const SizedBox(height: 4),
+          SizedBox(
+            height: 140,
+            child: CustomPaint(painter: _SeriesPainter(pts, p.gold, p.hairline, p.muted)),
+          ),
+          const SizedBox(height: 4),
+          Align(alignment: Alignment.centerLeft, child: _rtl(Text('${format.egpExact(lo)} للجرام', style: small))),
+          const SizedBox(height: 2),
+          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            Text(format.dateLabel(pts.first.date), style: small),
+            Text(format.dateLabel(pts.last.date), style: small),
+          ]),
+        ]),
+      ),
+    );
+  }
+}
+
+/// القائمة المرافقة: كل نقطة مسجلة بتاريخها وسعرها (الأحدث أولًا، آخر 14 نقطة). لا استيفاء.
+class _PointsList extends StatelessWidget {
+  const _PointsList({required this.pts, required this.format});
+  final List<DatedPrice> pts;
+  final MizanFormat format;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final shown = pts.reversed.take(14).toList();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text('الأيام المتسجلة (سعر الجرام)', style: TextStyle(color: p.text, fontSize: MizanType.s14, fontWeight: FontWeight.w600)),
+      for (var i = 0; i < shown.length; i++)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 3),
+          child: Row(children: [
+            Text(format.dateLabel(shown[i].date), style: TextStyle(color: p.muted, fontSize: MizanType.s14)),
+            const Spacer(),
+            Text('${format.egpExact(shown[i].priceEgpPerGram)} للجرام',
+                style: TextStyle(color: p.text, fontSize: MizanType.s14)),
+          ]),
+        ),
+      if (pts.length > shown.length)
+        Text('والأقدم (${format.number(Decimal.fromInt(pts.length - shown.length))} يوم) مش معروض هنا.',
+            style: TextStyle(color: p.faint, fontSize: MizanType.s12)),
+    ]);
+  }
 }

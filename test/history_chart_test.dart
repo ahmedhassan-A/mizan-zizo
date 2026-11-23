@@ -86,7 +86,7 @@ void main() {
   });
 
   testWidgets('chart with a gap (real points only) golden', (tester) async {
-    tester.view.physicalSize = const Size(780, 800);
+    tester.view.physicalSize = const Size(780, 1500);
     tester.view.devicePixelRatio = 2.0;
     addTearDown(tester.view.reset);
     final all = [for (final (d, v) in [(1, '3000'), (2, '3040'), (3, '3020'), (6, '3100'), (7, '3090')]) _p(d, v)];
@@ -96,6 +96,10 @@ void main() {
     await tester.tap(find.text('الكل'));
     await tester.pumpAndSettle();
     expect(kTestNow.year, 2026);
+    expect(find.text('2026/11/07'), findsWidgets); // آخر تاريخ مسجل ظاهر
+    expect(find.text('3,090 ج للجرام'), findsWidgets);
+    expect(find.text('3,100 ج للجرام'), findsWidgets); // أعلى سعر على المحور وفي القائمة
+    expect(find.text('2026/11/04'), findsNothing); // يوم لم يُسجَّل لا يظهر
     await expectLater(find.byType(HistoryChart), matchesGoldenFile('goldens/history_chart_gap.png'));
   });
 

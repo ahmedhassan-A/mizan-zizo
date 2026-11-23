@@ -138,3 +138,9 @@ Still open for 7.1: range switcher and hero sparkline need real history coverage
 - 19.1 guest mode: NOT built. It changes the auth scope (public screens outside login, no local personal writes) and is a product/auth decision, not a routine reversible fix. Prerequisite work that is safe: none beyond router refactor. Needs the owner.
 - 19.2 percent alerts, 19.3 goals, 19.4 zakat share, 19.5 app lock, 19.6 weekly summary, 19.7 sales ledger, 19.8 zakat PDF, 19.10a compare: code exists for each (alerts_*, goal_engine, zakat_share, lock_*, weekly_summary_card, wallet_goals_sales, zakat_pdf, compare_screen). Not re-verified against every clause in this pass.
 - 19.9/19.10 ads: not touched (AdMob out of scope; minor).
+
+## Update: history chart, login form, open finding (7:30)
+- History chart now shows first/last dates, a price scale ("N ج للجرام") and a companion list of recorded days (newest first, last 14). Gaps stay visible, nothing interpolated.
+- 5.9: login shows an error on each invalid field and focuses the first invalid one (test/login_validation_test.dart). Forgot/reset/holding sheets not yet checked.
+- OPEN (19.2): priceBoardProvider derives with an empty prevClose map, so "عند حركة" (changePct) alerts cannot fire in production and change% shows "—". The sheet still lets a user create one. Not fixed yet.
+- Sync caveat: the push-count symptom is explained by exercised evidence (test precondition). The cross-owner delete assertion origin is inferred only. No real-device or real-network run. No "safe sync" claim.

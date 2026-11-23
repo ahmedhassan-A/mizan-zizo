@@ -28,6 +28,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
   late bool _register = widget.startRegister;
   final _email = TextEditingController();
   final _password = TextEditingController();
+  final _emailFocus = FocusNode();
+  final _passwordFocus = FocusNode();
+  String? _emailError;
+  String? _passwordError;
   bool _busy = false;
 
   Future<void> _submit() async {
@@ -40,9 +44,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
       return;
     }
     final email = _email.text.trim();
-    if (!email.contains('@') || _password.text.length < 8) {
-      messenger.showSnackBar(const SnackBar(
-          content: Text('اكتب إيميل صحيح وكلمة سر ٨ حروف على الأقل')));
+    // خطأ كل حقل جنب الحقل نفسه، وأول حقل غير صالح ياخد التركيز (5.9). لا نرسل شيئًا للخادم.
+    final emailBad = !email.contains('@');
+    final passBad = _password.text.length < 8;
+    if (emailBad || passBad) {
+      setState(() {
+        _emailError = emailBad ? 'اكتب إيميل صحيح' : null;
+        _passwordError = passBad ? 'كلمة السر ٨ حروف على الأقل' : null;
+      });
+      (emailBad ? _emailFocus : _passwordFocus).requestFocus();
       return;
     }
     setState(() => _busy = true);
@@ -101,6 +111,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
   void dispose() {
     _wave.dispose();
     _email.dispose();
+    _emailFocus.dispose();
+    _passwordFocus.dispose();
     _password.dispose();
     super.dispose();
   }
@@ -155,9 +167,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
                           ),
                         ),
                         const SizedBox(height: MizanSpacing.x5),
-                        _field(Icons.mail_outline, 'البريد الإلكتروني', p, controller: _email),
+                        _field(Icons.mail_outline, 'البريد الإلكتروني', p, controller: _email, focus: _emailFocus, error: _emailError, onChanged: () => setState(() => _emailError = null)),
                         const SizedBox(height: MizanSpacing.x3),
-                        _field(Icons.lock_outline, 'كلمة السر', p, obscure: true, controller: _password),
+                        _field(Icons.lock_outline, 'كلمة السر', p, obscure: true, controller: _password, focus: _passwordFocus, error: _passwordError, onChanged: () => setState(() => _passwordError = null)),
                         if (!_register)
                           Align(
                             alignment: AlignmentDirectional.centerEnd,
@@ -219,14 +231,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
     );
   }
 
-  Widget _field(IconData icon, String label, MizanPalette p, {bool obscure = false, TextEditingController? controller}) {
+  Widget _field(IconData icon, String label, MizanPalette p, {bool obscure = false, TextEditingController? controller, FocusNode? focus, String? error, VoidCallback? onChanged}) {
     return TextField(
       controller: controller,
+      focusNode: focus,
+      onChanged: (_) => onChanged?.call(),
       obscureText: obscure,
       textDirection: TextDirection.rtl,
       style: TextStyle(color: p.text),
       decoration: InputDecoration(
         hintText: label,
+        errorText: error,
+        errorStyle: TextStyle(color: p.down),
         hintStyle: TextStyle(color: p.faint),
         prefixIcon: Icon(icon, color: p.faint, size: 20),
         filled: true,
