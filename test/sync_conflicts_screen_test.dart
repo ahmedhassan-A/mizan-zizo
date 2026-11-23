@@ -225,4 +225,51 @@ void main() {
     expect(find.byKey(Key('unresolved-label-${sale.id}')), findsOneWidget);
     db.close();
   });
+
+  group('فشل الكتابة المحلية من شاشة التعارضات: رسالة صريحة، لا استثناء، لا نجاح كاذب', () {
+    testWidgets('تسجيل البيع المتراجَع عنه يفشل: الدفتر والرصيد كما هما ويبقى غير محسوم', (t) async {
+      final db = await t.runAsync(seeded) as PortfolioDb;
+      await pump(t, db);
+      final sale = SyncEngine.listConflicts(db.connection, owner).firstWhere((c) => c.table == 'sales');
+      db.connection.execute("CREATE TRIGGER fail_sale BEFORE INSERT ON sales BEGIN SELECT RAISE(ABORT, 'disk'); END");
+      await t.tap(find.byKey(Key('record-sale-${sale.id}')));
+      await t.pumpAndSettle();
+      await t.tap(find.text('سجّله'));
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull, reason: 'لا استثناء غير ملتقَط');
+      expect(find.textContaining('مقدرناش'), findsOneWidget);
+      expect(db.loadSales(), isEmpty);
+      expect(db.loadAll().firstWhere((b) => b.id == 'b2').weightGrams, Decimal.parse('7'));
+      expect(find.byKey(Key('unresolved-label-${sale.id}')), findsOneWidget);
+      expect(find.text('اتسجّل في الدفتر'), findsNothing);
+      db.close();
+    });
+
+    testWidgets('«شفتها بس» يفشل: رسالة صريحة وتبقى غير مراجَعة', (t) async {
+      final db = await t.runAsync(seeded) as PortfolioDb;
+      await pump(t, db);
+      final sale = SyncEngine.listConflicts(db.connection, owner).firstWhere((c) => c.table == 'sales');
+      db.connection.execute("CREATE TRIGGER fail_rev BEFORE UPDATE ON sync_conflicts BEGIN SELECT RAISE(ABORT, 'disk'); END");
+      await t.tap(find.byKey(Key('review-${sale.id}')));
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+      expect(find.textContaining('مقدرناش'), findsOneWidget);
+      expect(SyncEngine.listConflicts(db.connection, owner).firstWhere((c) => c.id == sale.id).seen, isFalse);
+      db.close();
+    });
+
+    testWidgets('«رجّع نسختي» يفشل: النسخة الحالية سليمة ورسالة صريحة', (t) async {
+      final db = await t.runAsync(seeded) as PortfolioDb;
+      await pump(t, db);
+      final c = SyncEngine.listConflicts(db.connection, owner).firstWhere((c) => c.table == 'bags' && c.canRestore);
+      final before = db.loadAll().firstWhere((b) => b.id == c.rowId).weightGrams;
+      db.connection.execute("CREATE TRIGGER fail_rest BEFORE UPDATE ON bags BEGIN SELECT RAISE(ABORT, 'disk'); END");
+      await t.tap(find.byKey(Key('restore-${c.id}')));
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+      expect(find.textContaining('مقدرناش'), findsOneWidget);
+      expect(db.loadAll().firstWhere((b) => b.id == c.rowId).weightGrams, before);
+      db.close();
+    });
+  });
 }

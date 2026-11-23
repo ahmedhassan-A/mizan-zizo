@@ -210,4 +210,22 @@ void main() {
     expect(db.loadRules(), isEmpty);
     expect(t.takeException(), isNull);
   });
+
+  testWidgets('فشل حفظ تعديل الحد: رسالة، الحد القديم باقٍ ومحفوظ، بلا استثناء', (t) async {
+    final db = await pump(t, const []);
+    db.upsertRule(rule1());
+    final c = ProviderScope.containerOf(t.element(find.byType(AlertsHome)));
+    c.invalidate(alertRulesProvider);
+    await t.pumpAndSettle();
+    db.connection.execute("CREATE TRIGGER f_ins BEFORE INSERT ON alerts BEGIN SELECT RAISE(ABORT, 'disk'); END");
+    db.connection.execute("CREATE TRIGGER f_upd BEFORE UPDATE ON alerts BEGIN SELECT RAISE(ABORT, 'disk'); END");
+    await t.longPress(find.textContaining('لما يوصل'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextFormField), '6000');
+    await t.tap(find.text('حفظ'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('مقدرناش نحفظ الحد الجديد'), findsOneWidget);
+    expect(db.loadRules().single.thresholdEgp, Decimal.parse('5000'));
+    expect(t.takeException(), isNull);
+  });
 }
