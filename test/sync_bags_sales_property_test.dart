@@ -167,5 +167,64 @@ void main() {
       expect(d.loadSales().map((x) => x.id).toList(), ['sa']);
       expect(d.loadAll().single.weightGrams, Decimal.fromInt(20));
     }
+    // البيع المتراجَع عنه عملية حقيقية متمايزة: لا يختفي بل يُحفظ كاملًا بمعرّفه وحقوله في التعارضات.
+    final saved = SyncEngine.listConflicts(b.connection, owner).where((c) => c.kind == 'sale-rolled-back').toList();
+    expect(saved.length, 1);
+    expect(saved.single.rowId, 'sb', reason: 'هوية البيع المتراجَع عنه محفوظة وتختلف عن sa');
+    final l = saved.single.local!;
+    expect(l['id'], 'sb');
+    expect(l['bag_id'], 'b1');
+    expect(l['asset_code'], 'GOLD_21');
+    expect(Decimal.parse('${l['sold_grams']}'), Decimal.one);
+    expect(Decimal.parse('${l['gross_egp']}'), Decimal.parse('3500'));
+    expect(Decimal.parse('${l['cost_basis_egp']}'), Decimal.parse('3000'));
+    expect(Decimal.parse('${l['realized_profit_egp']}'), Decimal.parse('500'));
+    expect(l['sold_at'], isNotNull);
+    // لا استرجاع آلي للبيع: يحتاج إدخالًا يدويًّا (فجوة محاسبية مفتوحة موثقة).
+    expect(SyncEngine.restoreLocalVersion(b.connection, owner, saved.single.id), isFalse);
+    expect(b.loadSales().any((x) => x.id == 'sb'), isFalse);
+  });
+
+  test('ضياع الرد بعد تثبيت بيع وكيسه: المزامنة التالية لا تكرر البيع ولا تعدّه تعارضًا', () async {
+    final remote = FakeRemote();
+    final d = PortfolioDb.openAt(':memory:', ownerId: owner);
+    AlertsDb.sharingConnection(d.connection, ownerId: owner);
+    addTearDown(d.close);
+    final e = SyncEngine(db: d.connection, ownerId: owner, remote: remote);
+    d.upsert(Bag(
+      id: 'b1',
+      assetCode: 'GOLD_21',
+      weightGrams: Decimal.fromInt(21),
+      paidEgpPerGram: Decimal.parse('3000'),
+      boughtAt: DateTime.utc(2026, 10, 1),
+    ));
+    await e.sync();
+    d.applySale(
+      Sale(
+        id: 'sx',
+        bagId: 'b1',
+        assetCode: 'GOLD_21',
+        soldGrams: Decimal.one,
+        grossEgp: Decimal.parse('3500'),
+        costBasisEgp: Decimal.parse('3000'),
+        realizedProfitEgp: Decimal.parse('500'),
+        soldAt: DateTime.utc(2026, 11, 20),
+      ),
+      remainingGrams: Decimal.fromInt(20),
+    );
+    remote.dropResponseAfterCommit = true;
+    final lost = await e.sync();
+    expect(lost.ok, isFalse);
+    expect(remote.data['sales']!.keys.toSet(), {'sx'}, reason: 'الحزمة ثبتت رغم ضياع الرد');
+    remote.dropResponseAfterCommit = false;
+    final again = await e.sync();
+    expect(again.ok, isTrue);
+    expect(again.conflicts, 0, reason: 'تعرّف على رفعه السابق بلا تعارض');
+    expect(remote.data['sales']!.keys.toSet(), {'sx'});
+    expect(Decimal.parse('${remote.data['bags']!['b1']!['weight_grams']}'), Decimal.fromInt(20));
+    expect(d.loadSales().map((x) => x.id).toList(), ['sx']);
+    expect(SyncEngine.listConflicts(d.connection, owner), isEmpty);
+    final third = await e.sync();
+    expect(third.pushed + third.pulledNew + third.pulledUpdated, 0);
   });
 }

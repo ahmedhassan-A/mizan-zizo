@@ -129,10 +129,17 @@ class WaveNav extends StatelessWidget {
                     width: tabWidth,
                     height: barH,
                     child: IgnorePointer(
-                      child: CustomPaint(
-                        painter: _BumpPainter(
-                          color: MizanPalette.dark.navGold,
-                          half: half,
+                      // عرض القوس ينتقل بنعومة مع التسمية الجديدة بدل القفز (بلا حركة عند تقليل الحركة).
+                      child: TweenAnimationBuilder<double>(
+                        tween: Tween<double>(end: half),
+                        duration:
+                            reduceMotion ? Duration.zero : MizanMotion.base,
+                        curve: MizanMotion.ease,
+                        builder: (context, h, _) => CustomPaint(
+                          painter: _BumpPainter(
+                            color: MizanPalette.dark.navGold,
+                            half: h,
+                          ),
                         ),
                       ),
                     ),
