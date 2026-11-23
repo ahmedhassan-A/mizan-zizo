@@ -141,10 +141,16 @@ class _PricesHero extends StatelessWidget {
               ],
             ),
             const SizedBox(height: MizanSpacing.x2),
-            Text(
-              format.egp(quote.sellEgp ?? quote.rawEgpPerGram!),
-              textDirection: TextDirection.ltr,
-              style: Theme.of(context).textTheme.displayLarge?.copyWith(color: p.gold),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  format.egp(quote.sellEgp ?? quote.rawEgpPerGram!),
+                  textDirection: TextDirection.ltr,
+                  style: Theme.of(context).textTheme.displayLarge?.copyWith(color: p.gold),
+                ),
+              ),
             ),
             ChangeBadge(changePct: quote.changePct, format: format),
             if (!quote.hidesTradeLines) ...[
@@ -178,41 +184,52 @@ class _AssetRow extends StatelessWidget {
       onTap: () => context.push('/prices/${asset.code}'),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(asset.nameAr,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: p.text, fontSize: MizanType.s14)),
-                  if (quote != null)
-                    Text(ageLabel(quote!.capturedAt, mizanNow()),
-                        style: TextStyle(color: p.faint, fontSize: MizanType.s12)),
-                ],
+        child: Builder(builder: (context) {
+          // خط كبير: الاسم بعرض كامل فوق صف السعر بدل قصّه بنقاط.
+          final large = MediaQuery.textScalerOf(context).scale(14) / 14 > 1.3;
+          final name = Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(asset.nameAr, style: TextStyle(color: p.text, fontSize: MizanType.s14)),
+              if (quote != null)
+                Text(ageLabel(quote!.capturedAt, mizanNow()),
+                    style: TextStyle(color: p.faint, fontSize: MizanType.s12)),
+            ],
+          );
+          final price = FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              value == null ? '—' : format.egp(value, decimals: asset.displayDecimals),
+              textDirection: TextDirection.ltr,
+              style: TextStyle(
+                color: p.text,
+                fontSize: MizanType.s16,
+                fontWeight: FontWeight.w600,
+                fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
-            Flexible(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  value == null ? '—' : format.egp(value, decimals: asset.displayDecimals),
-                  textDirection: TextDirection.ltr,
-                  style: TextStyle(
-                    color: p.text,
-                    fontSize: MizanType.s16,
-                    fontWeight: FontWeight.w600,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: MizanSpacing.x2),
+          );
+          final trailing = [
             ChangeBadge(changePct: quote?.changePct, format: format),
             Icon(Icons.chevron_left, color: p.faint, size: 20),
-          ],
-        ),
+          ];
+          if (large) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                name,
+                const SizedBox(height: MizanSpacing.x1),
+                Row(children: [Flexible(child: price), const SizedBox(width: MizanSpacing.x2), ...trailing]),
+              ],
+            );
+          }
+          return Row(children: [
+            Expanded(child: name),
+            Flexible(child: price),
+            const SizedBox(width: MizanSpacing.x2),
+            ...trailing,
+          ]);
+        }),
       ),
     );
   }

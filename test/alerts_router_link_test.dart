@@ -162,6 +162,8 @@ void main() {
     await seedOne(tester);
     tester.view.physicalSize = const Size(640, 1400);
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.textContaining('عندك'));
+    await tester.pumpAndSettle();
     await expectLater(find.byType(MizanApp), matchesGoldenFile('goldens/home_unread_alerts_large.png'));
     GoRouter.of(tester.element(find.byType(Scaffold).first)).go('/alerts?tab=fired');
     await tester.pumpAndSettle();
@@ -212,7 +214,7 @@ void main() {
     for (final r in ['/', '/prices', '/prices/GOLD_21', '/wallet', '/alerts', '/more', '/zakat', '/jewelry', '/compare']) {
       router.go(r);
       await tester.pumpAndSettle();
-      if (r == '/jewelry' || r == '/prices/GOLD_21') {
+      if (r != '/' && r != '/alerts') {
         await expectLater(find.byType(MizanApp), matchesGoldenFile('goldens/x2_${r.substring(1).replaceAll('/', '_')}.png'));
       }
       final e = tester.takeException();

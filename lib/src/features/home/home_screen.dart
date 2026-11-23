@@ -159,10 +159,10 @@ class _MiniAssetCard extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: 64),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: MizanSpacing.x4, vertical: MizanSpacing.x2),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
+            child: Builder(builder: (context) {
+              // خط كبير: الاسم أعلى والسعر تحته بعرض كامل بدل ترك الاسم بعرض ضئيل بجوار السعر.
+              final large = MediaQuery.textScalerOf(context).scale(14) / 14 > 1.3;
+              final name = Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(quote.asset.nameAr, style: TextStyle(color: p.text)),
@@ -171,11 +171,8 @@ class _MiniAssetCard extends StatelessWidget {
                         style: TextStyle(color: p.faint, fontSize: MizanType.s12),
                       ),
                     ],
-                  ),
-                ),
-                const SizedBox(width: MizanSpacing.x2),
-                Flexible(
-                  child: FittedBox(
+                  );
+              final price = FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -194,10 +191,23 @@ class _MiniAssetCard extends StatelessWidget {
                         ChangeBadge(changePct: quote.changePct, format: format),
                       ],
                     ),
-                  ),
-                ),
-              ],
-            ),
+                  );
+              if (large) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    name,
+                    const SizedBox(height: MizanSpacing.x1),
+                    Align(alignment: AlignmentDirectional.centerStart, child: price),
+                  ],
+                );
+              }
+              return Row(children: [
+                Expanded(child: name),
+                const SizedBox(width: MizanSpacing.x2),
+                Flexible(child: price),
+              ]);
+            }),
           ),
         ),
       ),
@@ -312,13 +322,26 @@ class _UnreadAlertsRow extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsets.only(top: MizanSpacing.x2, bottom: MizanSpacing.x2),
       child: Card(
-        child: ListTile(
-          minVerticalPadding: 12,
-          leading: Icon(Icons.circle, size: 10, color: p.gold),
-          title: Text(n == 1 ? 'عندك تنبيه واحد جديد' : 'عندك $n تنبيهات جديدة',
-              style: TextStyle(color: p.text, fontSize: MizanType.s14)),
-          trailing: Icon(Icons.chevron_left, color: p.muted),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(MizanRadii.lg),
           onTap: () => context.go('/alerts?tab=fired'),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 56),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: MizanSpacing.x4, vertical: MizanSpacing.x2),
+              child: Row(
+                children: [
+                  Icon(Icons.circle, size: 10, color: p.gold),
+                  const SizedBox(width: MizanSpacing.x3),
+                  Expanded(
+                    child: Text(n == 1 ? 'عندك تنبيه واحد جديد' : 'عندك $n تنبيهات جديدة',
+                        style: TextStyle(color: p.text, fontSize: MizanType.s14)),
+                  ),
+                  Icon(Icons.chevron_left, color: p.muted),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );
