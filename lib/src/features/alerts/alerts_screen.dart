@@ -35,7 +35,7 @@ class AlertsScreen extends ConsumerWidget {
                       style: TextStyle(
                           color: p.text, fontSize: MizanType.s20, fontWeight: FontWeight.w600)),
                   const SizedBox(height: MizanSpacing.x2),
-                  Text('سجل الدخول عشان يوصلك التنبيه ولو قفلت التطبيق',
+                  Text('سجل الدخول عشان تحفظ تنبيهاتك وتديرها من أي جهاز',
                       textAlign: TextAlign.center,
                       style: TextStyle(color: p.muted, fontSize: MizanType.s14, height: 1.6)),
                   const SizedBox(height: MizanSpacing.x4),
