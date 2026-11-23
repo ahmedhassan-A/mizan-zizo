@@ -191,13 +191,14 @@ class _RuleRow extends ConsumerWidget {
             IconButton(
               icon: Icon(Icons.delete_outline, color: p.faint),
               onPressed: () async {
-                final removed = await ref.read(alertRulesProvider.notifier).remove(rule.id);
+                final notifier = ref.read(alertRulesProvider.notifier);
+                final removed = await notifier.remove(rule.id);
                 if (removed == null || !context.mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(SnackBar(
                   duration: const Duration(seconds: 6),
                   content: const Text('اتمسح'),
                   action: SnackBarAction(
-                      label: 'تراجع', onPressed: () => ref.read(alertRulesProvider.notifier).restore(removed)),
+                      label: 'تراجع', onPressed: () => notifier.restore(removed)),
                 ));
               },
             ),

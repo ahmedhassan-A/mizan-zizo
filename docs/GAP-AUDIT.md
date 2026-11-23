@@ -202,3 +202,8 @@ Checked against the spec text (spec labels are not owner approval):
 - The detailed sales section (SalesSection) and the wallet "realized profit" line now carry an explicit note when unresolved rolled-back sales exist (count from unresolvedSaleConflictsProvider). Test: unresolved_sales_banner_test (golden wallet_sales_unresolved_note, real font, inspected).
 - Not done: no voiding, no dedup, no balance invention; the note is a caveat, not a resolution. Totals are unchanged.
 - Loading skeletons: covered for sync-conflicts and alert rules (loading_skeleton_screens_test); NOT the alert-events (fired) tab.
+
+## 10:20 clause review 7.4 (wallet) and a real defect found
+- DEFECT (fixed): the "تراجع" (undo) action after deleting a bag or an alert rule read `ref` from a widget that had already been removed, so Riverpod threw "Using ref when a widget is ... unmounted" and the undo did nothing. Reproduced by test before the fix (bag and alert), fixed by capturing the notifier before the delete (wallet_home, alerts_home, and the goal-sheet delete in wallet_goals_sales, same pattern; the goal path is fixed by the same change but has no test of its own).
+- Tested now (wallet_clauses_test): empty state CTA with no profit card; long press > actions > confirm dialog ("لأ" keeps the bag) > delete > snackbar > undo restores the same id; alert delete+undo.
+- 7.4 clauses with code but no test yet: pull-to-refresh behavior, CSV UTF-8 BOM (a test exists elsewhere), field messages for asset/making/date and the "بيتم الحفظ..." disabled state, stale-price hiding.

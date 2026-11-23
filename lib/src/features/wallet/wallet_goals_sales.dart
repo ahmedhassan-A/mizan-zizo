@@ -217,14 +217,15 @@ class _GoalSheetState extends ConsumerState<_GoalSheet> {
               Center(
                 child: TextButton(
                   onPressed: () async {
-                    final removed = await ref.read(goalsProvider.notifier).remove(widget.existing!.id);
+                    final notifier = ref.read(goalsProvider.notifier);
+                    final removed = await notifier.remove(widget.existing!.id);
                     if (context.mounted) Navigator.of(context).pop();
                     if (removed != null && context.mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
                         content: const Text('اتمسح الهدف'),
                         action: SnackBarAction(
                           label: 'تراجع',
-                          onPressed: () => ref.read(goalsProvider.notifier).restore(removed),
+                          onPressed: () => notifier.restore(removed),
                         ),
                         duration: const Duration(seconds: 6),
                       ));

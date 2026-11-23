@@ -531,7 +531,9 @@ class _HoldingRow extends ConsumerWidget {
       ),
     );
     if (sure != true || !context.mounted) return;
-    final removed = await ref.read(bagsProvider.notifier).remove(bag.id);
+    // الإشعار يعيش بعد زوال الصف: نلتقط المتحكم قبل الحذف فلا يُستعمل ref بعد فك الودجت.
+    final notifier = ref.read(bagsProvider.notifier);
+    final removed = await notifier.remove(bag.id);
     if (removed == null || !context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -539,7 +541,7 @@ class _HoldingRow extends ConsumerWidget {
         content: const Text('اتمسحت'),
         action: SnackBarAction(
           label: 'تراجع',
-          onPressed: () => ref.read(bagsProvider.notifier).restore(removed),
+          onPressed: () => notifier.restore(removed),
         ),
       ),
     );
