@@ -533,15 +533,24 @@ class _HoldingRow extends ConsumerWidget {
     if (sure != true || !context.mounted) return;
     // الإشعار يعيش بعد زوال الصف: نلتقط المتحكم قبل الحذف فلا يُستعمل ref بعد فك الودجت.
     final notifier = ref.read(bagsProvider.notifier);
-    final removed = await notifier.remove(bag.id);
+    Bag? removed;
+    try {
+      removed = await notifier.remove(bag.id);
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('مقدرناش نمسح، حاول تاني')));
+      }
+      return;
+    }
     if (removed == null || !context.mounted) return;
+    final restoreBag = removed;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         duration: const Duration(seconds: 6),
         content: const Text('اتمسحت'),
         action: SnackBarAction(
           label: 'تراجع',
-          onPressed: () => notifier.restore(removed),
+          onPressed: () => notifier.restore(restoreBag),
         ),
       ),
     );
@@ -583,6 +592,7 @@ class _AddBagSheetState extends ConsumerState<_AddBagSheet> {
   late String _asset = widget.existing?.assetCode ?? walletAssets.first.code;
   late DateTime _boughtAt = widget.existing?.boughtAt.toLocal() ?? DateTime.now();
   bool _saving = false;
+  bool _failed = false;
 
   Future<void> _pickDate() async {
     final now = DateTime.now();
@@ -666,6 +676,7 @@ class _AddBagSheetState extends ConsumerState<_AddBagSheet> {
                 decoration: const InputDecoration(labelText: 'ملاحظة (اختياري)'),
               ),
               const SizedBox(height: MizanSpacing.x3),
+              SaveErrorNote(_failed),
               FilledButton(
                 style: FilledButton.styleFrom(
                   backgroundColor: p.gold,
@@ -684,7 +695,10 @@ class _AddBagSheetState extends ConsumerState<_AddBagSheet> {
 
   Future<void> _save() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      _failed = false;
+    });
     try {
       final existing = widget.existing;
       final bag = Bag(
@@ -700,6 +714,8 @@ class _AddBagSheetState extends ConsumerState<_AddBagSheet> {
       );
       await ref.read(bagsProvider.notifier).upsert(bag);
       if (mounted) Navigator.of(context).pop();
+    } catch (_) {
+      if (mounted) setState(() => _failed = true);
     } finally {
       if (mounted) setState(() => _saving = false);
     }

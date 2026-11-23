@@ -160,6 +160,7 @@ class _GoalSheetState extends ConsumerState<_GoalSheet> {
       TextEditingController(text: widget.existing?.targetGrams.toString() ?? '');
   late String _metal = widget.existing?.metal ?? 'GOLD';
   bool _saving = false;
+  bool _failed = false;
 
   @override
   Widget build(BuildContext context) {
@@ -204,6 +205,7 @@ class _GoalSheetState extends ConsumerState<_GoalSheet> {
               },
             ),
             const SizedBox(height: MizanSpacing.x4),
+            SaveErrorNote(_failed),
             SizedBox(
               width: double.infinity,
               child: FilledButton(
@@ -218,14 +220,21 @@ class _GoalSheetState extends ConsumerState<_GoalSheet> {
                 child: TextButton(
                   onPressed: () async {
                     final notifier = ref.read(goalsProvider.notifier);
-                    final removed = await notifier.remove(widget.existing!.id);
+                    Goal? removed;
+                    try {
+                      removed = await notifier.remove(widget.existing!.id);
+                    } catch (_) {
+                      if (mounted) setState(() => _failed = true);
+                      return;
+                    }
                     if (context.mounted) Navigator.of(context).pop();
-                    if (removed != null && context.mounted) {
+                    final gone = removed;
+                    if (gone != null && context.mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
                         content: const Text('اتمسح الهدف'),
                         action: SnackBarAction(
                           label: 'تراجع',
-                          onPressed: () => notifier.restore(removed),
+                          onPressed: () => notifier.restore(gone),
                         ),
                         duration: const Duration(seconds: 6),
                       ));
@@ -242,13 +251,26 @@ class _GoalSheetState extends ConsumerState<_GoalSheet> {
 
   Future<void> _save() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
-    setState(() => _saving = true);
-    await ref.read(goalsProvider.notifier).upsert(Goal(
-          id: widget.existing?.id ?? 'goal-${DateTime.now().microsecondsSinceEpoch}',
-          metal: _metal,
-          targetGrams: Decimal.parse(_target.text.trim()),
-          name: _name.text.trim(),
-        ));
+    setState(() {
+      _saving = true;
+      _failed = false;
+    });
+    try {
+      await ref.read(goalsProvider.notifier).upsert(Goal(
+            id: widget.existing?.id ?? 'goal-${DateTime.now().microsecondsSinceEpoch}',
+            metal: _metal,
+            targetGrams: Decimal.parse(_target.text.trim()),
+            name: _name.text.trim(),
+          ));
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _failed = true;
+        });
+      }
+      return;
+    }
     if (mounted) Navigator.of(context).pop();
   }
 }
@@ -372,6 +394,7 @@ class _SaleSheetState extends ConsumerState<_SaleSheet> {
   final _gross = TextEditingController();
   final _fees = TextEditingController();
   bool _saving = false;
+  bool _failed = false;
 
   @override
   Widget build(BuildContext context) {
@@ -431,6 +454,7 @@ class _SaleSheetState extends ConsumerState<_SaleSheet> {
               },
             ),
             const SizedBox(height: MizanSpacing.x4),
+            SaveErrorNote(_failed),
             SizedBox(
               width: double.infinity,
               child: FilledButton(
@@ -448,7 +472,10 @@ class _SaleSheetState extends ConsumerState<_SaleSheet> {
 
   Future<void> _save() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      _failed = false;
+    });
     final b = widget.bag;
     final comp = _saleEngine.sell(
       holdingGrams: b.weightGrams,
@@ -458,7 +485,8 @@ class _SaleSheetState extends ConsumerState<_SaleSheet> {
       grossEgp: Decimal.parse(_gross.text.trim()),
       feesEgp: _fees.text.trim().isEmpty ? null : Decimal.parse(_fees.text.trim()),
     );
-    await ref.read(salesProvider.notifier).applySale(
+    try {
+      await ref.read(salesProvider.notifier).applySale(
           Sale(
             id: 'sale-${DateTime.now().microsecondsSinceEpoch}',
             bagId: b.id,
@@ -472,6 +500,16 @@ class _SaleSheetState extends ConsumerState<_SaleSheet> {
           ),
           remainingGrams: comp.closesHolding ? null : comp.remainingGrams,
         );
+    } catch (_) {
+      // المعاملة تتراجع كلها (بيع + قطعة): لا نجاح معروض، المدخلات تبقى، الزر يعود.
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _failed = true;
+        });
+      }
+      return;
+    }
     if (mounted) {
       Navigator.of(context).pop();
       final profit = comp.realizedProfitEgp;
@@ -483,5 +521,23 @@ class _SaleSheetState extends ConsumerState<_SaleSheet> {
         duration: const Duration(seconds: 6),
       ));
     }
+  }
+}
+
+/// رسالة فشل الحفظ داخل الورقة نفسها (الإشعار قد يختفي خلف الورقة المنبثقة).
+class SaveErrorNote extends StatelessWidget {
+  const SaveErrorNote(this.show, {super.key});
+  final bool show;
+  @override
+  Widget build(BuildContext context) {
+    if (!show) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: MizanSpacing.x3),
+      child: Semantics(
+        liveRegion: true,
+        child: Text('مقدرناش نحفظ التغيير، حاول تاني. بياناتك لسه قدامك ومفيش حاجة اتغيرت.',
+            key: const ValueKey('save-error'), style: TextStyle(color: context.palette.down)),
+      ),
+    );
   }
 }

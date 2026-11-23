@@ -208,4 +208,65 @@ void main() {
     await t.pumpAndSettle();
     expect(find.textContaining('جديد ·'), findsNothing);
   });
+
+  PortfolioDb seeded() {
+    final db = PortfolioDb.openAt(':memory:');
+    db.upsert(Bag(
+      id: 'bx',
+      assetCode: 'GOLD_21',
+      weightGrams: Decimal.parse('50'),
+      paidEgpPerGram: Decimal.parse('3000'),
+      boughtAt: DateTime.utc(2026, 10, 1),
+    ));
+    return db;
+  }
+
+  testWidgets('فشل تسجيل البيع: لا نجاح معروض، لا أثر جزئي، المدخلات باقية، والزر يعود', (t) async {
+    final db = seeded();
+    // يفشل تحديث القطعة بعد إدخال البيع داخل نفس المعاملة: يثبت أن التراجع كامل.
+    db.connection.execute("CREATE TRIGGER fail_bag_update BEFORE UPDATE ON bags BEGIN SELECT RAISE(ABORT, 'disk'); END");
+    await pump(t, db);
+    await t.longPress(find.textContaining('اشتريتها').first);
+    await t.pumpAndSettle();
+    await t.tap(find.text('سجّل بيع'));
+    await t.pumpAndSettle();
+    await t.enterText(find.widgetWithText(TextFormField, 'الكمية المباعة بالجرام'), '10');
+    await t.enterText(find.widgetWithText(TextFormField, 'إجمالي البيع بالجنيه'), '40000');
+    await t.tap(find.widgetWithText(FilledButton, 'سجّل البيع'));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('save-error')), findsOneWidget);
+    expect(find.textContaining('اتسجل البيع'), findsNothing);
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/sale_save_failed.png'));
+    expect(db.loadSales(), isEmpty, reason: 'لا بيع بلا أثره على القطعة');
+    expect(db.loadAll().single.weightGrams, Decimal.parse('50'));
+    expect(find.text('10'), findsOneWidget, reason: 'المدخلات لم تضِع');
+    final btn = t.widget<FilledButton>(find.widgetWithText(FilledButton, 'سجّل البيع'));
+    expect(btn.onPressed, isNotNull, reason: 'لا يبقى الحفظ عالقًا');
+    expect(t.takeException(), isNull);
+    // بعد زوال العطل يعمل نفس الضغط بنجاح واحد فقط.
+    db.connection.execute('DROP TRIGGER fail_bag_update');
+    await t.tap(find.widgetWithText(FilledButton, 'سجّل البيع'));
+    await t.pumpAndSettle();
+    expect(db.loadSales(), hasLength(1));
+    expect(db.loadAll().single.weightGrams, Decimal.parse('40'));
+    db.close();
+  });
+
+  testWidgets('فشل حفظ تعديل القطعة: رسالة داخل الورقة، لا إغلاق، لا تغيير، الزر يعود', (t) async {
+    final db = seeded();
+    db.connection.execute("CREATE TRIGGER fail_bag_upd BEFORE UPDATE ON bags BEGIN SELECT RAISE(ABORT, 'disk'); END");
+    await pump(t, db);
+    await t.longPress(find.textContaining('اشتريتها').first);
+    await t.pumpAndSettle();
+    await t.tap(find.text('عدّل'));
+    await t.pumpAndSettle();
+    await t.enterText(find.widgetWithText(TextFormField, 'الوزن بالجرام'), '45');
+    await t.tap(find.widgetWithText(FilledButton, 'احفظ'));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('save-error')), findsOneWidget);
+    expect(db.loadAll().single.weightGrams, Decimal.parse('50'));
+    expect(t.widget<FilledButton>(find.widgetWithText(FilledButton, 'احفظ')).onPressed, isNotNull);
+    expect(t.takeException(), isNull);
+    db.close();
+  });
 }
