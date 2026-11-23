@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
@@ -29,8 +29,8 @@ jobs:
       # over the project file.
       - name: Constrain Gradle memory to runner size
         run: |
-          mkdir -p "$GRADLE_USER_HOME"
-          cat > "$GRADLE_USER_HOME/gradle.properties" <<'PROPS'
+          mkdir -p "$HOME/.gradle"
+          cat > "$HOME/.gradle/gradle.properties" <<'PROPS'
           org.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=1g -XX:ReservedCodeCacheSize=256m
           org.gradle.workers.max=1
           org.gradle.parallel=false
