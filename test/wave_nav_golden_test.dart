@@ -191,4 +191,41 @@ void main() {
       sem.dispose();
     });
   }
+
+  /// تحقق عددي (لا بصري): الكنتور الخَصِر عند التسمية العريضة يحيط بالتسمية من الجانبين
+  /// ولا يلمس حافة أيقونة الجار عند صف الأيقونات (البند المفتوح من مراجعة 10:42).
+  testWidgets('waisted contour: numeric clearance both sides (320px, x2, alerts)', (t) async {
+    await t.pumpWidget(host(3, width: 320, scale: 2.0));
+    await t.pumpAndSettle();
+
+    final paintFinder = find.byWidgetPredicate(
+      (w) => w is CustomPaint && w.painter != null && w.painter.runtimeType.toString() == '_BumpPainter',
+    );
+    expect(paintFinder, findsOneWidget);
+    final paint = t.widget<CustomPaint>(paintFinder);
+    final dynamic p = paint.painter;
+    final size = t.getSize(paintFinder);
+    final c = size.width / 2;
+
+    final contour = WaveNav.contourForTest(
+        size, p.half as double, p.shoulder as double, p.labelHalf as double, p.labelShift as double);
+    final closed = Path.from(contour)
+      ..lineTo(size.width * 8, size.height)
+      ..lineTo(-size.width * 8, size.height)
+      ..close();
+
+    // جانب التسمية: نقطتان على بُعد نصف عرض التسمية +2 من المركز داخل نطاقها تُحاطان بالكنتور.
+    final labelY = 52.0 + (p.labelShift as double) / 2 - 6;
+    expect(closed.contains(Offset(c + (p.labelHalf as double) + 2, labelY)), isTrue,
+        reason: 'حافة التسمية اليمنى داخل الكنتور');
+    expect(closed.contains(Offset(c - (p.labelHalf as double) - 2, labelY)), isTrue,
+        reason: 'حافة التسمية اليسرى داخل الكنتور');
+
+    // جانب الأيقونات: حافة أيقونة الجار (tabWidth-12 عن المركز) عند صف الأيقونات خارج الكنتور.
+    const iconY = 24.0;
+    expect(closed.contains(Offset(c + size.width - 12, iconY)), isFalse,
+        reason: 'حافة أيقونة الجار اليمنى بعيدة عن الكنتور');
+    expect(closed.contains(Offset(c - size.width + 12, iconY)), isFalse,
+        reason: 'حافة أيقونة الجار اليسرى بعيدة عن الكنتور');
+  });
 }

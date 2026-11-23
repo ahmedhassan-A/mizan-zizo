@@ -331,3 +331,7 @@ Genuinely open engineering (unambiguous, approved plan):
 2. Nav numeric clearance assertion for the waisted contour (named at 10:42, contour built 10:44).
 
 Device-required after the next build (unchanged, honest): install + smoke on a real phone, TalkBack/VoiceOver, real keyboard, file_picker/share_plus, real lock behavior, email-link restore into the app.
+
+## 8:35 PM nav numeric clearance: CLOSED without a device
+- _BumpPainter's contour builder extracted (behavior-preserving refactor; all existing nav goldens pass unrefreshed, so the drawing is unchanged).
+- New numeric test in wave_nav_golden_test.dart (320 px, x2 text, alerts tab): label edges +2 dp are INSIDE the waisted contour on both sides; neighbor icon edges (tabWidth-12 from center) at the icon row are OUTSIDE it. The 10:44 waiver "no numeric clearance assertion" is now closed. Still not a device/TalkBack check.

@@ -25,6 +25,11 @@ class WaveNav extends StatelessWidget {
   /// أصغر عرض لمنطقة اللمس (48).
   static const double minTap = 48;
 
+  /// للاختبار العددي فقط: كنتور التلّة كما يرسمه [_BumpPainter].
+  @visibleForTesting
+  static Path contourForTest(Size size, double half, double shoulder, double labelHalf, double labelShift) =>
+      _BumpPainter._contour(size, half, shoulder, labelHalf, labelShift);
+
   static const tabs = [
     (icon: Icons.home_outlined, activeIcon: Icons.home, label: 'الرئيسية'),
     (icon: Icons.show_chart, activeIcon: Icons.show_chart, label: 'الأسعار'),
@@ -350,8 +355,9 @@ class _BumpPainter extends CustomPainter {
     return best;
   }
 
-  @override
-  void paint(Canvas canvas, Size size) {
+  /// يبني الكنتور المفتوح (بلا الإغلاق السفلي) ليُختبر عدديًّا: يحيط بالتسمية تحت صف
+  /// الأيقونات ولا يلمس أيقونات الجيران عند صف الأيقونات.
+  static Path _contour(Size size, double half, double shoulder, double labelHalf, double labelShift) {
     final base = size.height - 1.5;
     final top = 4.0;
     final c = size.width / 2;
@@ -417,6 +423,16 @@ class _BumpPainter extends CustomPainter {
         ..lineTo(far, base);
     }
 
+    return contour;
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final base = size.height - 1.5;
+    final top = 4.0;
+    final c = size.width / 2;
+    final far = size.width * 8;
+    final contour = _contour(size, half, shoulder, labelHalf, labelShift);
     final fill = Path.from(contour)
       ..lineTo(far, size.height)
       ..lineTo(-far, size.height)
