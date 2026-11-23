@@ -1,0 +1,53 @@
+name: android-build
+# Manual trigger only: no automatic spend on push. A run builds the Android
+# debug APK on the GitHub-hosted ubuntu runner so the app can be verified on a
+# real device. Uses only the GitHub Free included compute allowance.
+on:
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+          cache: true
+
+      # The repo's android/gradle.properties asks for -Xmx8G; the private-repo
+      # ubuntu runner has 8 GB total, so cap Gradle/Kotlin memory instead of
+      # editing the committed file. GRADLE_USER_HOME settings take precedence
+      # over the project file.
+      - name: Constrain Gradle memory to runner size
+        run: |
+          mkdir -p "$GRADLE_USER_HOME"
+          cat > "$GRADLE_USER_HOME/gradle.properties" <<'PROPS'
+          org.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=1g -XX:ReservedCodeCacheSize=256m
+          org.gradle.workers.max=1
+          org.gradle.parallel=false
+          kotlin.compiler.execution.strategy=in-process
+          PROPS
+
+      - name: Pub get
+        run: flutter pub get
+
+      # No secrets: Supabase URL/key are compile-time String.fromEnvironment
+      # constants that default to empty when not passed; the APK builds without
+      # them. Runtime backend access is not part of this build check.
+      - name: Build debug APK
+        run: flutter build apk --debug
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-debug-apk
+          path: app/build/outputs/flutter-apk/app-debug.apk
+          retention-days: 5
