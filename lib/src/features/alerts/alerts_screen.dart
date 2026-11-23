@@ -7,7 +7,8 @@ import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
 import 'alerts_home.dart';
 
-/// التنبيهات (7.5): خلف حساب؛ التذكير بسببه المحدد وقابل للتخطي (19.1).
+/// التنبيهات (7.5): خلف حساب بقرار المالك المحسوم (23 نوفمبر: «التنبيهات محتاجة
+/// تسجيل دخول زي المحفظة»)؛ التذكير بسببه المحدد وقابل للتخطي (19.1).
 class AlertsScreen extends ConsumerWidget {
   const AlertsScreen({super.key, this.initialFired = false});
 
@@ -48,7 +49,10 @@ class AlertsScreen extends ConsumerWidget {
                     child: const Text('سجل الدخول'),
                   ),
                   TextButton(
-                    onPressed: () => context.go('/'),
+                    onPressed: () {
+                      ref.read(loginReminderDismissedProvider.notifier).dismiss('alerts');
+                      context.go('/');
+                    },
                     child: Text('كمّل كضيف', style: TextStyle(color: p.muted)),
                   ),
                 ],
