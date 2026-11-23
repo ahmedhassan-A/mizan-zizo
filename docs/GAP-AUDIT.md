@@ -259,11 +259,22 @@ Checked against the spec text (spec labels are not owner approval):
 
 ## 12:25 spec 7.1, 7.2, 7.10-7.14 review (finite batch)
 Fixed:
-- 7.12 attribution: the legal pages had only the fixed disclaimer. They now list the sources the app really calls (gold-api.com for global metals, Frankfurter for USD and currencies) and say local jeweler prices have no licensed source. The spec's "Rates By ExchangeRate API" line was NOT added: the app does not use that API, so it would be a false attribution (PRICE-SOURCES.md lists it only as an unused fallback). Test: test/legal_sources_test.dart. The final legal wording is still the owner's job (page says so).
+- 7.12 attribution: the legal pages had only the fixed disclaimer. They now list the sources the app really calls (gold-api.com for global metals, Frankfurter for USD and currencies) and say local jeweler prices have no licensed source. The spec's "Rates By ExchangeRate API" line was NOT added: the app does not use that API, so it would be a false attribution (PRICE-SOURCES.md lists it only as an unused fallback). Test: test/legal_sources_test.dart. Legal text: the page now says it is a draft, not final. The full text can be drafted for owner approval; nothing is claimed as the owner's chore.
 - 7.4 field messages: tested (empty form, weight over 100 kg, zero price, non-numeric making, then valid save with optional making blank, DB empty until valid).
 Checked and present: 7.2 alert button prefilled with the asset (metals only) and share as image; 7.1 offline banner, search, stamp sheet; 7.11 neutral reply plus honest "accounts not enabled" message; 7.12 routes; 404 via errorBuilder.
 Material gaps, not built (no history or no decision, not cosmetic):
-- 7.1/7.2 sparklines, range switcher, candles: need real history (none). The asset page chart handles unsupported assets honestly.
+- 7.1/7.2: CORRECTION. A device-history range switcher already exists on the asset page chart (week/month/year/all over the device's own daily snapshots, no day chip, nothing interpolated). Missing and blocked by data: hero/mini sparklines, candles/OHLC, market map, and a range switcher on the prices hero (no market history exists; device snapshots are not a market series).
 - 7.10 "remember me" does not exist (session persistence behavior is unchanged), Google button correctly hidden (no keys).
 - 7.13 friendly 500 / "waking" pages: not built. Marked in the spec as a proposed design decision, not approved.
 - 7.14 interstitial ad: not built, AdMob untouched (minor user).
+
+## 12:30 reconciliation of the backlog (no new review)
+Open engineering, already grounded earlier and still open:
+- Light-theme 768 render: not covered (dark only at 768).
+- Fired-events (alert events tab) skeleton: swapped to SkeletonBlocks, no screen-level test.
+- Reduced-motion: honored in login and nav; other screens not audited one by one. Empty/error states: not checked screen by screen.
+- Chapters 4/5/6: 4.x audited by code search only; 5.9 a11y and 6.x glass fallbacks unverified on a device; TalkBack, real keyboard, share sheet and printing never run.
+- Notification permission UI and "شغّل الإشعارات": not built; the push sender is a technical prerequisite, kept separate.
+- Ordinary leftovers from the 8:28 list: sheets at 768 beyond geometry, edit-limit dialog and other sheets' field errors with the keyboard open, goal save failure not yet shown in a 2x render.
+- Write-failure handling checked for sale, bag, goal, alert switch, zakat delete, restore. Not checked: alert rule create/delete failure other than the switch, sync-engine writes.
+Owner decisions (none assumed): guest mode, account deletion and /admin scope, push sender, ads/reward gate, goal per asset vs per metal, a labelled device-day change comparison, sale correction rules, SMTP sender/domain, "remember me" (session scope), friendly 500/waking pages (spec marks proposal), legal text approval.

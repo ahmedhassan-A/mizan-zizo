@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
 
-/// الصفحات القانونية (7.12): بنية جاهزة — الصياغة النهائية مسؤولية المالك قبل الإطلاق.
+/// الصفحات القانونية (7.12): بنية ومصادر وتنويه فقط؛ النص الكامل يُصاغ كمسودة ويُعتمد من المالك قبل أي إطلاق.
 class LegalScreen extends StatelessWidget {
   const LegalScreen({super.key, required this.kind});
 
@@ -22,7 +22,7 @@ class LegalScreen extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.all(MizanSpacing.x4),
               child: Text(
-                'الصياغة القانونية النهائية دي مسؤولية المالك وهتتكتب قبل الإطلاق. دي صفحة جاهزة البنية بس.',
+                'النص القانوني الكامل لسه ماتعتمدش. الصفحة دي مسودة مبدئية.',
                 style: TextStyle(color: p.muted, fontSize: MizanType.s14, height: 1.7),
               ),
             ),
