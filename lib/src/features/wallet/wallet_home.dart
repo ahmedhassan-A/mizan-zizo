@@ -244,9 +244,12 @@ class _WalletBodyState extends ConsumerState<_WalletBody> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text('التكلفة الكلية', style: TextStyle(color: p.muted, fontSize: MizanType.s12)),
-                        Text(format.egp(totalCost),
-                            textDirection: TextDirection.ltr,
-                            style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()])),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(format.egp(totalCost),
+                              textDirection: TextDirection.ltr,
+                              style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()])),
+                        ),
                       ],
                     ),
                   ),
@@ -255,12 +258,15 @@ class _WalletBodyState extends ConsumerState<_WalletBody> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text('الربح/الخسارة', style: TextStyle(color: p.muted, fontSize: MizanType.s12)),
-                        Text(
-                          '${pnl >= Decimal.zero ? '+' : ''}${format.egp(pnl)}',
-                          textDirection: TextDirection.ltr,
-                          style: TextStyle(
-                            color: pnl >= Decimal.zero ? p.up : p.down,
-                            fontFeatures: const [FontFeature.tabularFigures()],
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            '${pnl >= Decimal.zero ? '+' : ''}${format.egp(pnl)}',
+                            textDirection: TextDirection.ltr,
+                            style: TextStyle(
+                              color: pnl >= Decimal.zero ? p.up : p.down,
+                              fontFeatures: const [FontFeature.tabularFigures()],
+                            ),
                           ),
                         ),
                       ],
@@ -293,9 +299,9 @@ class _WalletBodyState extends ConsumerState<_WalletBody> {
         const SizedBox(height: MizanSpacing.x3),
         SegmentedButton<_Sort>(
           segments: const [
-            ButtonSegment(value: _Sort.newest, label: Text('بالأحدث')),
-            ButtonSegment(value: _Sort.value, label: Text('بالقيمة')),
-            ButtonSegment(value: _Sort.weight, label: Text('بالوزن')),
+            ButtonSegment(value: _Sort.newest, label: FittedBox(fit: BoxFit.scaleDown, child: Text('بالأحدث'))),
+            ButtonSegment(value: _Sort.value, label: FittedBox(fit: BoxFit.scaleDown, child: Text('بالقيمة'))),
+            ButtonSegment(value: _Sort.weight, label: FittedBox(fit: BoxFit.scaleDown, child: Text('بالوزن'))),
           ],
           selected: {_sort},
           onSelectionChanged: (s) => setState(() => _sort = s.first),
@@ -346,35 +352,43 @@ class _HoldingRow extends ConsumerWidget {
       child: Container(
         constraints: const BoxConstraints(minHeight: 48),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(asset?.nameAr ?? bag.assetCode, style: TextStyle(color: p.text, fontSize: MizanType.s14)),
-                  Text(
-                    '${format.number(bag.weightGrams, decimals: 2)} جم · اشتريتها بـ ${format.egp(bag.paidEgpPerGram)} للجرام',
-                    style: TextStyle(color: p.faint, fontSize: MizanType.s12),
-                  ),
-                ],
-              ),
-            ),
-            if (value != null)
+        child: Builder(builder: (context) {
+          // خط كبير: الاسم والتفاصيل بعرض كامل والقيمة تحتهما بدل عمود ضيق بجوار القيمة.
+          final large = MediaQuery.textScalerOf(context).scale(14) / 14 > 1.3;
+          final info = Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(asset?.nameAr ?? bag.assetCode, style: TextStyle(color: p.text, fontSize: MizanType.s14)),
               Text(
-                format.egp(value!),
-                textDirection: TextDirection.ltr,
-                style: TextStyle(
-                  color: p.text,
-                  fontSize: MizanType.s16,
-                  fontWeight: FontWeight.w600,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              )
-            else
-              Text('—', style: TextStyle(color: p.faint)),
-          ],
-        ),
+                '${format.number(bag.weightGrams, decimals: 2)} جم · اشتريتها بـ ${format.egp(bag.paidEgpPerGram)} للجرام',
+                style: TextStyle(color: p.faint, fontSize: MizanType.s12),
+              ),
+            ],
+          );
+          final price = value != null
+              ? Text(
+                  format.egp(value!),
+                  textDirection: TextDirection.ltr,
+                  style: TextStyle(
+                    color: p.text,
+                    fontSize: MizanType.s16,
+                    fontWeight: FontWeight.w600,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                )
+              : Text('—', style: TextStyle(color: p.faint));
+          if (large) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                info,
+                const SizedBox(height: MizanSpacing.x1),
+                Align(alignment: AlignmentDirectional.centerStart, child: FittedBox(fit: BoxFit.scaleDown, child: price)),
+              ],
+            );
+          }
+          return Row(children: [Expanded(child: info), price]);
+        }),
       ),
     );
   }
