@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../data/portfolio_providers.dart';
 import '../../data/pricing_service.dart';
 import '../../data/settings.dart';
+import '../../pricing/models.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
 
@@ -56,14 +57,17 @@ class _WeeklySummaryCardState extends ConsumerState<WeeklySummaryCard> {
     final db = dbAsync.value;
     if (db == null) return const SizedBox.shrink();
     // نفس ختم المصدر فقط: لا يُخلط تاريخ تجريبي بمقارنة حقيقية أبدًا.
-    final stamp = ref.watch(freshBoardProvider).value?.stamp.name ?? 'demo';
+    final board = ref.watch(freshBoardProvider).value;
+    final stamp = board?.stamp.name ?? 'demo';
+    final g21 = board?['GOLD_21'];
+    final pricesStale = g21 != null && g21.stale != StaleLevel.fresh;
     final old = db.oldestSnapshot(stamp: stamp);
     if (old == null) return const SizedBox.shrink();
 
     final p = context.palette;
     final format = ref.watch(formatProvider);
     final delta = widget.currentTotal - old.totalEgp;
-    final pct = old.totalEgp == Decimal.zero
+    final pct = old.totalEgp == Decimal.zero || pricesStale
         ? null
         : (delta / old.totalEgp).toDecimal(scaleOnInfinitePrecision: 28) * Decimal.fromInt(100);
 
@@ -74,21 +78,36 @@ class _WeeklySummaryCardState extends ConsumerState<WeeklySummaryCard> {
       child: Card(
         child: Padding(
           padding: const EdgeInsets.all(MizanSpacing.x4),
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Icons.calendar_view_week_outlined, size: 20, color: p.gold),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('ملخص أسبوعك',
+              Row(
+                children: [
+                  Icon(Icons.calendar_view_week_outlined, size: 20, color: p.gold),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text('ملخص أسبوعك',
                         style: TextStyle(
                             color: p.text, fontSize: MizanType.s14, fontWeight: FontWeight.w600)),
-                    const SizedBox(height: 2),
-                    // فرق قيمة تقديرية عن لقطة قديمة — ليس عائدًا: الإضافة والبيع والتعديل تؤثر فيه.
-                    Text(
-                      pct == null
+                  ),
+                  if (pct != null)
+                    Icon(
+                      delta >= Decimal.zero ? Icons.arrow_upward : Icons.arrow_downward,
+                      size: 18,
+                      color: delta >= Decimal.zero ? p.up : p.down,
+                    ),
+                  IconButton(
+                    tooltip: 'اخفِ ملخص الأسبوع',
+                    constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                    icon: Icon(Icons.close, size: 18, color: p.faint),
+                    onPressed: _dismiss,
+                  ),
+                ],
+              ),
+              Text(
+                      pricesStale
+                          ? 'الأسعار متأخرة دلوقتي، فمفيش نسبة تغير للأسبوع. قيمة محفظتك التقديرية بآخر سعر متاح ${format.egp(widget.currentTotal)}'
+                          : pct == null
                           ? 'قيمة محفظتك التقديرية النهارده ${format.egp(widget.currentTotal)}'
                           : 'قيمة محفظتك التقديرية النهارده ${format.egp(widget.currentTotal)} — فرق عن لقطة قديمة '
                               '${delta >= Decimal.zero ? '+' : '−'}${format.egp(delta.abs())}'
@@ -96,15 +115,9 @@ class _WeeklySummaryCardState extends ConsumerState<WeeklySummaryCard> {
                               ' — مش عائد: الإضافة والبيع بيأثروا',
                       style: TextStyle(color: p.muted, fontSize: MizanType.s12, height: 1.5),
                     ),
-                  ],
-                ),
-              ),
-              if (pct != null)
-                Icon(
-                  delta >= Decimal.zero ? Icons.arrow_upward : Icons.arrow_downward,
-                  size: 18,
-                  color: delta >= Decimal.zero ? p.up : p.down,
-                ),
+                    if (g21?.rawEgpPerGram != null)
+                      Text('عيار 21: ${format.egp(g21!.rawEgpPerGram!)} للجرام',
+                          style: TextStyle(color: p.muted, fontSize: MizanType.s12, height: 1.5)),
             ],
           ),
         ),

@@ -9,15 +9,19 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mizan/src/data/auth_gateway.dart';
 import 'package:mizan/src/data/auth_state.dart';
+import 'package:mizan/src/features/auth/forgot_screen.dart';
 import 'package:mizan/src/features/auth/login_screen.dart';
+import 'package:mizan/src/features/auth/reset_password_screen.dart';
 import 'package:mizan/src/theme/app_theme.dart';
 
 import 'support/flutter_paths.dart';
 
 class _Gw implements AuthGateway {
+  _Gw({this.cur});
+  final AuthIdentity? cur;
   int signIns = 0;
   @override
-  AuthIdentity? get current => null;
+  AuthIdentity? get current => cur;
   @override
   Stream<AuthIdentity?> get changes => const Stream.empty();
   @override
@@ -53,7 +57,8 @@ Future<void> _fonts() async {
   await icons.load();
 }
 
-Future<void> _show(WidgetTester tester, _Gw gw, Size px, double dpr, double scale) async {
+Future<void> _show(WidgetTester tester, _Gw gw, Size px, double dpr, double scale,
+    {Widget screen = const LoginScreen()}) async {
   tester.view.physicalSize = px;
   tester.view.devicePixelRatio = dpr;
   addTearDown(tester.view.reset);
@@ -64,7 +69,7 @@ Future<void> _show(WidgetTester tester, _Gw gw, Size px, double dpr, double scal
       builder: (c, child) => MediaQuery(
           data: MediaQuery.of(c).copyWith(textScaler: TextScaler.linear(scale)), child: child!),
       routerConfig: GoRouter(routes: [
-        GoRoute(path: '/', builder: (c, s) => Directionality(textDirection: TextDirection.rtl, child: const LoginScreen())),
+        GoRoute(path: '/', builder: (c, s) => Directionality(textDirection: TextDirection.rtl, child: screen)),
       ]),
     ),
   ));
@@ -107,4 +112,30 @@ void main() {
     expect(gw.signIns, 0);
     await tester.pump(const Duration(milliseconds: 100));
   });
+
+  for (final scale in [1.0, 2.0]) {
+    final tag = scale == 1.0 ? '' : '_large';
+    testWidgets('forgot: invalid email error rendered (scale $scale)', (tester) async {
+      await _show(tester, _Gw(), const Size(720, 1400), 2.0, scale, screen: const ForgotPasswordScreen());
+      await tester.tap(find.byType(FilledButton).first);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('اكتب إيميل صحيح.'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/forgot_errors$tag.png'));
+    });
+
+    testWidgets('reset: mismatch error rendered (scale $scale)', (tester) async {
+      await _show(tester, _Gw(cur: AuthIdentity(userId: 'u', email: 'a@example.invalid')), const Size(720, 1400), 2.0, scale,
+          screen: const ResetPasswordScreen());
+      await tester.enterText(find.byKey(const Key('reset-new-password')), 'long-enough-1');
+      await tester.enterText(find.byKey(const Key('reset-again')), 'different-1');
+      await tester.tap(find.byKey(const Key('reset-save')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('الكلمتين مش متطابقتين.'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/reset_errors$tag.png'));
+    });
+  }
 }
