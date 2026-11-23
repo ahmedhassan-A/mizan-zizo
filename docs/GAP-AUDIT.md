@@ -197,3 +197,8 @@ Checked against the spec text (spec labels are not owner approval):
 - 9:34: edit-limit dialog with a 300 px keyboard inset at 2x text on 360x640: error shown, "حفظ" and "إلغاء" above the keyboard line and at least 48 px tall, real-font render inspected (kb_editlimit_x2.png). Add-bag and new-alert sheets with errors: top and bottom real-font renders inspected, readable, no clipping beyond the scroll edge.
 - Correction: the button-height assertions in the 2x reachability tests (tablet_768_test) used find.byType(ButtonStyleButton), which matches the exact runtime type only, so they checked nothing. They now use a predicate (is ButtonStyleButton) and pass. Text-field height checks were real.
 - Loading-state swap in sync-conflicts and alert-events (SkeletonBlocks) remains without a screen-level test; the shared widget is tested.
+
+## 9:40 unresolved-sale caveat on sales views
+- The detailed sales section (SalesSection) and the wallet "realized profit" line now carry an explicit note when unresolved rolled-back sales exist (count from unresolvedSaleConflictsProvider). Test: unresolved_sales_banner_test (golden wallet_sales_unresolved_note, real font, inspected).
+- Not done: no voiding, no dedup, no balance invention; the note is a caveat, not a resolution. Totals are unchanged.
+- Loading skeletons: covered for sync-conflicts and alert rules (loading_skeleton_screens_test); NOT the alert-events (fired) tab.

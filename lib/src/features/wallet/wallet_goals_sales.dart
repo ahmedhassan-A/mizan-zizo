@@ -7,6 +7,7 @@ import '../../core/format/numfmt.dart';
 import '../../data/portfolio_db.dart';
 import '../../data/portfolio_providers.dart';
 import '../../data/settings.dart';
+import '../../data/sync_providers.dart';
 import '../../engines/goal_engine.dart';
 import '../../engines/sale_engine.dart';
 import '../../theme/app_theme.dart';
@@ -260,6 +261,7 @@ class SalesSection extends ConsumerWidget {
     final sales = ref.watch(salesProvider).value ?? const <Sale>[];
     final format = ref.watch(formatProvider);
     final p = context.palette;
+    final unresolved = ref.watch(unresolvedSaleConflictsProvider);
     if (sales.isEmpty) return const SizedBox.shrink();
 
     return Card(
@@ -271,6 +273,15 @@ class SalesSection extends ConsumerWidget {
         title: Text('عمليات البيع · ${sales.length}',
             style: TextStyle(color: p.text, fontSize: MizanType.s16, fontWeight: FontWeight.w600)),
         children: [
+          if (unresolved > 0)
+            Padding(
+              key: const Key('sales-unresolved-note'),
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+              child: Text(
+                'القائمة دي مش شاملة $unresolved ${unresolved == 1 ? 'بيع' : 'مبيعات'} اتشالت من الدفتر بسبب تعارض لحد ما تتحسم (من «تعارضات المزامنة»).',
+                style: TextStyle(color: p.gold, fontSize: MizanType.s12, height: 1.6),
+              ),
+            ),
           for (var i = 0; i < sales.length; i++) ...[
             if (i > 0) Divider(color: p.hairline, height: 1),
             _SaleRow(sale: sales[i], format: format),

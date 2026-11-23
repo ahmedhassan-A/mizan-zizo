@@ -129,6 +129,37 @@ void main() {
     db.close();
   });
 
+  testWidgets('قسم المبيعات وسطر الربح المحقق يحملان تنبيه البيع غير المحسوب', (t) async {
+    final db = await t.runAsync(withRolledBackSale) as PortfolioDb;
+    // بيع محلي عادي مسجّل بجانب البيع المتراجَع عنه (لا دمج ولا حذف لأي منهما).
+    db.applySale(
+      Sale(
+        id: 's2',
+        bagId: 'b2',
+        assetCode: 'GOLD_21',
+        soldGrams: Decimal.parse('1'),
+        grossEgp: Decimal.parse('3500'),
+        costBasisEgp: Decimal.parse('3000'),
+        realizedProfitEgp: Decimal.parse('500'),
+        soldAt: DateTime.utc(2026, 11, 23),
+      ),
+      remainingGrams: Decimal.parse('6'),
+    );
+    final c = await pump(t, db);
+    c.invalidate(bagsProvider);
+    c.invalidate(salesProvider);
+    await t.pumpAndSettle();
+    expect(find.textContaining('مش شامل 1 بيع'), findsOneWidget);
+    await t.ensureVisible(find.textContaining('عمليات البيع'));
+    await t.tap(find.textContaining('عمليات البيع'));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('sales-unresolved-note')), findsOneWidget);
+    // البيعان متمايزان: القائمة تعرض البيع المسجّل فقط وتذكر أن غيره خارج الدفتر.
+    expect(find.textContaining('مش شاملة 1 بيع'), findsOneWidget);
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/wallet_sales_unresolved_note.png'));
+    db.close();
+  });
+
   testWidgets('بلا تعارضات: لا تنبيه', (t) async {
     final db = PortfolioDb.openAt(':memory:', ownerId: owner);
     AlertsDb.sharingConnection(db.connection, ownerId: owner);

@@ -15,6 +15,7 @@ import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
 import '../widgets/mizan_widgets.dart';
 import 'wallet_goals_sales.dart';
+import '../../data/sync_providers.dart';
 import 'unresolved_sales_banner.dart';
 import 'weekly_summary_card.dart';
 
@@ -176,6 +177,7 @@ class _WalletBodyState extends ConsumerState<_WalletBody> {
       realized += s0.realizedProfitEgp;
     }
     final hasRealized = sales.isNotEmpty;
+    final unresolvedN = ref.watch(unresolvedSaleConflictsProvider);
 
     // لقطة يومية للملخص الأسبوعي (19.6): تخزين محلي صادق، بلا تاريخ مُصطنع.
     WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -290,7 +292,8 @@ class _WalletBodyState extends ConsumerState<_WalletBody> {
             Padding(
               padding: const EdgeInsets.only(top: MizanSpacing.x2, right: MizanSpacing.x2),
               child: Text(
-                'ربح محقق من مبيعات: ${realized >= Decimal.zero ? '+' : ''}${format.egp(realized)} — غير الربح الورقي فوق',
+                'ربح محقق من مبيعات: ${realized >= Decimal.zero ? '+' : ''}${format.egp(realized)} — غير الربح الورقي فوق'
+                '${unresolvedN > 0 ? '. مش شامل $unresolvedN ${unresolvedN == 1 ? 'بيع' : 'مبيعات'} اتشالت من الدفتر لحد ما تتحسم.' : ''}',
                 style: TextStyle(color: p.muted, fontSize: MizanType.s12),
               ),
             ),
