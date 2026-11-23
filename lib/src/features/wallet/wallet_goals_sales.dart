@@ -116,7 +116,9 @@ class _GoalCard extends ConsumerWidget {
               ),
               const SizedBox(height: MizanSpacing.x2),
               Text(
-                progress.completed
+                currentGrams == Decimal.zero
+                    ? 'لسه مضفتش قطعة ${goal.metal == 'GOLD' ? 'دهب' : 'فضة'} — الهدف ${format.number(goal.targetGrams, decimals: 2)} جم'
+                    : progress.completed
                     ? 'وصلت لهدفك — ${format.number(goal.targetGrams, decimals: 2)} جم'
                     : 'فاضل ${format.number(progress.remainingGrams, decimals: 2)} جم من ${format.number(goal.targetGrams, decimals: 2)}',
                 style: TextStyle(color: p.muted, fontSize: MizanType.s14),
