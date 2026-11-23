@@ -58,6 +58,8 @@ void main() {
     expect(find.text('كلمة السر ٨ حروف على الأقل'), findsOneWidget);
     final fields = tester.widgetList<TextField>(find.byType(TextField)).toList();
     expect(fields[0].focusNode!.hasFocus, isTrue);
+    await tester.pump(const Duration(milliseconds: 400));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/login_errors.png'));
 
     // إيميل صحيح وكلمة سر قصيرة: التركيز ينتقل لكلمة السر، وخطأ الإيميل اختفى.
     await tester.enterText(find.byType(TextField).first, 'a@example.invalid');

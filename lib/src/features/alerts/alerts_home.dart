@@ -171,6 +171,9 @@ class _RuleRow extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(title, style: TextStyle(color: p.text, fontSize: MizanType.s14)),
+                  if (rule.kind == AlertKind.changePct)
+                    Text('مش بيتفعل لسه: مفيش إغلاق أمس متحقق منه',
+                        style: TextStyle(color: p.faint, fontSize: MizanType.s12)),
                   Text(
                     '${created == null ? '' : 'اتعمل ${ageLabel(created, mizanNow())} · '}آخر تفعيل: ${_sinceText(rule.lastTriggeredAt, format)}',
                     style: TextStyle(color: p.faint, fontSize: MizanType.s12),
@@ -440,7 +443,11 @@ class _AddAlertSheetState extends ConsumerState<_AddAlertSheet> {
                 TextFormField(
                   controller: _pct,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(labelText: 'نسبة الحركة % (حتى 50)'),
+                  decoration: const InputDecoration(
+                    labelText: 'نسبة الحركة % (حتى 50)',
+                    helperMaxLines: 4,
+                    helperText: 'تنبيه الحركة بيقارن بإغلاق أمس بتوقيت القاهرة. النسخة دي لسه مفيهاش إغلاق أمس متحقق منه، فالتنبيه ده هيتحفظ لكن مش هيتفعل غير لما الإغلاق يتوفر.',
+                  ),
                   validator: (v) =>
                       parseGreaterThanZero(v ?? '', max: Decimal.fromInt(50), maxScale: 2) == null
                           ? 'النسبة مش مظبوطة'
