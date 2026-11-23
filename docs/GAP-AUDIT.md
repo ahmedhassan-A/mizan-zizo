@@ -126,3 +126,15 @@ Still open for 7.1: range switcher and hero sparkline need real history coverage
 - Source: only the device's own daily snapshots (LocalPriceHistory.series): global-stamp, fresh, gram assets. Range chips week/month/year/all filter those recorded points only. No "day" chip (one snapshot per day). Days without a snapshot stay empty and the line breaks across gaps (never connected or interpolated). Under 2 points in range: honest text with the recorded day count. Pieces and currencies: "no saved price history". Footnote says these are the device's own snapshots, not a historical source.
 - Tested: range filter, consecutive-day logic (incl. DST), series from the real SQLite store (ordered, nothing filled), gap golden, empty/single/unsupported states. Not built: candles/OHLC (no data), hero/mini sparklines on home, market map, "all" weekly aggregation over 400 points (not needed until that many days exist).
 - Time axis is left=older (LTR) like numbers; not reviewed against RTL expectations by the owner.
+
+## Closed (5.10 loading state): skeleton blocks instead of spinners (committed, not device-tested)
+- `SkeletonBlocks` (static, no motion, spoken "بيحمّل") now serves prices, asset, wallet, alerts list, jewelry, zakat. Home already had its own skeleton. Block heights approximate each screen; not exact content shapes. Remaining spinners: sync conflicts, alert sheet area, zakat history, history chart.
+
+## Audit: 5.x, 6, 19.x status (by code search; not device-run). Outstanding spec sections kept visible
+- 5.9 a11y: skip-link (web-only, N/A native). First invalid field focus on form failure: not verified. Arrow-key nav and aria-controls are web concepts; TalkBack focus order unverified. Charts have a text summary (new history chart). Review sizes 360x800/390x844/768x1024: only 320/390 at 2x covered; 768x1024 not covered.
+- 5.10 five states: loading now skeleton; offline banner exists; stale exists; empty/error present on most screens, not checked screen by screen.
+- 5.7 motion: reduced-motion honored in login and nav; others not audited one by one.
+- 6.x glass policy and WaveNav: nav is the black-pill design; glass fallbacks not verified by pixel on a device.
+- 19.1 guest mode: NOT built. It changes the auth scope (public screens outside login, no local personal writes) and is a product/auth decision, not a routine reversible fix. Prerequisite work that is safe: none beyond router refactor. Needs the owner.
+- 19.2 percent alerts, 19.3 goals, 19.4 zakat share, 19.5 app lock, 19.6 weekly summary, 19.7 sales ledger, 19.8 zakat PDF, 19.10a compare: code exists for each (alerts_*, goal_engine, zakat_share, lock_*, weekly_summary_card, wallet_goals_sales, zakat_pdf, compare_screen). Not re-verified against every clause in this pass.
+- 19.9/19.10 ads: not touched (AdMob out of scope; minor).

@@ -52,7 +52,7 @@ class _ZakatScreenState extends ConsumerState<ZakatScreen> {
     return Scaffold(
       appBar: AppBar(backgroundColor: p.bg.withValues(alpha: 0.9), title: const Text('حاسبة الزكاة')),
       body: board.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const SkeletonBlocks(heights: [120, 220, 72]),
         error: (e, _) => Center(child: Text('مقدرناش نحمّل الأسعار دلوقتي.', style: TextStyle(color: p.muted))),
         data: (b) {
           final gold24 = b['GOLD_24']?.rawEgpPerGram;

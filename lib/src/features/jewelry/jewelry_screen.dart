@@ -58,7 +58,7 @@ class _JewelryScreenState extends ConsumerState<JewelryScreen> {
         ],
       ),
       body: board.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const SkeletonBlocks(heights: [120, 72, 160]),
         error: (e, _) => Center(child: Text('مقدرناش نحمّل الأسعار دلوقتي.', style: TextStyle(color: p.muted))),
         data: (b) {
           final q = b['GOLD_$_karat'];

@@ -39,7 +39,7 @@ class _PricesScreenState extends ConsumerState<PricesScreen> {
     final p = context.palette;
 
     return board.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
+      loading: () => const SkeletonBlocks(heights: [48, 88, 88, 88, 88]),
       error: (e, _) => Center(
         child: TextButton(
           onPressed: () => ref.invalidate(priceBoardProvider),

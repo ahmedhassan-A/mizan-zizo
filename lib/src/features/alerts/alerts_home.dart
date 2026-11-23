@@ -14,6 +14,7 @@ import '../../engines/alert_engine.dart';
 import '../../pricing/models.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
+import '../widgets/mizan_widgets.dart';
 
 /// التنبيهات بعد الدخول (7.5): نشطة/اتفعلت، إنشاء بمراعاة الأساس، 409 ودية، تجميد عند قِدم الأسعار.
 class AlertsHome extends ConsumerStatefulWidget {
@@ -136,7 +137,7 @@ class _ActiveTab extends ConsumerWidget {
             ),
             TextButton(onPressed: () => ref.invalidate(alertRulesProvider), child: const Text('حاول تاني')),
           ])),
-      _ => const Center(child: CircularProgressIndicator()),
+      _ => const SkeletonBlocks(heights: [80, 80, 80]),
     };
   }
 }

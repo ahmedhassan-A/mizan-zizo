@@ -251,3 +251,37 @@ class EstimatedTag extends StatelessWidget {
     );
   }
 }
+
+/// حالة التحميل (5.10): كتل هيكلية بدل دائرة انتظار، بلا حركة (آمن لتقليل الحركة)،
+/// وقارئ الشاشة يسمع «بيحمّل».
+class SkeletonBlocks extends StatelessWidget {
+  const SkeletonBlocks({super.key, this.heights = const [160, 72, 72, 72]});
+
+  final List<double> heights;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Semantics(
+      label: 'بيحمّل',
+      liveRegion: true,
+      child: ExcludeSemantics(
+        child: ListView(
+          physics: const NeverScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(MizanSpacing.x4),
+          children: [
+            for (final h in heights)
+              Container(
+                height: h,
+                margin: const EdgeInsets.only(bottom: MizanSpacing.x3),
+                decoration: BoxDecoration(
+                  color: p.surface2,
+                  borderRadius: BorderRadius.circular(MizanRadii.md),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}

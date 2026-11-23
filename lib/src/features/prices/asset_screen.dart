@@ -37,7 +37,7 @@ class AssetScreen extends ConsumerWidget {
         ],
       ),
       body: board.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const SkeletonBlocks(heights: [32, 80, 56, 140]),
         error: (e, _) => Center(child: Text('خطأ', style: TextStyle(color: p.muted))),
         data: (b) {
           final q = b[code];

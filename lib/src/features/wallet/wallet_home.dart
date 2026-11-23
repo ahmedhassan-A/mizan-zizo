@@ -56,7 +56,7 @@ class WalletHome extends ConsumerWidget {
             ),
             ]),
           ),
-        _ => const Center(child: CircularProgressIndicator()),
+        _ => const SkeletonBlocks(heights: [110, 220, 72, 72]),
       },
     );
   }
