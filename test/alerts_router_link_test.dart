@@ -119,4 +119,44 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('عندك تنبيه واحد جديد'), findsNothing);
   });
+
+  testWidgets('/wallet?from=weekly يفتح المحفظة (لا يوجد push بعد، فالرابط جاهز لكن بلا مُرسِل)', (tester) async {
+    await pumpApp(tester);
+    final router = GoRouter.of(tester.element(find.byType(Scaffold).first));
+    router.go('/wallet?from=weekly');
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(of: find.byType(AppBar), matching: find.text('المحفظة')),
+      findsOneWidget,
+    );
+  });
+
+  Future<void> seedOne(WidgetTester tester) => pumpApp(tester, seed: (db) {
+        db.upsertRule(AlertRule(
+            id: 'r1', assetCode: 'GOLD_21', kind: AlertKind.threshold,
+            direction: AlertDirection.above, thresholdEgp: Decimal.parse('1000000000')));
+        db.recordEvent(AlertEvent(
+            id: 'e1', alertId: 'r1', priceEgp: Decimal.parse('5000'),
+            firedAt: DateTime.utc(2026, 11, 22, 14)));
+      });
+
+  testWidgets('golden: صف التنبيهات غير المقروءة وزر التعليم', (tester) async {
+    await seedOne(tester);
+    await expectLater(find.byType(MizanApp), matchesGoldenFile('goldens/home_unread_alerts.png'));
+    GoRouter.of(tester.element(find.byType(Scaffold).first)).go('/alerts?tab=fired');
+    await tester.pumpAndSettle();
+    await expectLater(find.byType(MizanApp), matchesGoldenFile('goldens/alerts_fired_markread.png'));
+  });
+
+  testWidgets('golden: 320px مع خط ×2', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await seedOne(tester);
+    tester.view.physicalSize = const Size(640, 1400);
+    await tester.pumpAndSettle();
+    await expectLater(find.byType(MizanApp), matchesGoldenFile('goldens/home_unread_alerts_large.png'));
+    GoRouter.of(tester.element(find.byType(Scaffold).first)).go('/alerts?tab=fired');
+    await tester.pumpAndSettle();
+    await expectLater(find.byType(MizanApp), matchesGoldenFile('goldens/alerts_fired_large.png'));
+  });
 }

@@ -65,27 +65,31 @@ class _AlertsHomeState extends ConsumerState<AlertsHome> {
         ),
         Padding(
           padding: const EdgeInsets.all(MizanSpacing.x4),
-          child: Row(
-            children: [
-              Expanded(
-                child: SegmentedButton<int>(
-                  segments: const [
-                    ButtonSegment(value: 0, label: Text('نشطة')),
-                    ButtonSegment(value: 1, label: Text('اتفعلت')),
-                  ],
-                  selected: {_tab},
-                  onSelectionChanged: (s) => setState(() => _tab = s.first),
-                ),
-              ),
-              const SizedBox(width: MizanSpacing.x2),
-              FilledButton.icon(
-                style: FilledButton.styleFrom(backgroundColor: p.gold, foregroundColor: const Color(0xFF17140E)),
-                onPressed: () => showAddAlertSheet(context),
-                icon: const Icon(Icons.add, size: 18),
-                label: const Text('تنبيه جديد'),
-              ),
-            ],
-          ),
+          child: Builder(builder: (context) {
+            // خط كبير: نكدّس الصفوف بدل ضغط التبويبين حتى لا يُقصّ النص.
+            final large = MediaQuery.textScalerOf(context).scale(14) / 14 > 1.3;
+            final tabs = SegmentedButton<int>(
+              segments: const [
+                ButtonSegment(value: 0, label: Text('نشطة')),
+                ButtonSegment(value: 1, label: Text('اتفعلت')),
+              ],
+              selected: {_tab},
+              onSelectionChanged: (s) => setState(() => _tab = s.first),
+            );
+            final add = FilledButton.icon(
+              style: FilledButton.styleFrom(backgroundColor: p.gold, foregroundColor: const Color(0xFF17140E)),
+              onPressed: () => showAddAlertSheet(context),
+              icon: const Icon(Icons.add, size: 18),
+              label: const Text('تنبيه جديد'),
+            );
+            if (large) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [tabs, const SizedBox(height: MizanSpacing.x2), add],
+              );
+            }
+            return Row(children: [Expanded(child: tabs), const SizedBox(width: MizanSpacing.x2), add]);
+          }),
         ),
         Expanded(
           child: _tab == 0 ? _ActiveTab(rules: rules) : _FiredTab(events: events),
