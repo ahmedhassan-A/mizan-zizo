@@ -213,3 +213,8 @@ Checked against the spec text (spec labels are not owner approval):
 - 7.5 acceptance 4 ("unread distinguished visually AND textually"): the fired tab used only a gold dot. Added a "جديد ·" text prefix and excluded the decorative dot from semantics; test checks the label appears and disappears after "تعليم الكل كمقروء". Four goldens refreshed for that label only (inspected at 320 px and normal width).
 - 7.5 not built: "شغّل الإشعارات" button, permission/device states, device list (no push sender; technical prerequisite, not a decision). Basis-aware notification text "وصل شراء..." is only the in-app fired row ("(خام)" style label).
 - Code present but no test yet: "السعر دلوقتي" reference in the sheet, stale-price creation error "الأسعار واقفة", cooldown chips, active-row switch optimistic toggle with rollback.
+
+## 10:38 nav geometry at large text (320 px, x2)
+- Found by inspecting the real render: the active-tab lobe contour crossed the neighbouring wallet icon, and the lobe was wide because the label is long.
+- Change (compact mode only; normal-scale renders unchanged): the contour is shaped so that at icon-row height it stays at least 4 dp clear of the neighbour icon, and the longest label (when it needs it) sits 8 dp lower so the contour can widen around it. Text is NOT shrunk.
+- Evidence: wave_nav_alerts_320_x2.0 zoom and full-screen end_fired_w320 / x2_wallet renders inspected. The wallet icon now clears the contour. Limit: the label edges still sit within a few dp of the contour inside the lobe (tight, not clipped); there is no numeric clearance assertion for the label side, only the icon side by construction. Widget render only, no device.

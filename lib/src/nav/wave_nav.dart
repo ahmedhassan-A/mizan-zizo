@@ -117,6 +117,13 @@ class WaveNav extends StatelessWidget {
                       tabWidth * 0.74,
                       tabWidth * 1.2,
                     );
+              // أطول تسمية تعرّض القاعدة أكثر مما يسمح به كتف الأيقونات المجاورة: نُنزل التسمية 8 نقاط
+              // (كل التبويبات بنفس الفجوة فلا تقفز الأيقونات بين التبويبات) ليتسع للكنتور أن يضيق عند الأيقونات
+              // ثم يتسع حول التسمية.
+              final widest = compact
+                  ? tabs.map((t) => labelWidth(t.label)).reduce((a, b) => a > b ? a : b)
+                  : 0.0;
+              final extraGap = compact && widest / 2 + 4 > tabWidth - 16 ? 8.0 : 0.0;
               return Stack(
                 children: [
                   // التلّة الذهبية المنزلقة تحت التبويب النشط.
@@ -139,6 +146,10 @@ class WaveNav extends StatelessWidget {
                           painter: _BumpPainter(
                             color: MizanPalette.dark.navGold,
                             half: h,
+                            // أقرب حافة لأيقونة الجار تبعد tabWidth-12 عن مركز النشط؛ نترك 4 فاصلًا.
+                            shoulder: compact ? tabWidth - 16 : double.infinity,
+                            labelHalf: compact ? activeLabelW / 2 : 0,
+                            labelShift: extraGap,
                           ),
                         ),
                       ),
@@ -162,6 +173,7 @@ class WaveNav extends StatelessWidget {
                               barH: barH,
                               tabWidth: tabWidth,
                               labelMaxWidth: activeLabelW,
+                              extraGap: extraGap,
                               onTap: () => onTap(i),
                             ),
                           ),
@@ -188,6 +200,7 @@ class _WaveTab extends StatelessWidget {
     required this.compact,
     required this.tabWidth,
     required this.labelMaxWidth,
+    required this.extraGap,
     required this.barH,
     required this.onTap,
   });
@@ -197,6 +210,7 @@ class _WaveTab extends StatelessWidget {
   final double barH;
   final double tabWidth;
   final double labelMaxWidth;
+  final double extraGap;
   final IconData icon;
   final String label;
   final bool active;
@@ -263,7 +277,7 @@ class _WaveTab extends StatelessWidget {
                     ),
                 ],
               ),
-              const SizedBox(height: 2),
+              SizedBox(height: 2 + extraGap),
               if (!compact || active)
                 SizedBox(
                   width: tabWidth,
@@ -302,10 +316,39 @@ class _WaveTab extends StatelessWidget {
 /// يرتفع في قوس جرسي شبه كامل الارتفاع يحيط بأيقونة التبويب النشط واسمه، بتوهج ناعم وتدرج داخلي.
 /// اللون ذهب ميزان لا الأحمر. الخط يمتد خارج حدود التبويب ويُقص بزوايا الكبسولة.
 class _BumpPainter extends CustomPainter {
-  _BumpPainter({required this.color, required this.half});
+  _BumpPainter({required this.color, required this.half, required this.shoulder, required this.labelHalf, required this.labelShift});
 
   final Color color;
   final double half;
+
+  /// أقصى نصف عرض للكنتور عند ارتفاع صف الأيقونات (حتى لا يلمس أيقونة الجار).
+  /// التسمية الطويلة تعرّض القاعدة فقط؛ الكتف عند الأيقونات يبقى داخل هذا الحد.
+  final double shoulder;
+
+  /// نصف عرض تسمية النشط: الكنتور يجب أن يحيط بها تحت صف الأيقونات.
+  final double labelHalf;
+
+  /// إنزال التسمية الإضافي (والأيقونات ترتفع نصفه لأن المحتوى متمركز رأسيًا).
+  final double labelShift;
+
+  /// موضع x (إزاحة عن المركز) للمنحنى عند ارتفاع [y] لمنحنى بيزييه المكعب المستعمل أدناه.
+  static double offsetAt(double half, double ax, double bx, double base, double top, double y) {
+    double best = half;
+    var bestDy = double.infinity;
+    for (var i = 0; i <= 200; i++) {
+      final t = i / 200;
+      final u = 1 - t;
+      // نقاط: (half, base) (0.5h, base) (ax, top) (0, top)
+      final yy = u * u * u * base + 3 * u * u * t * base + 3 * u * t * t * top + t * t * t * top;
+      final xx = u * u * u * half + 3 * u * u * t * bx + 3 * u * t * t * ax;
+      final dy = (yy - y).abs();
+      if (dy < bestDy) {
+        bestDy = dy;
+        best = xx;
+      }
+    }
+    return best;
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -313,12 +356,44 @@ class _BumpPainter extends CustomPainter {
     final top = 4.0;
     final c = size.width / 2;
     final far = size.width * 8;
+    // صف الأيقونات ينتهي عند y≈36 والتسمية تبدأ عند y≈42 (قيس بالاختبار). الكنتور يجب ألا
+    // يتجاوز [shoulder] عند الأيقونات وألا يقل عن نصف التسمية تحتها؛ نبحث في شبكة صغيرة عن أنعم منحنى
+    // يحقق الشرطين، وإلا نكتفي بحماية الأيقونات المجاورة.
+    final iconBandBottom = 37.0 - labelShift / 2;
+    final labelBandTop = 44.0 + labelShift / 2;
+    var ax = half * 0.8;
+    var bx = half * 0.5;
+    var found = false;
+    if (offsetAt(half, ax, bx, base, top, iconBandBottom) > shoulder) {
+      double bestScore = -1;
+      for (var a = half * 0.8; a >= half * 0.15; a -= half * 0.025) {
+        for (var b = half * 0.5; b <= half * 0.98; b += half * 0.04) {
+          final xi = offsetAt(half, a, b, base, top, iconBandBottom);
+          if (xi > shoulder) continue;
+          final xl = offsetAt(half, a, b, base, top, labelBandTop);
+          if (xl < labelHalf + 4) continue;
+          final score = a; // أوسع قمة ممكنة = أنعم شكل
+          if (score > bestScore) {
+            bestScore = score;
+            ax = a;
+            bx = b;
+            found = true;
+          }
+        }
+      }
+      if (!found) {
+        ax = half * 0.8;
+        while (ax > half * 0.2 && offsetAt(half, ax, bx, base, top, iconBandBottom) > shoulder) {
+          ax -= half * 0.02;
+        }
+      }
+    }
 
     final contour = Path()
       ..moveTo(-far, base)
       ..lineTo(c - half, base)
-      ..cubicTo(c - half * 0.5, base, c - half * 0.8, top, c, top)
-      ..cubicTo(c + half * 0.8, top, c + half * 0.5, base, c + half, base)
+      ..cubicTo(c - bx, base, c - ax, top, c, top)
+      ..cubicTo(c + ax, top, c + bx, base, c + half, base)
       ..lineTo(far, base);
 
     final fill = Path.from(contour)
@@ -356,5 +431,5 @@ class _BumpPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_BumpPainter old) =>
-      old.color != color || old.half != half;
+      old.color != color || old.half != half || old.shoulder != shoulder || old.labelHalf != labelHalf || old.labelShift != labelShift;
 }
