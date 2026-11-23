@@ -19,6 +19,7 @@ import 'package:mizan/src/data/portfolio_db.dart';
 import 'package:mizan/src/data/portfolio_providers.dart';
 import 'package:mizan/src/data/pricing_service.dart';
 import 'package:mizan/src/pricing/provider.dart';
+import 'package:mizan/src/features/wallet/wallet_home.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _SignedIn extends AuthController {
@@ -64,13 +65,14 @@ void main() {
         .setMockMethodCallHandler(channel, (call) async => null);
   });
 
-  Future<void> pumpApp(WidgetTester tester, {void Function(AlertsDb)? seed}) async {
+  Future<void> pumpApp(WidgetTester tester, {void Function(AlertsDb)? seed, void Function(PortfolioDb)? seedPortfolio}) async {
     tester.view.physicalSize = const Size(780, 1688);
     tester.view.devicePixelRatio = 2.0;
     addTearDown(tester.view.reset);
     final portfolioDb = PortfolioDb.openAt(':memory:');
     final alertsDb = AlertsDb.openAt(':memory:');
     seed?.call(alertsDb);
+    seedPortfolio?.call(portfolioDb);
     addTearDown(portfolioDb.close);
     addTearDown(alertsDb.close);
     await tester.pumpWidget(ProviderScope(
@@ -129,7 +131,15 @@ void main() {
   });
 
   testWidgets('/wallet?from=weekly يفتح المحفظة (لا يوجد push بعد، فالرابط جاهز لكن بلا مُرسِل)', (tester) async {
-    await pumpApp(tester);
+    await pumpApp(tester, seedPortfolio: (db) {
+      db.upsert(Bag(
+        id: 'b1',
+        assetCode: 'GOLD_21',
+        weightGrams: Decimal.parse('10'),
+        paidEgpPerGram: Decimal.parse('3000'),
+        boughtAt: DateTime.utc(2026, 10, 1),
+      ));
+    });
     final router = GoRouter.of(tester.element(find.byType(Scaffold).first));
     router.go('/wallet?from=weekly');
     await tester.pumpAndSettle();
@@ -137,6 +147,8 @@ void main() {
       find.descendant(of: find.byType(AppBar), matching: find.text('المحفظة')),
       findsOneWidget,
     );
+    // الموجه يمرر from=weekly للشاشة؛ سلوك البطاقة نفسه مغطى في weekly_stale_test.
+    expect(tester.widget<WalletHome>(find.byType(WalletHome)).fromWeekly, isTrue);
   });
 
   Future<void> seedOne(WidgetTester tester) => pumpApp(tester, seed: (db) {

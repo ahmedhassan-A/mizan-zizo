@@ -27,7 +27,9 @@ final walletAssets =
 
 /// المحفظة بعد الدخول (7.4): إجمالي تقديري، ربح/خسارة، قائمة حيازات، إضافة، حذف ناعم بتراجع.
 class WalletHome extends ConsumerWidget {
-  const WalletHome({super.key});
+  const WalletHome({super.key, this.fromWeekly = false});
+
+  final bool fromWeekly;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -40,7 +42,7 @@ class WalletHome extends ConsumerWidget {
       color: p.gold,
       onRefresh: () async => ref.invalidate(priceBoardProvider),
       child: switch ((bags, board)) {
-        (AsyncData(:final value), AsyncData(value: final b)) => _WalletBody(bags: value, board: b, format: format),
+        (AsyncData(:final value), AsyncData(value: final b)) => _WalletBody(bags: value, board: b, format: format, fromWeekly: fromWeekly),
         (AsyncError(), _) || (_, AsyncError()) => Center(
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Padding(
@@ -66,11 +68,12 @@ class WalletHome extends ConsumerWidget {
 enum _Sort { newest, value, weight }
 
 class _WalletBody extends ConsumerStatefulWidget {
-  const _WalletBody({required this.bags, required this.board, required this.format});
+  const _WalletBody({required this.bags, required this.board, required this.format, this.fromWeekly = false});
 
   final List<Bag> bags;
   final PriceBoard board;
   final MizanFormat format;
+  final bool fromWeekly;
 
   @override
   ConsumerState<_WalletBody> createState() => _WalletBodyState();
@@ -190,7 +193,7 @@ class _WalletBodyState extends ConsumerState<_WalletBody> {
       padding: const EdgeInsets.all(MizanSpacing.x4).copyWith(bottom: 120),
       children: [
         const UnresolvedSalesBanner(),
-        WeeklySummaryCard(currentTotal: total),
+        WeeklySummaryCard(currentTotal: total, forceShow: widget.fromWeekly),
         // hero بارتفاع ثابت وأرقام جدولية (7.4 تشريح)
         Card(
           child: Container(

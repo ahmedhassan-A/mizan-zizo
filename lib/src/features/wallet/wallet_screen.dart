@@ -10,7 +10,10 @@ import 'wallet_home.dart';
 /// المحفظة (7.4): خلف حساب بقرار المالك المحسوم (19.1) —
 /// لا كتابة محلية للضيف في البيانات الشخصية. الربط بسوبا بيز قيد التجهيز.
 class WalletScreen extends ConsumerWidget {
-  const WalletScreen({super.key});
+  const WalletScreen({super.key, this.fromWeekly = false});
+
+  /// وصول من إشعار الملخص الأسبوعي (‎/wallet?from=weekly): يظهر بطاقة الملخص حتى لو اتحفت هالأسبوع.
+  final bool fromWeekly;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -25,7 +28,7 @@ class WalletScreen extends ConsumerWidget {
       );
     }
 
-    return const WalletHome();
+    return WalletHome(fromWeekly: fromWeekly);
   }
 }
 

@@ -74,7 +74,7 @@ void main() {
     return db;
   }
 
-  Future<void> pumpWallet(WidgetTester tester, PortfolioDb db) async {
+  Future<void> pumpWallet(WidgetTester tester, PortfolioDb db, {bool fromWeekly = false}) async {
     tester.view.physicalSize = const Size(780, 2200);
     tester.view.devicePixelRatio = 2.0;
     addTearDown(tester.view.reset);
@@ -86,11 +86,39 @@ void main() {
       ],
       child: MaterialApp(
         theme: MizanTheme.dark(),
-        home: const Directionality(textDirection: TextDirection.rtl, child: Scaffold(body: WalletHome())),
+        home: Directionality(
+            textDirection: TextDirection.rtl, child: Scaffold(body: WalletHome(fromWeekly: fromWeekly))),
       ),
     ));
     await tester.pumpAndSettle();
   }
+
+  testWidgets('from=weekly: يتجاوز إخفاء الأسبوع للزيارة فقط، بلا مسح سجل الإخفاء', (tester) async {
+    String weekKey(DateTime d) {
+      final thursday = d.toUtc().add(Duration(days: 3 - ((d.toUtc().weekday + 6) % 7)));
+      final firstThursday = DateTime.utc(thursday.year);
+      final week = 1 + (thursday.difference(firstThursday).inDays ~/ 7);
+      return '${thursday.year}-W$week';
+    }
+
+    final key = weekKey(DateTime.now());
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      'settings.weeklySummary': true,
+      'weekly_summary_dismissed_week': key,
+    });
+    await pumpWallet(tester, await seed());
+    expect(find.text('ملخص أسبوعك'), findsNothing, reason: 'مخفي هذا الأسبوع');
+    await pumpWallet(tester, await seed(), fromWeekly: true);
+    expect(find.text('ملخص أسبوعك'), findsOneWidget, reason: 'وصول من الإشعار يظهره');
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('weekly_summary_dismissed_week'), key, reason: 'سجل الإخفاء لم يُمس');
+  });
+
+  testWidgets('from=weekly: لا يتجاوز مفتاح الملخص المعطل من الإعدادات', (tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    await pumpWallet(tester, await seed(), fromWeekly: true);
+    expect(find.text('ملخص أسبوعك'), findsNothing);
+  });
 
   testWidgets('close button hides the card this week and the choice persists (switch stays on)', (tester) async {
     SharedPreferences.setMockInitialValues(<String, Object>{'settings.weeklySummary': true});

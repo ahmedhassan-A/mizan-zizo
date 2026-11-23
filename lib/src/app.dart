@@ -137,7 +137,9 @@ final _routerProvider = Provider<GoRouter>((ref) {
             GoRoute(path: '/prices', builder: (c, s) => const PricesScreen()),
           ]),
           StatefulShellBranch(routes: [
-            GoRoute(path: '/wallet', builder: (c, s) => const WalletScreen()),
+            GoRoute(
+                path: '/wallet',
+                builder: (c, s) => WalletScreen(fromWeekly: s.uri.queryParameters['from'] == 'weekly')),
           ]),
           StatefulShellBranch(routes: [
             GoRoute(path: '/alerts', builder: (c, s) => AlertsScreen(initialFired: s.uri.queryParameters['tab'] == 'fired')),
