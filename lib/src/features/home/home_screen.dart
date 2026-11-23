@@ -41,7 +41,9 @@ class HomeScreen extends ConsumerWidget {
       ),
       data: (b) {
         final hero = b['GOLD_21'];
-        return ListView(
+        return RefreshIndicator(
+         onRefresh: () => _refreshBoard(ref),
+         child: ListView(
           padding: const EdgeInsets.all(MizanSpacing.x4).copyWith(bottom: 120),
           children: [
             Text('صباح الفل، ده سعر الذهب دلوقتي',
@@ -59,7 +61,7 @@ class HomeScreen extends ConsumerWidget {
             const SizedBox(height: MizanSpacing.x4),
             const _QuickActions(),
           ],
-        );
+        ));
       },
     );
   }
@@ -345,5 +347,15 @@ class _UnreadAlertsRow extends ConsumerWidget {
         ),
       ),
     );
+  }
+}
+
+/// سحب للتحديث: يعيد جلب اللوحة عبر نفس المزود (حدود المصدر وتراجع 429 داخله)، ويبقي آخر قيمة عند الفشل.
+Future<void> _refreshBoard(WidgetRef ref) async {
+  ref.invalidate(priceBoardProvider);
+  try {
+    await ref.read(priceBoardProvider.future);
+  } catch (_) {
+    // الخطأ يظهر في حالة الشاشة نفسها.
   }
 }

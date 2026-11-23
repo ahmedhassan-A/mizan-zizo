@@ -75,7 +75,7 @@ class StampBadge extends StatelessWidget {
     final p = context.palette;
     final showStale = stale != null && stale != StaleLevel.fresh;
     return InkWell(
-      onTap: onTap,
+      onTap: onTap ?? () => showStampSheet(context, stamp: stamp, stale: stale, capturedAt: capturedAt, fxAsOf: fxAsOf),
       borderRadius: BorderRadius.circular(MizanRadii.pill),
       child: Wrap(
         crossAxisAlignment: WrapCrossAlignment.center,
@@ -119,6 +119,50 @@ class StampBadge extends StatelessWidget {
       ),
     );
   }
+}
+
+/// شرح ختم المصدر (7.1/StampSheet): يوضح معنى الختم والقِدم بلا ادعاء مصدر محلي.
+Future<void> showStampSheet(BuildContext context,
+    {required SourceStamp stamp, StaleLevel? stale, DateTime? capturedAt, DateTime? fxAsOf}) {
+  final p = context.palette;
+  final what = switch (stamp) {
+    SourceStamp.global =>
+      'السعر مشتق من سعر الذهب والفضة العالمي بالدولار للأوقية مضروبًا في سعر الدولار/الجنيه المرجعي. ده مش سعر محل بعينه، وأسعار الصاغة المحلية ممكن تختلف، فكل أرقام البيع والشراء تقديرية.',
+    SourceStamp.local => 'سعر سوق محلي تقديري، ومش مأخوذ من مصدر مرخص رسميًّا.',
+    SourceStamp.demo => 'بيانات تجريبية للتجربة بس، مش أسعار حقيقية ولا تصلح لقرار شراء أو بيع.',
+  };
+  final fresh = capturedAt == null ? null : 'آخر تحديث: ${ageLabel(capturedAt, mizanNow())}.';
+  final staleLine = (stale == null || stale == StaleLevel.fresh)
+      ? null
+      : (stale == StaleLevel.outdated
+          ? 'السعر قديم ومش محدّث، فالأرقام المبنية عليه مخفية أو معطلة لحد ما يتحدث.'
+          : 'السعر متأخر عن آخر تحديث، خد بالك.');
+  final fx = (fxAsOf != null && stamp == SourceStamp.global)
+      ? 'سعر الصرف مرجعي يومي، مش لحظي.'
+      : null;
+  return showModalBottomSheet<void>(
+    context: context,
+    backgroundColor: p.surface,
+    isScrollControlled: true,
+    builder: (ctx) => SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(MizanSpacing.x4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('مصدر السعر', style: TextStyle(color: p.text, fontSize: 18, fontWeight: FontWeight.w600)),
+            const SizedBox(height: MizanSpacing.x3),
+            for (final line in [what, ?fresh, ?staleLine, ?fx])
+              Padding(
+                padding: const EdgeInsets.only(bottom: MizanSpacing.x2),
+                child: Text(line, style: TextStyle(color: p.muted, fontSize: MizanType.s14, height: 1.6)),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 /// رسم خطي ذهبي بسيط (sparkline) بنقطة أخيرة — بلا زخرف (مرجع C).

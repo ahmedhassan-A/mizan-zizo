@@ -83,3 +83,8 @@ Still open on zakat: no 50-record cap (deliberate), no reuse-as-draft, no deboun
 
 ### Contrast (5.4): fixed in tokens, guarded by test/contrast_test.dart
 Computed from tokens.dart on bg/surface/surface2. Before: dark `faint` 3.03-3.47; light faint/gold/warn/up/silver/info/down below 4.5 on some surfaces. After: every text token >= 4.5:1 on all three surfaces in both themes, and the new `onGold` token (dark text in dark, white in light) is >= 4.5 on the gold fill used by filled buttons and selected segments. Changes: dark faint 6B675D->88857D; light faint 9A9588->6D6A61, gold A87B1F->896419, silver 6B7682->616B76, up 118A5B->0F7950, down C93C3C->C03939, warn B57907->906006, info 2F6BDE->2C65D2. Limits: in light theme faint is now close to muted (hierarchy by size only); goldBright/goldDeep and text over translucent tints were not checked; nothing verified on a device screen.
+
+### Closed (7.1): pull-to-refresh and source explanation sheet (committed, not device-tested)
+- Prices and home support pull-to-refresh through the same provider; the live provider still returns its last good answer inside its 30 s minimum interval and keeps its 429 handling, so a pull cannot bypass backoff. Tested with a counting provider.
+- Tapping any StampBadge opens a "مصدر السعر" sheet: what the stamp means (global derived / local estimate / demo), age of the snapshot, a stale warning when applicable, and the daily-reference note for FX. No claim of a local shop source.
+Still open for 7.1: range switcher and hero sparkline need real history coverage (local history exists only from collection start; nothing interpolated), per-asset sparklines, asset page candle toggle/range bar/share button.

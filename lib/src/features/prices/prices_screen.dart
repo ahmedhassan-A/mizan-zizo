@@ -52,7 +52,9 @@ class _PricesScreenState extends ConsumerState<PricesScreen> {
             .where((a) => _query.isEmpty || a.nameAr.contains(_query))
             .toList();
         final hero = _segment == 0 ? b['GOLD_21'] : null;
-        return ListView(
+        return RefreshIndicator(
+         onRefresh: () => _refreshBoard(ref),
+         child: ListView(
           padding: const EdgeInsets.all(MizanSpacing.x4).copyWith(bottom: 120),
           children: [
             SegmentedButton<int>(
@@ -110,7 +112,7 @@ class _PricesScreenState extends ConsumerState<PricesScreen> {
               ),
             ),
           ],
-        );
+        ));
       },
     );
   }
@@ -232,5 +234,15 @@ class _AssetRow extends StatelessWidget {
         }),
       ),
     );
+  }
+}
+
+/// سحب للتحديث: يعيد جلب اللوحة عبر نفس المزود (حدود المصدر وتراجع 429 داخله)، ويبقي آخر قيمة عند الفشل.
+Future<void> _refreshBoard(WidgetRef ref) async {
+  ref.invalidate(priceBoardProvider);
+  try {
+    await ref.read(priceBoardProvider.future);
+  } catch (_) {
+    // الخطأ يظهر في حالة الشاشة نفسها.
   }
 }
