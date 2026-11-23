@@ -186,6 +186,19 @@ class _Reconciler {
 
   /// أكياس خسر تعديلها المحلي أمام الخادم: أي بيع محلي لم يُرفع بعد عليها يُتراجع عنه (لا عدّ مزدوج).
   final Set<String> lostBags = {};
+
+  /// أكياس عليها بيع محلي لم يصل الخادم بعد (لا لقطة له ولا صف بعدُ على الخادم).
+  Set<String>? _pendingSaleBags;
+  Set<String> pendingSaleBags(_Table sales) {
+    return _pendingSaleBags ??= () {
+      final remoteSales = snap.rows['sales'] ?? const <String, RemoteRow>{};
+      final state = engine._stateRows(sales);
+      return {
+        for (final e in engine._localRows(sales).entries)
+          if (!state.containsKey(e.key) && !remoteSales.containsKey(e.key)) '${e.value['bag_id']}',
+      };
+    }();
+  }
 }
 
 /// مزامنة المحلي أولًا مع الخادم لمالك مسجَّل واحد، بلا أي مقارنة ساعات.
@@ -578,7 +591,9 @@ class SyncEngine {
             rc.planned.add(_Planned(PushOp(t.name, PushOpKind.insert, id, row: pushRow(l)), lc));
           } else {
             final rcn = _canonRemote(t, id, r);
-            if (rcn == lc) {
+            final saleAmbiguous =
+                t.name == 'bags' && rc.pendingSaleBags(_tables.firstWhere((x) => x.name == 'sales')).contains(id);
+            if (rcn == lc && !saleAmbiguous) {
               _link(t, id, lc, r.rev); // نفس المحتوى: رفع سابق ثبت وضاع ردّه، أو جهاز آخر زامنه
             } else if (!t.mutable) {
               _saveConflict(t, id, 'snapshot-differs', l, r);
@@ -600,7 +615,11 @@ class SyncEngine {
               }
             } else {
               final rcn = _canonRemote(t, id, r);
-              if (rcn == lc) {
+              // تطابق المحتوى يعني «رفعنا نحن وضاع الرد» فقط إن لم يبقَ بيع محلي معلّق على هذا الكيس؛
+              // وإلا قد يكون جهاز آخر باع بالقدر نفسه فتتطابق الأوزان صدفة ويُعدّ البيعان على كيس نقص مرة واحدة.
+              final sameButSaleAmbiguous =
+                  t.name == 'bags' && dirty && rc.pendingSaleBags(_tables.firstWhere((x) => x.name == 'sales')).contains(id);
+              if (rcn == lc && !sameButSaleAmbiguous) {
                 _link(t, id, lc, r.rev);
               } else if (!t.mutable) {
                 _saveConflict(t, id, 'snapshot-differs', l, r);
