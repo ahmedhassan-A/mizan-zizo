@@ -117,8 +117,8 @@ class SyncConflictsScreen extends ConsumerWidget {
       ..invalidate(alertRulesProvider);
   }
 
-  /// يشغّل كتابة محلية؛ لو فشلت: رسالة صريحة بلا تفاصيل خام، والمحلي كما هو (الكتابة معاملة)،
-  /// ولا مزامنة تلقائية ولا نجاح كاذب. يرجع true عند النجاح فقط.
+  /// يشغّل كتابة محلية؛ لو فشلت: رسالة ثابتة بلا تفاصيل خام ولا ادّعاء بنتيجة غير مُتحقَّق منها
+  /// (التراجع عن المعاملة لم يُتحقَّق منه هنا)، ولا مزامنة تلقائية ولا نجاح كاذب. يرجع true عند النجاح فقط.
   bool _guard(BuildContext context, void Function() write) {
     try {
       write();
@@ -126,7 +126,7 @@ class SyncConflictsScreen extends ConsumerWidget {
     } catch (_) {
       if (context.mounted) {
         ScaffoldMessenger.maybeOf(context)?.showSnackBar(const SnackBar(
-          content: Text('مقدرناش نحفظ الإجراء ده. بياناتك زي ما هي، جرّب تاني.'),
+          content: Text('مقدرناش نكمّل الإجراء ده. راجع حالة التعارض وجرّب تاني.'),
         ));
       }
       return false;
@@ -180,6 +180,7 @@ class SyncConflictsScreen extends ConsumerWidget {
             '${dup ? '\n\nتنبيه: فيه بيع تاني متسجل بنفس الكيس والجرامات والإجمالي والتاريخ. ممكن يكون نفس البيع اتدخل مرتين. سجّله بس لو ده بيع تاني فعلي.' : ''}';
         final ok = await _confirm(context, dup ? 'ده بيع تاني فعلي؟' : 'تسجّل البيع ده؟', body, dup ? 'أيوه، بيع تاني فعلي' : 'سجّله');
         if (!ok) return;
+        if (!context.mounted) return;
         if (!_guard(context, () => SyncEngine.recordRolledBackSale(db.connection, owner, c.id, confirmDistinct: dup))) return;
         _refresh(ref);
         ref.read(syncProvider.notifier).syncNow();
@@ -205,6 +206,7 @@ class SyncConflictsScreen extends ConsumerWidget {
     );
     if (!ok) return;
     final db = await ref.read(portfolioDbProvider.future);
+    if (!context.mounted) return;
     if (!_guard(context, () => SyncEngine.declareSaleDuplicate(db.connection, owner, c.id))) return;
     _refresh(ref);
   }
@@ -298,6 +300,7 @@ class SyncConflictsScreen extends ConsumerWidget {
                                 key: Key('review-${c.id}'),
                                 onPressed: () async {
                                   final db = await ref.read(portfolioDbProvider.future);
+                                  if (!context.mounted) return;
                                   if (!_guard(context, () => SyncEngine.markConflictReviewed(db.connection, owner, c.id))) return;
                                   _refresh(ref);
                                 },
@@ -311,6 +314,7 @@ class SyncConflictsScreen extends ConsumerWidget {
                                 key: Key('restore-${c.id}'),
                                 onPressed: () async {
                                   final db = await ref.read(portfolioDbProvider.future);
+                                  if (!context.mounted) return;
                                   if (!_guard(context, () => SyncEngine.restoreLocalVersion(db.connection, owner, c.id))) return;
                                   _refresh(ref);
                                   ref.read(syncProvider.notifier).syncNow();
@@ -321,6 +325,7 @@ class SyncConflictsScreen extends ConsumerWidget {
                               key: Key('review-${c.id}'),
                               onPressed: () async {
                                 final db = await ref.read(portfolioDbProvider.future);
+                                if (!context.mounted) return;
                                 if (!_guard(context, () => SyncEngine.markConflictReviewed(db.connection, owner, c.id))) return;
                                 _refresh(ref);
                               },

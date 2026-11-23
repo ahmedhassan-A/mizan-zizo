@@ -237,7 +237,7 @@ void main() {
       await t.tap(find.text('سجّله'));
       await t.pumpAndSettle();
       expect(t.takeException(), isNull, reason: 'لا استثناء غير ملتقَط');
-      expect(find.textContaining('مقدرناش'), findsOneWidget);
+      expect(find.textContaining('مقدرناش نكمّل'), findsOneWidget);
       expect(db.loadSales(), isEmpty);
       expect(db.loadAll().firstWhere((b) => b.id == 'b2').weightGrams, Decimal.parse('7'));
       expect(find.byKey(Key('unresolved-label-${sale.id}')), findsOneWidget);
@@ -253,7 +253,7 @@ void main() {
       await t.tap(find.byKey(Key('review-${sale.id}')));
       await t.pumpAndSettle();
       expect(t.takeException(), isNull);
-      expect(find.textContaining('مقدرناش'), findsOneWidget);
+      expect(find.textContaining('مقدرناش نكمّل'), findsOneWidget);
       expect(SyncEngine.listConflicts(db.connection, owner).firstWhere((c) => c.id == sale.id).seen, isFalse);
       db.close();
     });
@@ -267,8 +267,24 @@ void main() {
       await t.tap(find.byKey(Key('restore-${c.id}')));
       await t.pumpAndSettle();
       expect(t.takeException(), isNull);
-      expect(find.textContaining('مقدرناش'), findsOneWidget);
+      expect(find.textContaining('مقدرناش نكمّل'), findsOneWidget);
       expect(db.loadAll().firstWhere((b) => b.id == c.rowId).weightGrams, before);
+      db.close();
+    });
+
+    testWidgets('«ده مكرر» يفشل: رسالة، ولا يُحسم', (t) async {
+      final db = await t.runAsync(seeded) as PortfolioDb;
+      await pump(t, db);
+      final sale = SyncEngine.listConflicts(db.connection, owner).firstWhere((c) => c.table == 'sales');
+      db.connection.execute("CREATE TRIGGER fail_dup BEFORE UPDATE ON sync_conflicts BEGIN SELECT RAISE(ABORT, 'disk'); END");
+      await t.tap(find.byKey(Key('declare-dup-${sale.id}')));
+      await t.pumpAndSettle();
+      await t.tap(find.text('أيوه، مكرر'));
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+      expect(find.textContaining('مقدرناش نكمّل'), findsOneWidget);
+      expect(SyncEngine.listConflicts(db.connection, owner).firstWhere((c) => c.id == sale.id).resolution, isNull);
+      expect(find.byKey(Key('unresolved-label-${sale.id}')), findsOneWidget);
       db.close();
     });
   });

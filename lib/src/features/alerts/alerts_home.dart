@@ -240,43 +240,68 @@ class _RuleRow extends ConsumerWidget {
     Decimal? parse(String v) => isPct
         ? parseGreaterThanZero(v, max: Decimal.fromInt(50), maxScale: 2)
         : parseGreaterThanZero(v, maxScale: 2);
-    final value = await showDialog<Decimal>(
+    final messenger = ScaffoldMessenger.of(context);
+    var dupFound = false;
+    String? failure;
+    var busy = false;
+    await showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(isPct ? 'تعديل نسبة الحركة' : 'تعديل الحد'),
-        content: Form(
-          key: key,
-          child: TextFormField(
-            controller: ctrl,
-            autofocus: true,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: InputDecoration(labelText: isPct ? 'نسبة الحركة % (حتى 50)' : 'الحد بالجنيه'),
-            validator: (v) => parse(v ?? '') == null ? (isPct ? 'النسبة مش مظبوطة' : 'الحد مش مظبوط') : null,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) => AlertDialog(
+          title: Text(isPct ? 'تعديل نسبة الحركة' : 'تعديل الحد'),
+          content: Form(
+            key: key,
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              TextFormField(
+                controller: ctrl,
+                autofocus: true,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: InputDecoration(labelText: isPct ? 'نسبة الحركة % (حتى 50)' : 'الحد بالجنيه'),
+                validator: (v) => parse(v ?? '') == null ? (isPct ? 'النسبة مش مظبوطة' : 'الحد مش مظبوط') : null,
+              ),
+              if (failure != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(failure!, key: const Key('save-error'), style: TextStyle(color: Theme.of(ctx).colorScheme.error)),
+                ),
+            ]),
           ),
+          actions: [
+            TextButton(onPressed: busy ? null : () => Navigator.of(ctx).pop(), child: const Text('إلغاء')),
+            FilledButton(
+              onPressed: busy
+                  ? null
+                  : () async {
+                      if (!key.currentState!.validate()) return;
+                      final value = parse(ctrl.text)!;
+                      if (value == current) {
+                        Navigator.of(ctx).pop();
+                        return;
+                      }
+                      setS(() {
+                        busy = true;
+                        failure = null;
+                      });
+                      try {
+                        final dup = await ref.read(alertRulesProvider.notifier).updateLimit(rule.id, value);
+                        dupFound = dup != null;
+                        if (ctx.mounted) Navigator.of(ctx).pop();
+                      } catch (_) {
+                        if (!ctx.mounted) return;
+                        setS(() {
+                          busy = false;
+                          failure = 'مقدرناش نحفظ الحد الجديد. راجع الحد الحالي وحاول تاني.';
+                        });
+                      }
+                    },
+              child: const Text('حفظ'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('إلغاء')),
-          FilledButton(
-            onPressed: () {
-              if (!key.currentState!.validate()) return;
-              Navigator.of(ctx).pop(parse(ctrl.text));
-            },
-            child: const Text('حفظ'),
-          ),
-        ],
       ),
     );
-    if (value == null || value == current || !context.mounted) return;
-    final messenger = ScaffoldMessenger.of(context);
-    AlertRule? dup;
-    try {
-      dup = await ref.read(alertRulesProvider.notifier).updateLimit(rule.id, value);
-    } catch (_) {
-      messenger.showSnackBar(const SnackBar(content: Text('مقدرناش نحفظ الحد الجديد، والقديم لسه شغال. حاول تاني.')));
-      return;
-    }
-    if (dup != null && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('عندك تنبيه زيه شغال بالفعل')));
+    if (dupFound) {
+      messenger.showSnackBar(const SnackBar(content: Text('عندك تنبيه زيه شغال بالفعل')));
     }
   }
 }

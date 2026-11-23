@@ -224,8 +224,16 @@ void main() {
     await t.enterText(find.byType(TextFormField), '6000');
     await t.tap(find.text('حفظ'));
     await t.pumpAndSettle();
-    expect(find.textContaining('مقدرناش نحفظ الحد الجديد'), findsOneWidget);
+    expect(find.byKey(const Key('save-error')), findsOneWidget);
+    expect(find.byType(TextFormField), findsOneWidget, reason: 'الحوار مفتوح');
+    expect(find.text('6000'), findsOneWidget, reason: 'القيمة المكتوبة محفوظة في الحقل');
     expect(db.loadRules().single.thresholdEgp, Decimal.parse('5000'));
     expect(t.takeException(), isNull);
+    db.connection.execute('DROP TRIGGER f_ins');
+    db.connection.execute('DROP TRIGGER f_upd');
+    await t.tap(find.text('حفظ'));
+    await t.pumpAndSettle();
+    expect(find.byType(TextFormField), findsNothing, reason: 'الحوار يُقفل بعد نجاح إعادة المحاولة');
+    expect(db.loadRules().single.thresholdEgp, Decimal.parse('6000'));
   });
 }
