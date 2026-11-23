@@ -1,10 +1,13 @@
 import 'dart:typed_data';
 
+import 'package:decimal/decimal.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../core/format/numfmt.dart';
+import '../../core/assets/catalog.dart';
 import '../../core/clock.dart';
 import '../../data/settings.dart';
 import '../../pricing/models.dart';
@@ -16,11 +19,16 @@ import '../zakat/zakat_share.dart' show captureCardPng;
 const kPriceShareDisclaimer = 'تقديري وللاسترشاد. مش سعر محل بعينه.';
 
 /// سطر المصدر المكتوب على البطاقة نفسها حتى لا تُقرأ كعرض صائغ حين تنفصل عن التطبيق.
-String priceShareProvenance(SourceStamp s) => switch (s) {
+String priceShareProvenance(SourceStamp s, {bool currency = false}) => currency && s != SourceStamp.demo
+    ? 'سعر صرف مرجعي، مش سعر بنك ولا مكتب صرافة بعينه.'
+    : switch (s) {
       SourceStamp.global => 'محسوب من السعر العالمي × سعر الدولار، مش عرض صائغ ولا سعر عملية فعلية.',
       SourceStamp.local => 'سعر سوق محلي تقديري، مش مرخص رسميًّا ومش عرض صائغ بعينه.',
       SourceStamp.demo => 'بيانات تجريبية، مش أسعار حقيقية.',
     };
+
+/// الرقم الكبير: «لو هتبيع كسر» للمعادن، وإلا السعر الخام (العملات). null = لا شيء يُشارَك.
+Decimal? priceShareHeadline(AssetQuote q) => q.sellEgp ?? q.rawEgp ?? q.rawEgpPerGram;
 
 /// القِدم الفعلي وقت الرسم: الأسوأ بين ما اشتُقّ مع السعر والعمر الحقيقي لـ capturedAt الآن،
 /// فلا تدّعي البطاقة حداثة وعمر البيانات تجاوز الحد.
@@ -39,10 +47,11 @@ List<String> priceShareLines(AssetQuote q, MizanFormat format, DateTime date, {S
   return [
     if (hide)
       'السعر قديم ومش محدّث، فمفيش رقم معروض'
-    else ...[
+    else if (q.sellEgp != null && q.buyEgp != null) ...[
       'لو هتبيع كسر (تقدير): ${format.egp(q.sellEgp!)}',
       'لو هتشتري (تقدير): ${format.egp(q.buyEgp!)}',
-    ],
+    ] else if (priceShareHeadline(q) != null)
+      'السعر: ${format.egp(priceShareHeadline(q)!, decimals: q.asset.displayDecimals)}',
     'آخر تحديث: $d',
   ];
 }
@@ -94,7 +103,7 @@ class PriceShareCard extends StatelessWidget {
                   Text(quote.asset.nameAr, style: TextStyle(color: p.muted, fontSize: MizanType.s16)),
                   const SizedBox(height: MizanSpacing.x2),
                   if (!hide)
-                    Text(format.egp(quote.sellEgp!),
+                    Text(format.egp(priceShareHeadline(quote)!, decimals: quote.sellEgp != null ? 0 : quote.asset.displayDecimals),
                         textDirection: TextDirection.ltr,
                         style: TextStyle(color: p.text, fontSize: 44, fontWeight: FontWeight.w600)),
                   const SizedBox(height: MizanSpacing.x2),
@@ -109,7 +118,7 @@ class PriceShareCard extends StatelessWidget {
                   StampBadge(
                       stamp: quote.stamp, stale: stale, capturedAt: quote.capturedAt, fxAsOf: quote.fxAsOf, onTap: () {}),
                   const SizedBox(height: MizanSpacing.x2),
-                  Text(priceShareProvenance(quote.stamp),
+                  Text(priceShareProvenance(quote.stamp, currency: quote.asset.kind == AssetKind.currency),
                       style: TextStyle(color: p.muted, fontSize: MizanType.s12, height: 1.5)),
                   const SizedBox(height: MizanSpacing.x1),
                   Text(kPriceShareDisclaimer,

@@ -1,5 +1,4 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/assets/catalog.dart';
@@ -7,7 +6,9 @@ import '../../data/pricing_service.dart';
 import '../../data/settings.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
+import '../alerts/alerts_home.dart';
 import '../widgets/mizan_widgets.dart';
+import 'price_share.dart';
 
 /// صفحة الأصل (7.2).
 class AssetScreen extends ConsumerWidget {
@@ -25,6 +26,14 @@ class AssetScreen extends ConsumerWidget {
       appBar: AppBar(
         backgroundColor: p.bg.withValues(alpha: 0.9),
         title: Text(kAssetByCode[code]?.nameAr ?? code),
+        actions: [
+          if (board.value?[code] != null && priceShareHeadline(board.value![code]!) != null)
+            IconButton(
+              tooltip: 'شارك السعر كصورة',
+              icon: const Icon(Icons.share_outlined),
+              onPressed: () => showPriceShareSheet(context, board.value![code]!),
+            ),
+        ],
       ),
       body: board.when(
         loading: () => const Center(child: CircularProgressIndicator()),
@@ -85,16 +94,20 @@ class AssetScreen extends ConsumerWidget {
               const SizedBox(height: MizanSpacing.x4),
               StampBadge(stamp: q.stamp, stale: q.stale, capturedAt: q.capturedAt, fxAsOf: q.fxAsOf),
               const SizedBox(height: MizanSpacing.x4),
-              FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: p.gold,
-                  foregroundColor: p.onGold,
-                  minimumSize: const Size(0, 44),
-                ),
-                onPressed: () => context.go('/alerts'),
-                icon: const Icon(Icons.notifications_outlined, size: 20),
-                label: const Text('اعمل تنبيه'),
-              ),
+              if (q.asset.isMetal)
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: p.gold,
+                    foregroundColor: p.onGold,
+                    minimumSize: const Size(0, 48),
+                  ),
+                  onPressed: () => showAddAlertSheet(context, presetAsset: code),
+                  icon: const Icon(Icons.notifications_outlined, size: 20),
+                  label: const Text('اعمل تنبيه'),
+                )
+              else
+                Text('التنبيهات متاحة للذهب والفضة بس.',
+                    style: TextStyle(color: p.muted, fontSize: MizanType.s12)),
             ],
           );
         },
