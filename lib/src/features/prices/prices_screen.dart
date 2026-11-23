@@ -66,7 +66,7 @@ class _PricesScreenState extends ConsumerState<PricesScreen> {
                 backgroundColor: WidgetStateProperty.resolveWith(
                     (st) => st.contains(WidgetState.selected) ? p.gold : p.surface),
                 foregroundColor: WidgetStateProperty.resolveWith((st) =>
-                    st.contains(WidgetState.selected) ? const Color(0xFF17140E) : p.text),
+                    st.contains(WidgetState.selected) ? p.onGold : p.text),
               ),
             ),
             const SizedBox(height: MizanSpacing.x3),

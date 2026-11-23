@@ -68,7 +68,7 @@ class _LoginGate extends ConsumerWidget {
                 FilledButton(
                   style: FilledButton.styleFrom(
                     backgroundColor: p.gold,
-                    foregroundColor: const Color(0xFF17140E),
+                    foregroundColor: p.onGold,
                     minimumSize: const Size(double.infinity, 44),
                   ),
                   onPressed: () => context.push('/login'),

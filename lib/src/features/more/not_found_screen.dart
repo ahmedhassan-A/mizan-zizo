@@ -19,7 +19,7 @@ class NotFoundScreen extends StatelessWidget {
             Text('الصفحة دي مش موجودة', style: TextStyle(color: p.text, fontSize: 18, fontWeight: FontWeight.w600)),
             const SizedBox(height: MizanSpacing.x3),
             FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: p.gold, foregroundColor: const Color(0xFF17140E)),
+              style: FilledButton.styleFrom(backgroundColor: p.gold, foregroundColor: p.onGold),
               onPressed: () => context.go('/'),
               child: const Text('ارجع للرئيسية'),
             ),

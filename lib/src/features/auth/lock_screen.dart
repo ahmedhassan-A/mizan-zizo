@@ -127,7 +127,7 @@ class _LockScreenState extends ConsumerState<LockScreen> {
                       width: double.infinity,
                       height: 56,
                       child: FilledButton.icon(
-                        style: FilledButton.styleFrom(backgroundColor: p.gold, foregroundColor: const Color(0xFF17140E)),
+                        style: FilledButton.styleFrom(backgroundColor: p.gold, foregroundColor: p.onGold),
                         onPressed: _tryBiometrics,
                         icon: const Icon(Icons.fingerprint, size: 28),
                         label: const Text('افتح بالبصمة', style: TextStyle(fontSize: MizanType.s16)),

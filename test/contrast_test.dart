@@ -28,28 +28,18 @@ void main() {
       'warn': p.warn,
       'info': p.info,
     };
-    test('contrast ${t.key}: no NEW pair below AA beyond the documented known gaps', () {
-      final fails = <String>{};
+    test('contrast ${t.key}: every text token reaches AA (4.5:1) on every surface', () {
+      final fails = <String>[];
       for (final f in fgs.entries) {
         for (final b in bgs.entries) {
-          if (ratio(f.value, b.value) < 4.5) fails.add('${f.key}/${b.key}');
+          final r = ratio(f.value, b.value);
+          if (r < 4.5) fails.add('${f.key}/${b.key}: ${r.toStringAsFixed(2)}');
         }
       }
-      // فجوات معروفة وموثقة في docs/GAP-AUDIT.md (لم تُعدَّل الألوان: قرار تصميم).
-      // الغامق: النص الباهت faint فقط. الفاتح: faint وgold وwarn وup وبعض silver/info/down.
-      final known = t.key == 'dark'
-          ? {'faint/bg', 'faint/surface', 'faint/surface2'}
-          : {
-              'faint/bg', 'faint/surface', 'faint/surface2',
-              'gold/bg', 'gold/surface', 'gold/surface2',
-              'silver/bg', 'silver/surface2',
-              'up/bg', 'up/surface', 'up/surface2',
-              'down/surface2',
-              'warn/bg', 'warn/surface', 'warn/surface2',
-              'info/bg', 'info/surface2',
-            };
-      expect(fails.difference(known), isEmpty, reason: 'new contrast failures: ${fails.difference(known)}');
-      expect(known.difference(fails), isEmpty, reason: 'a known gap is fixed: shrink the known list: ${known.difference(fails)}');
+      expect(fails, isEmpty);
+    });
+    test('contrast ${t.key}: text on the gold fill (filled buttons, selected segments)', () {
+      expect(ratio(p.onGold, p.gold), greaterThanOrEqualTo(4.5));
     });
   }
 }

@@ -77,7 +77,7 @@ class _AlertsHomeState extends ConsumerState<AlertsHome> {
               onSelectionChanged: (s) => setState(() => _tab = s.first),
             );
             final add = FilledButton.icon(
-              style: FilledButton.styleFrom(backgroundColor: p.gold, foregroundColor: const Color(0xFF17140E)),
+              style: FilledButton.styleFrom(backgroundColor: p.gold, foregroundColor: p.onGold),
               onPressed: () => showAddAlertSheet(context),
               icon: const Icon(Icons.add, size: 18),
               label: const Text('تنبيه جديد'),
@@ -479,7 +479,7 @@ class _AddAlertSheetState extends ConsumerState<_AddAlertSheet> {
               FilledButton(
                 style: FilledButton.styleFrom(
                   backgroundColor: p.gold,
-                  foregroundColor: const Color(0xFF17140E),
+                  foregroundColor: p.onGold,
                   minimumSize: const Size(0, 44),
                 ),
                 onPressed: _saving ? null : () => _save(tradeable),

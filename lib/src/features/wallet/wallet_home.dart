@@ -125,7 +125,7 @@ class _WalletBodyState extends ConsumerState<_WalletBody> {
           const SizedBox(height: 16),
           Center(
             child: FilledButton.icon(
-              style: FilledButton.styleFrom(backgroundColor: p.gold, foregroundColor: const Color(0xFF17140E)),
+              style: FilledButton.styleFrom(backgroundColor: p.gold, foregroundColor: p.onGold),
               onPressed: () => showAddBagSheet(context),
               icon: const Icon(Icons.add, size: 20),
               label: const Text('أضف أول قطعة'),
@@ -332,7 +332,7 @@ class _WalletBodyState extends ConsumerState<_WalletBody> {
         const SizedBox(height: MizanSpacing.x3),
         Center(
           child: FilledButton.icon(
-            style: FilledButton.styleFrom(backgroundColor: p.gold, foregroundColor: const Color(0xFF17140E)),
+            style: FilledButton.styleFrom(backgroundColor: p.gold, foregroundColor: p.onGold),
             onPressed: () => showAddBagSheet(context),
             icon: const Icon(Icons.add, size: 20),
             label: const Text('أضف قطعة'),
@@ -451,7 +451,7 @@ class _HoldingRow extends ConsumerWidget {
               if (bag.note.isNotEmpty) _detailRow(p, 'ملاحظة', bag.note),
               const SizedBox(height: MizanSpacing.x3),
               FilledButton.icon(
-                style: FilledButton.styleFrom(backgroundColor: p.gold, foregroundColor: const Color(0xFF17140E)),
+                style: FilledButton.styleFrom(backgroundColor: p.gold, foregroundColor: p.onGold),
                 onPressed: () {
                   Navigator.of(ctx).pop();
                   showAddBagSheet(context, existing: bag);
@@ -664,7 +664,7 @@ class _AddBagSheetState extends ConsumerState<_AddBagSheet> {
               FilledButton(
                 style: FilledButton.styleFrom(
                   backgroundColor: p.gold,
-                  foregroundColor: const Color(0xFF17140E),
+                  foregroundColor: p.onGold,
                   minimumSize: const Size(0, 44),
                 ),
                 onPressed: _saving ? null : _save,

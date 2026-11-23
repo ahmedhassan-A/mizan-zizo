@@ -166,7 +166,7 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
                         width: double.infinity,
                         child: FilledButton.icon(
                           style: FilledButton.styleFrom(
-                              backgroundColor: p.gold, foregroundColor: const Color(0xFF17140E)),
+                              backgroundColor: p.gold, foregroundColor: p.onGold),
                           onPressed: () => showDialog<void>(
                             context: context,
                             builder: (c) => AlertDialog(
@@ -240,7 +240,7 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
                         width: double.infinity,
                         child: FilledButton(
                           style: FilledButton.styleFrom(
-                              backgroundColor: p.gold, foregroundColor: const Color(0xFF17140E)),
+                              backgroundColor: p.gold, foregroundColor: p.onGold),
                           onPressed: (_start == null || _end == null || _loading) ? null : _compare,
                           child: Text(_loading ? 'بندور في السجل...' : 'قارن'),
                         ),

@@ -296,7 +296,7 @@ class _QuickAction extends StatelessWidget {
                       color: primary ? p.gold : p.surface,
                       border: primary ? null : Border.all(color: p.hairline),
                     ),
-                    child: Icon(icon, size: 24, color: primary ? const Color(0xFF17140E) : p.gold),
+                    child: Icon(icon, size: 24, color: primary ? p.onGold : p.gold),
                   ),
                   const SizedBox(height: MizanSpacing.x1),
                   Text(label, style: TextStyle(color: p.muted, fontSize: MizanType.s12)),

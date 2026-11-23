@@ -205,7 +205,7 @@ class _GoalSheetState extends ConsumerState<_GoalSheet> {
               width: double.infinity,
               child: FilledButton(
                 style: FilledButton.styleFrom(
-                    backgroundColor: p.gold, foregroundColor: const Color(0xFF17140E)),
+                    backgroundColor: p.gold, foregroundColor: p.onGold),
                 onPressed: _saving ? null : _save,
                 child: Text(_saving ? 'بيحفظ…' : 'احفظ الهدف'),
               ),
@@ -421,7 +421,7 @@ class _SaleSheetState extends ConsumerState<_SaleSheet> {
               width: double.infinity,
               child: FilledButton(
                 style: FilledButton.styleFrom(
-                    backgroundColor: p.gold, foregroundColor: const Color(0xFF17140E)),
+                    backgroundColor: p.gold, foregroundColor: p.onGold),
                 onPressed: _saving ? null : _save,
                 child: Text(_saving ? 'بيسجل…' : 'سجّل البيع'),
               ),

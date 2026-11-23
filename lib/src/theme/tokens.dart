@@ -20,6 +20,7 @@ class MizanPalette {
     required this.warn,
     required this.info,
     required this.navGold,
+    required this.onGold,
   });
 
   final Color bg;
@@ -39,6 +40,9 @@ class MizanPalette {
   final Color info;
   final Color navGold;
 
+  /// لون النص/الأيقونة فوق خلفية الذهب (أزرار ممتلئة): داكن في الغامق، أبيض في الفاتح لأن الذهب الفاتح أُغمق للتباين.
+  final Color onGold;
+
   /// الثيم الغامق (الافتراضي) — الفصل 5.3.
   static const dark = MizanPalette._(
     bg: Color(0xFF0A0C0F),
@@ -47,7 +51,7 @@ class MizanPalette {
     hairline: Color(0x14FFFFFF), // أبيض 8%
     text: Color(0xFFF2EFE8),
     muted: Color(0xFF9A9588),
-    faint: Color(0xFF6B675D),
+    faint: Color(0xFF88857D),
     gold: Color(0xFFD9B25E),
     goldBright: Color(0xFFF0CE7A),
     goldDeep: Color(0xFF8F6F2A),
@@ -57,6 +61,7 @@ class MizanPalette {
     warn: Color(0xFFF5A524),
     info: Color(0xFF6EA8FF),
     navGold: Color(0xFFF0CE7A),
+    onGold: Color(0xFF17140E),
   );
 
   /// الثيم الفاتح — الفصل 5.3.
@@ -67,16 +72,17 @@ class MizanPalette {
     hairline: Color(0x1A2B2416), // أسود دافئ 10%
     text: Color(0xFF17140E),
     muted: Color(0xFF6F6A5C),
-    faint: Color(0xFF9A9588),
-    gold: Color(0xFFA87B1F),
+    faint: Color(0xFF6D6A61),
+    gold: Color(0xFF896419),
     goldBright: Color(0xFFC9981F),
     goldDeep: Color(0xFF6F5112),
-    silver: Color(0xFF6B7682),
-    up: Color(0xFF118A5B),
-    down: Color(0xFFC93C3C),
-    warn: Color(0xFFB57907),
-    info: Color(0xFF2F6BDE),
+    silver: Color(0xFF616B76),
+    up: Color(0xFF0F7950),
+    down: Color(0xFFC03939),
+    warn: Color(0xFF906006),
+    info: Color(0xFF2C65D2),
     navGold: Color(0xFFF0CE7A),
+    onGold: Color(0xFFFFFFFF),
   );
 }
 

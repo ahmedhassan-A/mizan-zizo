@@ -206,7 +206,7 @@ class _ZakatShareSheetState extends ConsumerState<_ZakatShareSheet> {
               width: double.infinity,
               child: FilledButton.icon(
                 style: FilledButton.styleFrom(
-                    backgroundColor: p.gold, foregroundColor: const Color(0xFF17140E)),
+                    backgroundColor: p.gold, foregroundColor: p.onGold),
                 onPressed: _sharing ? null : _share,
                 icon: const Icon(Icons.share_outlined, size: 18),
                 label: Text(_sharing ? 'بيترسم…' : 'شارك البطاقة'),

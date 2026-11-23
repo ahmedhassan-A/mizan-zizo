@@ -88,7 +88,7 @@ class AssetScreen extends ConsumerWidget {
               FilledButton.icon(
                 style: FilledButton.styleFrom(
                   backgroundColor: p.gold,
-                  foregroundColor: const Color(0xFF17140E),
+                  foregroundColor: p.onGold,
                   minimumSize: const Size(0, 44),
                 ),
                 onPressed: () => context.go('/alerts'),

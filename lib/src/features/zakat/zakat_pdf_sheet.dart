@@ -158,7 +158,7 @@ class _ZakatPdfSheetState extends ConsumerState<_ZakatPdfSheet> {
               width: double.infinity,
               child: FilledButton.icon(
                 style: FilledButton.styleFrom(
-                    backgroundColor: p.gold, foregroundColor: const Color(0xFF17140E)),
+                    backgroundColor: p.gold, foregroundColor: p.onGold),
                 onPressed: _busy ? null : () => _export(data),
                 icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
                 label: Text(_busy ? 'بيتولّد…' : (_error == null ? 'احفظ أو شارك PDF' : 'حاول تاني')),
