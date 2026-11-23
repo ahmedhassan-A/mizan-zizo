@@ -12,6 +12,7 @@ class SettingsState {
     this.themeMode = MizanThemeMode.dark,
     this.numerals = MizanNumerals.latn,
     this.hideAmounts = false,
+    this.weeklySummary = false,
   });
 
   final MizanThemeMode themeMode;
@@ -20,11 +21,16 @@ class SettingsState {
   /// إخفاء الأرقام الحساسة (19.5): وضع «إخفاء سريع» مستقل يستبدل المبالغ بنقاط.
   final bool hideAmounts;
 
-  SettingsState copyWith({MizanThemeMode? themeMode, MizanNumerals? numerals, bool? hideAmounts}) =>
+  /// بطاقة الملخص الأسبوعي داخل التطبيق (19.6): معطلة افتراضيًّا، وتفعيلها اختيار المستخدم.
+  final bool weeklySummary;
+
+  SettingsState copyWith(
+          {MizanThemeMode? themeMode, MizanNumerals? numerals, bool? hideAmounts, bool? weeklySummary}) =>
       SettingsState(
         themeMode: themeMode ?? this.themeMode,
         numerals: numerals ?? this.numerals,
         hideAmounts: hideAmounts ?? this.hideAmounts,
+        weeklySummary: weeklySummary ?? this.weeklySummary,
       );
 }
 
@@ -32,6 +38,7 @@ class SettingsController extends Notifier<SettingsState> {
   static const _kTheme = 'settings.theme';
   static const _kNumerals = 'settings.numerals';
   static const _kHideAmounts = 'settings.hideAmounts';
+  static const _kWeekly = 'settings.weeklySummary';
 
   @override
   SettingsState build() {
@@ -47,6 +54,7 @@ class SettingsController extends Notifier<SettingsState> {
       themeMode: MizanThemeMode.values.asNameMap()[t] ?? MizanThemeMode.dark,
       numerals: n == 'arab' ? MizanNumerals.arab : MizanNumerals.latn,
       hideAmounts: prefs.getBool(_kHideAmounts) ?? false,
+      weeklySummary: prefs.getBool(_kWeekly) ?? false,
     );
   }
 
@@ -60,6 +68,12 @@ class SettingsController extends Notifier<SettingsState> {
     state = state.copyWith(hideAmounts: hide);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_kHideAmounts, hide);
+  }
+
+  Future<void> setWeeklySummary(bool on) async {
+    state = state.copyWith(weeklySummary: on);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_kWeekly, on);
   }
 
   Future<void> setNumerals(MizanNumerals numerals) async {

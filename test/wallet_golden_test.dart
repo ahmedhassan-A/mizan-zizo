@@ -40,7 +40,7 @@ Future<void> _fonts() async {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  SharedPreferences.setMockInitialValues(<String, Object>{});
+  SharedPreferences.setMockInitialValues(<String, Object>{'settings.weeklySummary': true});
   setUp(() async => _fonts());
 
   testWidgets('wallet', (tester) async {

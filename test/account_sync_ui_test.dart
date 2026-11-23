@@ -143,6 +143,7 @@ void main() {
     await t.tap(find.text('ابعت رابط الاسترجاع'));
     await t.pump();
     expect(find.text('اكتب إيميل صحيح.'), findsOneWidget);
+    expect(t.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus, isTrue);
     expect(gw.resets, isEmpty);
     await t.enterText(find.byType(TextField), 'a@example.invalid');
     await t.tap(find.text('ابعت رابط الاسترجاع'));
@@ -172,11 +173,14 @@ void main() {
     await t.tap(find.byKey(const Key('reset-save')));
     await t.pumpAndSettle();
     expect(find.textContaining('٨ حروف'), findsOneWidget);
+    expect(t.widget<TextField>(find.byKey(const Key('reset-new-password'))).focusNode!.hasFocus, isTrue);
     await t.enterText(find.byKey(const Key('reset-new-password')), 'new-password-1');
     await t.enterText(find.byKey(const Key('reset-again')), 'other-password');
     await t.tap(find.byKey(const Key('reset-save')));
     await t.pumpAndSettle();
     expect(find.textContaining('مش متطابقتين'), findsOneWidget);
+    expect(t.widget<TextField>(find.byKey(const Key('reset-again'))).focusNode!.hasFocus, isTrue);
+    expect(t.widget<TextField>(find.byKey(const Key('reset-new-password'))).focusNode!.hasFocus, isFalse);
     expect(gw.newPasswordSet, isNull);
     await t.enterText(find.byKey(const Key('reset-again')), 'new-password-1');
     await t.tap(find.byKey(const Key('reset-save')));

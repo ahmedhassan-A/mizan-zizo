@@ -247,6 +247,13 @@ class _LockSection extends ConsumerWidget {
           value: settings.hideAmounts,
           onChanged: (v) => ref.read(settingsProvider.notifier).setHideAmounts(v),
         ),
+        SwitchListTile(
+          title: Text('ملخص أسبوعي في المحفظة', style: TextStyle(color: p.text)),
+          subtitle: Text('بطاقة جوه التطبيق بس، مفيش إشعارات. مطفية لحد ما تفعّلها',
+              style: TextStyle(color: p.faint, fontSize: MizanType.s12)),
+          value: settings.weeklySummary,
+          onChanged: (v) => ref.read(settingsProvider.notifier).setWeeklySummary(v),
+        ),
       ],
     );
   }

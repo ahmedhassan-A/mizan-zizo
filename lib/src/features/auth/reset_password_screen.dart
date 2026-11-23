@@ -19,6 +19,10 @@ class ResetPasswordScreen extends ConsumerStatefulWidget {
 class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
   final _pass = TextEditingController();
   final _again = TextEditingController();
+  final _passFocus = FocusNode();
+  final _againFocus = FocusNode();
+  String? _passError;
+  String? _againError;
   bool _busy = false;
   String? _message;
 
@@ -26,21 +30,35 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
   void dispose() {
     _pass.dispose();
     _again.dispose();
+    _passFocus.dispose();
+    _againFocus.dispose();
     super.dispose();
   }
 
   Future<void> _save() async {
     if (_pass.text.length < 8) {
-      setState(() => _message = 'كلمة السر ٨ حروف على الأقل.');
+      setState(() {
+        _message = null;
+        _passError = 'كلمة السر ٨ حروف على الأقل.';
+        _againError = null;
+      });
+      _passFocus.requestFocus();
       return;
     }
     if (_pass.text != _again.text) {
-      setState(() => _message = 'الكلمتين مش متطابقتين.');
+      setState(() {
+        _message = null;
+        _passError = null;
+        _againError = 'الكلمتين مش متطابقتين.';
+      });
+      _againFocus.requestFocus();
       return;
     }
     setState(() {
       _busy = true;
       _message = null;
+      _passError = null;
+      _againError = null;
     });
     try {
       await ref.read(authProvider.notifier).setNewPassword(_pass.text);
@@ -72,17 +90,25 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                   TextField(
                     key: const Key('reset-new-password'),
                     controller: _pass,
+                    focusNode: _passFocus,
+                    onChanged: (_) {
+                      if (_passError != null) setState(() => _passError = null);
+                    },
                     obscureText: true,
                     textDirection: TextDirection.ltr,
-                    decoration: const InputDecoration(labelText: 'كلمة السر الجديدة'),
+                    decoration: InputDecoration(labelText: 'كلمة السر الجديدة', errorText: _passError, errorStyle: TextStyle(color: p.down)),
                   ),
                   const SizedBox(height: MizanSpacing.x3),
                   TextField(
                     key: const Key('reset-again'),
                     controller: _again,
+                    focusNode: _againFocus,
+                    onChanged: (_) {
+                      if (_againError != null) setState(() => _againError = null);
+                    },
                     obscureText: true,
                     textDirection: TextDirection.ltr,
-                    decoration: const InputDecoration(labelText: 'اكتبها تاني'),
+                    decoration: InputDecoration(labelText: 'اكتبها تاني', errorText: _againError, errorStyle: TextStyle(color: p.down)),
                   ),
                   const SizedBox(height: MizanSpacing.x3),
                   FilledButton(

@@ -50,6 +50,7 @@ class _WeeklySummaryCardState extends ConsumerState<WeeklySummaryCard> {
 
   @override
   Widget build(BuildContext context) {
+    if (!ref.watch(settingsProvider).weeklySummary) return const SizedBox.shrink();
     if (_dismissedThisWeek) return const SizedBox.shrink();
     final dbAsync = ref.watch(portfolioDbProvider);
     final db = dbAsync.value;

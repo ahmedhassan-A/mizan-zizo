@@ -19,6 +19,8 @@ class ForgotPasswordScreen extends ConsumerStatefulWidget {
 
 class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   final _email = TextEditingController();
+  final _emailFocus = FocusNode();
+  String? _emailError;
   bool _busy = false;
   String? _message;
   bool _error = false;
@@ -26,6 +28,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   @override
   void dispose() {
     _email.dispose();
+    _emailFocus.dispose();
     super.dispose();
   }
 
@@ -41,14 +44,16 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     final email = _email.text.trim();
     if (!email.contains('@')) {
       setState(() {
-        _error = true;
-        _message = 'اكتب إيميل صحيح.';
+        _message = null;
+        _emailError = 'اكتب إيميل صحيح.';
       });
+      _emailFocus.requestFocus();
       return;
     }
     setState(() {
       _busy = true;
       _message = null;
+      _emailError = null;
     });
     try {
       await auth.sendReset(email);
@@ -80,9 +85,17 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
           children: [
             TextField(
               controller: _email,
+              focusNode: _emailFocus,
+              onChanged: (_) {
+                if (_emailError != null) setState(() => _emailError = null);
+              },
               keyboardType: TextInputType.emailAddress,
               textDirection: TextDirection.ltr,
-              decoration: const InputDecoration(labelText: 'الإيميل'),
+              decoration: InputDecoration(
+                labelText: 'الإيميل',
+                errorText: _emailError,
+                errorStyle: TextStyle(color: p.down),
+              ),
             ),
             const SizedBox(height: MizanSpacing.x3),
             FilledButton(
