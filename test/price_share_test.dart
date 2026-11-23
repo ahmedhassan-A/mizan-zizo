@@ -89,7 +89,7 @@ void main() {
         await tester.pumpWidget(MaterialApp(
           debugShowCheckedModeBanner: false,
           theme: MizanTheme.dark(),
-          home: Scaffold(body: Center(child: PriceShareCard(quote: _q(lvl), format: f, light: light))),
+          home: Scaffold(body: Center(child: PriceShareCard(quote: _q(lvl), format: f, light: light, displayTime: _q(lvl).capturedAt.toUtc()))),
         ));
         await expectLater(find.byType(PriceShareCard),
             matchesGoldenFile('goldens/price_share_${light ? 'light' : 'dark'}_${lvl.name}.png'));

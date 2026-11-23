@@ -31,8 +31,7 @@ StaleLevel priceShareStale(AssetQuote q, [DateTime? now]) {
 
 /// سطور البطاقة. لا تُصنع أرقام: لو السعر قديم (أكثر من 6 ساعات) تختفي الأرقام
 /// وتبقى علامة القِدم، وسعر العرض هو «لو هتبيع كسر» كما في المواصفة.
-List<String> priceShareLines(AssetQuote q, MizanFormat format, DateTime utcOrLocal, {StaleLevel? stale}) {
-  final date = utcOrLocal.toLocal(); // وقت الجهاز، لا UTC
+List<String> priceShareLines(AssetQuote q, MizanFormat format, DateTime date, {StaleLevel? stale}) {
   final hide = (stale ?? priceShareStale(q)) == StaleLevel.outdated;
   final d =
       '${date.year}/${date.month.toString().padLeft(2, '0')}/${date.day.toString().padLeft(2, '0')} '
@@ -50,7 +49,10 @@ List<String> priceShareLines(AssetQuote q, MizanFormat format, DateTime utcOrLoc
 
 /// البطاقة 4:5 (360×450 منطقيًّا، تُلتقط ×3 = 1080×1350).
 class PriceShareCard extends StatelessWidget {
-  const PriceShareCard({super.key, required this.quote, required this.format, required this.light});
+  const PriceShareCard({super.key, required this.quote, required this.format, required this.light, this.displayTime});
+
+  /// الوقت المعروض (افتراضيًّا وقت الجهاز المحلي لـ capturedAt، لا UTC). للاختبار الحتمي فقط.
+  final DateTime? displayTime;
 
   final AssetQuote quote;
   final MizanFormat format;
@@ -65,7 +67,7 @@ class PriceShareCard extends StatelessWidget {
         final p = context.palette;
         final stale = priceShareStale(quote);
         final hide = stale == StaleLevel.outdated;
-        final lines = priceShareLines(quote, format, quote.capturedAt, stale: stale);
+        final lines = priceShareLines(quote, format, displayTime ?? quote.capturedAt.toLocal(), stale: stale);
         return Directionality(
           textDirection: TextDirection.rtl,
           child: Container(
