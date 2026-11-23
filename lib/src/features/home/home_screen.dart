@@ -10,6 +10,7 @@ import '../../pricing/models.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
 import '../widgets/mizan_widgets.dart';
+import 'home_portfolio_card.dart';
 
 /// الشاشة الرئيسية (7.3): بطل عيار 21، بطاقات مختارة، روابط سريعة، ترحيب صغير بلا إيموجي.
 class HomeScreen extends ConsumerWidget {
@@ -47,6 +48,7 @@ class HomeScreen extends ConsumerWidget {
             const SizedBox(height: MizanSpacing.x3),
             if (hero != null) _HeroCard(quote: hero, format: format),
             const SizedBox(height: MizanSpacing.x4),
+            HomePortfolioCard(board: b),
             for (final code in _secondary)
               if (b[code] != null) ...[
                 _MiniAssetCard(quote: b[code]!, format: format),
