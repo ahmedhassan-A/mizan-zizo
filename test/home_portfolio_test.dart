@@ -91,6 +91,22 @@ void main() {
     expect(find.text('محفظتك'), findsNothing);
   });
 
+  testWidgets('7.3: الأصول المختارة في بطاقة واحدة بفواصل رفيعة بدل بطاقات متطابقة تنافس البطل', (tester) async {
+    tester.view.physicalSize = const Size(780, 2200);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_app(PortfolioDb.openAt(':memory:')));
+    await tester.pumpAndSettle();
+    final card24 = find.ancestor(of: find.text('ذهب عيار 24'), matching: find.byType(Card)).first;
+    final cardUsd = find.ancestor(of: find.text('دولار أمريكي'), matching: find.byType(Card)).first;
+    expect(tester.widget(card24), same(tester.widget(cardUsd)), reason: 'كل الأصول المختارة في بطاقة واحدة');
+    expect(find.descendant(of: card24, matching: find.byType(Divider)), findsNWidgets(4),
+        reason: 'أربعة فواصل رفيعة بين خمسة صفوف');
+    expect(find.text('ذهب عيار 18'), findsOneWidget);
+    expect(find.text('جنيه الذهب'), findsOneWidget);
+    expect(find.text('فضة 999'), findsOneWidget);
+  });
+
   testWidgets('بقطع مسجلة: البطاقة تعرض الإجمالي التقديري من قطع المستخدم وبسعر البيع', (tester) async {
     final db = PortfolioDb.openAt(':memory:');
     db.upsert(Bag(

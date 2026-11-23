@@ -41,6 +41,7 @@ class HomeScreen extends ConsumerWidget {
       ),
       data: (b) {
         final hero = b['GOLD_21'];
+        final minis = [for (final code in _secondary) if (b[code] != null) b[code]!];
         return RefreshIndicator(
          onRefresh: () => _refreshBoard(ref),
          child: ListView(
@@ -53,12 +54,20 @@ class HomeScreen extends ConsumerWidget {
             const SizedBox(height: MizanSpacing.x4),
             HomePortfolioCard(board: b),
             const _UnreadAlertsRow(),
-            for (final code in _secondary)
-              if (b[code] != null) ...[
-                _MiniAssetCard(quote: b[code]!, format: format),
-                const SizedBox(height: MizanSpacing.x2),
-              ],
-            const SizedBox(height: MizanSpacing.x4),
+            if (minis.isNotEmpty) ...[
+              // بطاقة ثانوية واحدة هادئة بفواصل رفيعة (تركيب المرجع: بطل واحد وثانويات أهدأ منه)، بدل خمس بطاقات متطابقة تنافس البطل.
+              Card(
+                child: Column(
+                  children: [
+                    for (var i = 0; i < minis.length; i++) ...[
+                      if (i > 0) Divider(color: p.hairline, height: 1),
+                      _HomeAssetRow(quote: minis[i], format: format),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: MizanSpacing.x4),
+            ],
             const _QuickActions(),
           ],
         ));
@@ -141,8 +150,8 @@ class _HeroCard extends StatelessWidget {
   }
 }
 
-class _MiniAssetCard extends StatelessWidget {
-  const _MiniAssetCard({required this.quote, required this.format});
+class _HomeAssetRow extends StatelessWidget {
+  const _HomeAssetRow({required this.quote, required this.format});
 
   final AssetQuote quote;
   final MizanFormat format;
@@ -152,9 +161,7 @@ class _MiniAssetCard extends StatelessWidget {
     final p = context.palette;
     final value = quote.rawEgpPerGram ?? quote.rawEgp;
     // صف مرن بدل ListTile: الاسم يأخذ المتاح ويلتف بكلماته، والسعر يصغر عند الضيق فقط (لا يُقطع حرفًا حرفًا عند خط كبير).
-    return Card(
-      child: InkWell(
-        borderRadius: BorderRadius.circular(MizanRadii.lg),
+    return InkWell(
         onTap: () => context.push('/prices/${quote.asset.code}'),
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 64),
@@ -183,7 +190,7 @@ class _MiniAssetCard extends StatelessWidget {
                           textDirection: TextDirection.ltr,
                           style: TextStyle(
                             color: p.text,
-                            fontSize: MizanType.s20,
+                            fontSize: MizanType.s16,
                             fontWeight: FontWeight.w600,
                             fontFeatures: const [FontFeature.tabularFigures()],
                           ),
@@ -211,7 +218,6 @@ class _MiniAssetCard extends StatelessWidget {
             }),
           ),
         ),
-      ),
     );
   }
 }
@@ -225,10 +231,11 @@ class _Skeleton extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(MizanSpacing.x4),
       children: [
-        for (var i = 0; i < 4; i++)
+        // هياكل بأشكال التركيب الحقيقي: بطل ثم بطاقة قائمة الأصول الواحدة.
+        for (final h in [180.0, 320.0])
           Card(
             child: Container(
-              height: i == 0 ? 180 : 72,
+              height: h,
               margin: const EdgeInsets.all(MizanSpacing.x4),
               decoration: BoxDecoration(
                 color: p.surface2,

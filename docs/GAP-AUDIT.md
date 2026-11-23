@@ -335,3 +335,12 @@ Device-required after the next build (unchanged, honest): install + smoke on a r
 ## 8:35 PM nav numeric clearance: CLOSED without a device
 - _BumpPainter's contour builder extracted (behavior-preserving refactor; all existing nav goldens pass unrefreshed, so the drawing is unchanged).
 - New numeric test in wave_nav_golden_test.dart (320 px, x2 text, alerts tab): label edges +2 dp are INSIDE the waisted contour on both sides; neighbor icon edges (tabWidth-12 from center) at the icon row are OUTSIDE it. The 10:44 waiver "no numeric clearance assertion" is now closed. Still not a device/TalkBack check.
+
+## 9:00 PM home composition: CLOSED (item 1 of "Genuinely open engineering")
+- The five selected assets (24, 18, pound, silver 999, USD) no longer render as five identical full-width cards competing with the hero. They now compose as ONE calm card with hairline dividers and rows (name + age right, price + change badge left), matching the prices-screen list idiom; the hero stays the single dominant number (Ember reference: one primary, calmer secondaries). Semantics preserved: same assets, same price/change/age data, tap still opens the asset page, large-text stacking kept, tap targets unchanged (minHeight 64).
+- Loading skeleton shapes updated to match the real composition (hero + one list card).
+- New structural test (home_portfolio_test): all five assets live in the SAME Card with exactly four Dividers between rows.
+- Goldens refreshed after pixel inspection of every diff: home, home_light, home_portfolio, home_unread_alerts (±large), home_unresolved_sale, end_home_w320/w390. Renders inspected at real pixels with the bundled Arabic font in dark and light, base and 2x text.
+- Stale goldens found and fixed honestly: sheet_goal, kb_goal_x2_top/bottom, x2_sheet_goal were failing BEFORE this change (helper-text commit 59ad61d changed the goal-sheet line without refreshing them). Each diff was inspected: only the new helper text "الهدف بيعدّ جرامات الأصل ده بس (بوزنها الفعلي)" differs. Refreshed as records of committed behavior.
+- Full suite run file-by-file after all refreshes: all four groups green (3 live-integration files skip by design without keys).
+- Not done (unchanged, honest): hero sparkline/chart and per-card sparklines remain unbuilt — no real price-history source, no fabricated series.
