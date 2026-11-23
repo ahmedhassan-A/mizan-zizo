@@ -46,8 +46,16 @@ jobs:
       - name: Build debug APK
         run: flutter build apk --debug
 
+      # Fail loudly if the APK is missing or somewhere else: a green run with
+      # no artifact is a failed run.
+      - name: Verify APK exists
+        run: |
+          ls -la build/app/outputs/flutter-apk/
+          test -f build/app/outputs/flutter-apk/app-debug.apk
+
       - uses: actions/upload-artifact@v4
         with:
           name: app-debug-apk
-          path: app/build/outputs/flutter-apk/app-debug.apk
+          path: build/app/outputs/flutter-apk/app-debug.apk
           retention-days: 5
+          if-no-files-found: error
