@@ -314,3 +314,5 @@ Notification permission UI, exact dependency: (1) no plugin in pubspec (no permi
 - Not changed: weekly summary and other code do not use goals. The legacy-note wording and the default asset (21) are my minor choices, not Ahmed's stated preferences.
 
 - 4:47 PM correction to the 4:00 PM per-asset goal entry: migration 0006 HAS now been run on the dev project (4:18 PM) and an asset goal HAS been synced live through the real client engine and the server RPCs (docs/SUPABASE.md, test/live_goal_asset_test.dart). Still not verified: a simultaneous edit conflict on an asset goal, and any device.
+
+- 4:50 PM: (a) the reduced-motion gap noted for login is closed by test/login_reduce_motion_test.dart (wave painter absent under disableAnimations, back under normal motion, toggles live; widget level, no device). Note: the wave controller still ticks invisibly under reduced motion; not changed. (b) simultaneous edit of one asset goal on two devices: covered in test/goal_per_asset_test.dart (server wins, loser's version incl. its asset_code kept in sync_conflicts, no silent merge); local FakeRemote only, not live.

@@ -167,5 +167,28 @@ void main() {
       expect(r.pushed, 1);
       expect(remote.data['goals']!['gold']!['asset_code'], 'GOLD_21');
     });
+
+    test('تعديل متزامن لنفس الهدف على جهازين: الخادم يفوز، نسخة الخاسر تُحفظ بالعيار، لا دمج صامت', () async {
+      db.upsertGoal(asset21('50'));
+      await engine().sync();
+      final db2 = PortfolioDb.openAt(':memory:', ownerId: alice);
+      addTearDown(db2.close);
+      AlertsDb.sharingConnection(db2.connection, ownerId: alice);
+      SyncEngine e2() => SyncEngine(db: db2.connection, ownerId: alice, remote: remote);
+      expect((await e2().sync()).ok, isTrue);
+      // جهاز 1 يغيّر العيار إلى 24 ويرفع أولًا.
+      db.upsertGoal(Goal(id: 'g21', metal: 'GOLD', assetCode: 'GOLD_24', targetGrams: Decimal.parse('50'), name: 'خاتم'));
+      expect((await engine().sync()).pushed, 1);
+      // جهاز 2 (لم يسحب بعد) يغيّر الوزن فقط ويرفع: تعارض.
+      db2.upsertGoal(Goal(id: 'g21', metal: 'GOLD', assetCode: 'GOLD_21', targetGrams: Decimal.parse('80'), name: 'خاتم'));
+      final r = await e2().sync();
+      expect(r.conflicts, 1);
+      expect(remote.data['goals']!['g21']!['asset_code'], 'GOLD_24');
+      expect(db2.loadGoals().single.assetCode, 'GOLD_24');
+      expect(db2.loadGoals().single.targetGrams, Decimal.parse('50'));
+      final saved = db2.connection.select('SELECT * FROM sync_conflicts').single;
+      expect(jsonEncode(saved.values.toList()), contains('GOLD_21'));
+      expect(jsonEncode(saved.values.toList()), contains('80'));
+    });
   });
 }
