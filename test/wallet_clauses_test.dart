@@ -1,3 +1,4 @@
+import 'flutter_test_config.dart' show kTestNow;
 import 'support/flutter_paths.dart';
 import 'dart:io';
 
@@ -144,5 +145,67 @@ void main() {
     await t.tap(find.text('تراجع'));
     await t.pumpAndSettle();
     expect(db.loadRules().map((r) => r.id), ['r1']);
+  });
+
+  testWidgets('تراجع حذف الهدف من نموذج الهدف يعيده', (t) async {
+    final db = PortfolioDb.openAt(':memory:');
+    db.upsert(Bag(
+      id: 'bg',
+      assetCode: 'GOLD_21',
+      weightGrams: Decimal.parse('10'),
+      paidEgpPerGram: Decimal.parse('3000'),
+      boughtAt: DateTime.utc(2026, 10, 1),
+    ));
+    db.upsertGoal(Goal(id: 'g1', metal: 'GOLD', targetGrams: Decimal.parse('100'), name: 'جهاز'));
+    await pump(t, db);
+    await t.ensureVisible(find.text('جهاز'));
+    await t.tap(find.text('جهاز'));
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.text('امسح الهدف'));
+    await t.tap(find.text('امسح الهدف'));
+    await t.pumpAndSettle();
+    expect(db.loadGoals(), isEmpty);
+    expect(find.text('اتمسح الهدف'), findsOneWidget);
+    await t.tap(find.text('تراجع'));
+    await t.pumpAndSettle();
+    expect(db.loadGoals().map((g) => g.id), ['g1']);
+    db.close();
+  });
+
+  testWidgets('7.5: حدث غير مقروء موسوم بصريًا ونصيًا ويختفي الوسم بعد «تعليم الكل»', (t) async {
+    t.view.physicalSize = const Size(780, 1800);
+    t.view.devicePixelRatio = 2.0;
+    addTearDown(t.view.reset);
+    final db = AlertsDb.openAt(':memory:');
+    addTearDown(db.close);
+    db.upsertRule(AlertRule(
+      id: 'r1',
+      assetCode: 'GOLD_21',
+      kind: AlertKind.threshold,
+      direction: AlertDirection.above,
+      thresholdEgp: Decimal.parse('5000'),
+    ));
+    db.recordEvent(AlertEvent(id: 'e1', alertId: 'r1', priceEgp: Decimal.parse('5100'), firedAt: kTestNow.subtract(const Duration(hours: 2))));
+    await t.pumpWidget(ProviderScope(
+      overrides: [
+        authProvider.overrideWith(_SignedIn.new),
+        spotProviderProvider.overrideWithValue(MockProvider()),
+        alertsDbProvider.overrideWith((ref) async => db),
+      ],
+      child: MaterialApp(
+        theme: MizanTheme.dark(),
+        locale: const Locale('ar'),
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        supportedLocales: const [Locale('ar')],
+        home: const Directionality(textDirection: TextDirection.rtl, child: Scaffold(body: AlertsHome())),
+      ),
+    ));
+    await t.pumpAndSettle();
+    await t.tap(find.text('اتفعلت'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('جديد ·'), findsOneWidget);
+    await t.tap(find.text('تعليم الكل كمقروء'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('جديد ·'), findsNothing);
   });
 }

@@ -207,3 +207,9 @@ Checked against the spec text (spec labels are not owner approval):
 - DEFECT (fixed): the "تراجع" (undo) action after deleting a bag or an alert rule read `ref` from a widget that had already been removed, so Riverpod threw "Using ref when a widget is ... unmounted" and the undo did nothing. Reproduced by test before the fix (bag and alert), fixed by capturing the notifier before the delete (wallet_home, alerts_home, and the goal-sheet delete in wallet_goals_sales, same pattern; the goal path is fixed by the same change but has no test of its own).
 - Tested now (wallet_clauses_test): empty state CTA with no profit card; long press > actions > confirm dialog ("لأ" keeps the bag) > delete > snackbar > undo restores the same id; alert delete+undo.
 - 7.4 clauses with code but no test yet: pull-to-refresh behavior, CSV UTF-8 BOM (a test exists elsewhere), field messages for asset/making/date and the "بيتم الحفظ..." disabled state, stale-price hiding.
+
+## 10:26 7.5 clause review
+- Goal-sheet delete+undo now has its own regression test; verified failing on the pre-fix code ("ref used after unmount") and passing after.
+- 7.5 acceptance 4 ("unread distinguished visually AND textually"): the fired tab used only a gold dot. Added a "جديد ·" text prefix and excluded the decorative dot from semantics; test checks the label appears and disappears after "تعليم الكل كمقروء". Four goldens refreshed for that label only (inspected at 320 px and normal width).
+- 7.5 not built: "شغّل الإشعارات" button, permission/device states, device list (no push sender; technical prerequisite, not a decision). Basis-aware notification text "وصل شراء..." is only the in-app fired row ("(خام)" style label).
+- Code present but no test yet: "السعر دلوقتي" reference in the sheet, stale-price creation error "الأسعار واقفة", cooldown chips, active-row switch optimistic toggle with rollback.

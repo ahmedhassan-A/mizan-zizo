@@ -300,7 +300,7 @@ class _FiredTab extends ConsumerWidget {
             return Card(
               margin: const EdgeInsets.only(bottom: MizanSpacing.x2),
               child: ListTile(
-                leading: e.read ? null : Icon(Icons.circle, size: 10, color: p.gold),
+                leading: e.read ? null : ExcludeSemantics(child: Icon(Icons.circle, size: 10, color: p.gold)),
                 title: Text(
                   rule == null
                       ? 'تنبيه محذوف'
@@ -308,7 +308,7 @@ class _FiredTab extends ConsumerWidget {
                   style: TextStyle(color: p.text, fontSize: MizanType.s14),
                 ),
                 subtitle: Text(
-                  ageLabel(e.firedAt, mizanNow()),
+                  '${e.read ? '' : 'جديد · '}${ageLabel(e.firedAt, mizanNow())}',
                   style: TextStyle(color: p.faint, fontSize: MizanType.s12),
                 ),
               ),
