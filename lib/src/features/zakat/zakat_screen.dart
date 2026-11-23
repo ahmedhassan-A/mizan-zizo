@@ -53,7 +53,7 @@ class _ZakatScreenState extends ConsumerState<ZakatScreen> {
       appBar: AppBar(backgroundColor: p.bg.withValues(alpha: 0.9), title: const Text('حاسبة الزكاة')),
       body: board.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('خطأ', style: TextStyle(color: p.muted))),
+        error: (e, _) => Center(child: Text('مقدرناش نحمّل الأسعار دلوقتي.', style: TextStyle(color: p.muted))),
         data: (b) {
           final gold24 = b['GOLD_24']?.rawEgpPerGram;
           // غياب الأسعار: لا حساب على أرقام قديمة أو معدومة (7.6 STALE_DATA).
@@ -137,6 +137,7 @@ class _ZakatScreenState extends ConsumerState<ZakatScreen> {
                       ),
                       StampBadge(stamp: b.stamp, capturedAt: b.capturedAt, fxAsOf: b.fxAsOf),
                       const SizedBox(height: MizanSpacing.x2),
+                      _breakdown(result, format),
                       if (ref.watch(isSignedInForRecords))
                         Align(
                           alignment: AlignmentDirectional.centerStart,
@@ -240,6 +241,53 @@ class _ZakatScreenState extends ConsumerState<ZakatScreen> {
     );
   }
 
+  /// تفصيل الحساب (7.6): قراءة لنتيجة المحرك كما هي بلا أي حساب جديد.
+  Widget _breakdown(ZakatResult r, MizanFormat format) {
+    final p = context.palette;
+    final large = MediaQuery.textScalerOf(context).scale(14) / 14 > 1.3;
+    Widget line(String label, String value) {
+      final lab = Text(label, style: TextStyle(color: p.muted, fontSize: MizanType.s12));
+      final val = Text(value, textDirection: TextDirection.ltr, style: TextStyle(color: p.text, fontSize: MizanType.s12));
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Semantics(
+          label: '$label: $value',
+          excludeSemantics: true,
+          child: large
+              // خط كبير: التسمية فوق والرقم تحتها كاملًا بلا كسر وسط الرقم.
+              ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  lab,
+                  Align(alignment: AlignmentDirectional.centerStart, child: FittedBox(fit: BoxFit.scaleDown, child: val)),
+                ])
+              : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Expanded(child: lab),
+                  const SizedBox(width: MizanSpacing.x2),
+                  val,
+                ]),
+        ),
+      );
+    }
+    final review = r.hasExcludedWealthNote;
+    return Theme(
+      data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+      child: ExpansionTile(
+        tilePadding: EdgeInsets.zero,
+        childrenPadding: EdgeInsets.zero,
+        title: Text('تفصيل الحساب', style: TextStyle(color: p.gold, fontSize: MizanType.s14)),
+        children: [
+          line('الذهب (الخالص ${format.number(r.gold.pureGrams, decimals: 2)} جم)', format.egpExact(r.gold.valueEgp)),
+          line('الفضة (الخالص ${format.number(r.silver.pureGrams, decimals: 2)} جم)', format.egpExact(r.silver.valueEgp)),
+          line('النقد', format.egpExact(r.cashValueEgp)),
+          line('إجمالي مالك', format.egpExact(r.totalWealthEgp)),
+          line('النصاب (قيمة 85 جم ذهب خالص)', format.egpExact(r.nisabValueEgp)),
+          line('الخاضع للزكاة', review ? 'قيد المراجعة' : format.egpExact(r.zakatableEgp)),
+          line('النسبة', '2.5%'),
+          line('الزكاة المستحقة', review ? 'قيد المراجعة' : format.egpExact(r.dueEgp)),
+        ],
+      ),
+    );
+  }
+
   Widget _weightField(String key, String label, Decimal gramPrice, MizanFormat format) {
     final p = context.palette;
     final v = _val(key);
@@ -265,7 +313,10 @@ class _ZakatScreenState extends ConsumerState<ZakatScreen> {
           const SizedBox(width: MizanSpacing.x2),
           SizedBox(
             width: 110,
-            child: Text(
+            child: Semantics(
+              label: v == null ? 'قيمة $label: لسه مفيش وزن' : 'قيمة $label بالجنيه، تقديرية: ${format.egpExact(v * gramPrice)}',
+              excludeSemantics: true,
+              child: Text(
               v == null ? '—' : format.egpExact(v * gramPrice),
               textDirection: TextDirection.ltr,
               textAlign: TextAlign.end,
@@ -274,6 +325,7 @@ class _ZakatScreenState extends ConsumerState<ZakatScreen> {
                 fontSize: MizanType.s12,
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
+            ),
             ),
           ),
         ],

@@ -74,3 +74,9 @@ Gaps (listed only; spec labels are not owner approval):
 - Legal: ExchangeRate attribution not applicable, no ExchangeRate API used in code (docs only).
 - 7.13: no "waking up" state; generic 500 page not confirmed.
 Not audited yet: 7.1 details, chapters 4, 5, 6, 19.
+
+### Closed: zakat breakdown and semantics (committed, not device-tested)
+- Zakat result card has a collapsible "تفصيل الحساب" that only reads ZakatEngine output (gold/silver pure grams and values, cash, total, nisab, zakatable, 2.5%, due). In the unresolved mixed-silver case zakatable and due show "قيد المراجعة", same as the card. Calculation method and snapshots untouched.
+- Per-field value previews and breakdown lines carry spoken labels. Breakdown stacks label over value at large text (checked at 320/2x; numbers no longer split).
+- Zakat price-load error text is explanatory.
+Still open on zakat: no 50-record cap (deliberate), no reuse-as-draft, no debounce (preview is synchronous; fine), screen-reader behavior unverified on device.
