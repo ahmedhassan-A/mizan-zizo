@@ -65,6 +65,15 @@ void main() {
       expect(r1.failures, isEmpty);
       expect(r1.pushed, 2);
       final r2 = await eng(d2, ownerA, storeA).sync();
+      if (r2.failures.isNotEmpty || r2.pulledNew != 2) {
+        // التقاط حالة عند الفشل (بلا أسرار): معرّفات الصفوف وrev وعدد التعارضات على الجهازين وفي لقطة الخادم،
+        // لتمييز فشل الخادم/المحرك من بقايا تشغيل سابق. يُطبع ويُفشل الاختبار كالمعتاد.
+        final snap = await storeA.pull();
+        String ids(PortfolioDb d) => 'bags=${d.loadAll().map((b) => b.id).toList()} goals=${d.loadGoals().map((g) => g.id).toList()} conflicts=${n(d, 'SELECT COUNT(*) FROM sync_conflicts')} sync_state=${n(d, 'SELECT COUNT(*) FROM sync_state')}';
+        // ignore: avoid_print
+        print('LIVE-SYNC-FAILURE-CAPTURE r1(pushed=${r1.pushed},pulledNew=${r1.pulledNew}) r2(pushed=${r2.pushed},pulledNew=${r2.pulledNew},pulledUpdated=${r2.pulledUpdated},failures=${r2.failures}) '
+            'd1[${ids(d1)}] d2[${ids(d2)}] server{${snap.rows.entries.map((e) => '${e.key}:${e.value.map((k, v) => MapEntry(k, v.rev))}').join(' ')}} complete tombstones=${snap.tombstones.map((k, v) => MapEntry(k, v.length))}');
+      }
       expect(r2.failures, isEmpty);
       expect(r2.pulledNew, 2);
       expect(d2.loadAll().single.weightGrams, Decimal.parse('10.5'));
