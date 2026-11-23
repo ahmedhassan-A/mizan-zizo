@@ -199,5 +199,19 @@ void main() {
       pf.connection.close(); // لا نستطيع قراءة الحالة بعد الفشل: لا ندّعي تراجعًا
       expect(tryApplyRestore(pf, good, RestoreMode.replace), RestoreResult.unknown);
     });
+
+    test('بصمة التراجع تغطي كل الجداول: جدول جانبي وupdated_at يغيّران البصمة', () {
+      seed();
+      final a = dbFingerprint(pf.connection);
+      expect(dbFingerprint(pf.connection), a);
+      pf.connection.execute('CREATE TABLE sync_tombstones_probe (id TEXT)');
+      final withTable = dbFingerprint(pf.connection);
+      expect(withTable, isNot(a));
+      pf.connection.execute("INSERT INTO sync_tombstones_probe VALUES ('x')");
+      expect(dbFingerprint(pf.connection), isNot(withTable));
+      final b = dbFingerprint(pf.connection);
+      pf.connection.execute("UPDATE bags SET updated_at = '2000-01-01T00:00:00.000Z'");
+      expect(dbFingerprint(pf.connection), isNot(b));
+    });
   });
 }

@@ -9,6 +9,7 @@ import 'alerts_db.dart';
 import 'portfolio_db.dart';
 import 'zakat_record.dart';
 import '../features/zakat/zakat_pdf.dart' show ZakatReportData;
+import 'package:sqlite3/sqlite3.dart' show Database;
 
 /// النسخة الاحتياطية المحمولة (12.6أ، القناة 1): ملف JSON بيانات المستخدم المحلية فقط.
 ///
@@ -448,7 +449,7 @@ enum RestoreResult {
 RestoreResult tryApplyRestore(PortfolioDb portfolio, BackupSnapshot incoming, RestoreMode mode) {
   String? before;
   try {
-    before = _checksum(_payload(readSnapshot(portfolio)));
+    before = dbFingerprint(portfolio.connection);
   } catch (_) {
     before = null;
   }
@@ -458,10 +459,27 @@ RestoreResult tryApplyRestore(PortfolioDb portfolio, BackupSnapshot incoming, Re
   } catch (_) {
     if (before == null) return RestoreResult.unknown;
     try {
-      final after = _checksum(_payload(readSnapshot(portfolio)));
+      final after = dbFingerprint(portfolio.connection);
       return after == before ? RestoreResult.rolledBack : RestoreResult.unknown;
     } catch (_) {
       return RestoreResult.unknown;
     }
   }
+}
+
+
+/// بصمة كل جداول القاعدة (كل صف خام، بلا استثناء) لا اللقطة المنطقية وحدها:
+/// الاستعادة قد تغيّر جداول أخرى بالمشغّلات (مثل شواهد الحذف للمزامنة) أو أعمدة مثل updated_at.
+/// أي فشل في القراءة يرمي، فيصير الناتج «مجهول» ولا يُدّعى تراجع.
+String dbFingerprint(Database db) {
+  final names = [
+    for (final r in db.select("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")) r['name'] as String,
+  ]..sort();
+  final out = <String, List<String>>{};
+  for (final n in names) {
+    final rows = [for (final r in db.select('SELECT * FROM "$n"')) jsonEncode(r.values.map((v) => v is List<int> ? base64Encode(v) : v).toList())]
+      ..sort();
+    out[n] = rows;
+  }
+  return _checksum(out);
 }

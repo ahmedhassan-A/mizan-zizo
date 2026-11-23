@@ -9,6 +9,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../data/alerts_providers.dart';
 import '../../data/auth_state.dart';
 import '../../data/backup_service.dart';
+import '../../data/portfolio_db.dart';
 import '../../data/portfolio_providers.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
@@ -31,7 +32,13 @@ String _countsLine(Map<String, int> m) {
 /// نسخة الملف المحمولة (12.6أ، القناة 1) والاستعادة منه بمعاينة واختيار دمج/استبدال.
 /// حدود صادقة معروضة للمستخدم: الملف غير مشفر في هذا الإصدار، وDrive غير متاح بعد.
 class BackupPanel extends ConsumerStatefulWidget {
-  const BackupPanel({super.key});
+  const BackupPanel({super.key, this.pickBytes, this.restoreRunner});
+
+  /// حقن للاختبار: بدل منتقي الملفات الحقيقي.
+  final Future<List<int>?> Function()? pickBytes;
+
+  /// حقن للاختبار: بدل التطبيق الحقيقي، لاختبار رسالة كل نتيجة.
+  final RestoreResult Function(PortfolioDb, BackupSnapshot, RestoreMode)? restoreRunner;
 
   @override
   ConsumerState<BackupPanel> createState() => _BackupPanelState();
@@ -91,9 +98,16 @@ class _BackupPanelState extends ConsumerState<BackupPanel> {
   Future<void> _restore() async {
     setState(() => _busy = true);
     try {
-      final picked = await FilePicker.pickFile(type: FileType.any);
-      if (picked == null) return;
-      final bytes = await picked.readAsBytes();
+      final List<int> bytes;
+      if (widget.pickBytes != null) {
+        final b = await widget.pickBytes!();
+        if (b == null) return;
+        bytes = b;
+      } else {
+        final picked = await FilePicker.pickFile(type: FileType.any);
+        if (picked == null) return;
+        bytes = await picked.readAsBytes();
+      }
       final BackupFile file;
       try {
         file = decodeBackup(utf8.decode(bytes));
@@ -126,7 +140,7 @@ class _BackupPanelState extends ConsumerState<BackupPanel> {
         ),
       );
       if (mode == null) return;
-      final result = tryApplyRestore(pf, file.snapshot, mode);
+      final result = (widget.restoreRunner ?? tryApplyRestore)(pf, file.snapshot, mode);
       if (result == RestoreResult.applied) {
         ref.invalidate(bagsProvider);
         ref.invalidate(goalsProvider);

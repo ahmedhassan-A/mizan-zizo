@@ -244,3 +244,8 @@ Checked against the spec text (spec labels are not owner approval):
 - Zakat record save already handled; zakat record delete was not (uncaught) and now shows a message and keeps the record. Test fails before, passes after.
 - Backup restore: the DB restore was already one transaction with rollback tests. New tryApplyRestore reports applied / rolledBack (DB fingerprint identical to before) / unknown (state unreadable or changed). The panel says "nothing changed" only for a confirmed rollback; for unknown it refreshes from the DB and asks the user to review before trying again. No automatic retry anywhere. Unit-tested for rolledBack, applied and unknown (closed connection); the panel wording itself has no widget test (file picker not exercised).
 - Deferred, not built: zakat top total bar, per-field visible estimate tag, 300 ms debounce.
+
+## 12:02 restore outcome fingerprint and panel wording
+- The rollback fingerprint was only the logical snapshot (bags, goals, sales, alerts, zakat records). Restore can also change other tables through triggers (sync_tombstones) and columns such as updated_at, so a "rolledBack" claim could have been wrong. dbFingerprint now hashes every row of every table. If reading it fails before or after, the result is unknown. Test: an extra table, its rows and updated_at each change the fingerprint.
+- Panel wording is now tested through injected pickBytes/restoreRunner (test/backup_panel_outcome_test.dart): applied merge, applied replace, rolledBack ("data exactly as it was", no "can't confirm"), unknown ("can't confirm", no "exactly as it was"), exactly one attempt each. UI shows fixed strings only, never raw errors.
+- Still not exercised: a real COMMIT failure, the real file picker.
