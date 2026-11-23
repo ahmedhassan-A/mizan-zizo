@@ -1,3 +1,4 @@
+import 'package:decimal/decimal.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../engines/alert_engine.dart';
@@ -35,6 +36,19 @@ class AlertRulesController extends AsyncNotifier<List<AlertRule>> {
     final db = await ref.read(alertsDbProvider.future);
     db.setActive(id, active);
     await _refresh();
+  }
+
+  /// تعديل الحد فقط. يرجع التنبيه المطابق النشط إن صار التعديل نسخة منه (لا يحفظ)، وإلا null بعد الحفظ.
+  Future<AlertRule?> updateLimit(String id, Decimal value) async {
+    final db = await ref.read(alertsDbProvider.future);
+    final old = db.loadRules().where((r) => r.id == id).firstOrNull;
+    if (old == null) return null;
+    final next = old.withLimit(value);
+    final dup = db.findDuplicate(next);
+    if (dup != null) return dup;
+    db.upsertRule(next);
+    await _refresh();
+    return null;
   }
 
   Future<AlertRule?> remove(String id) async {

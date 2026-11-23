@@ -23,6 +23,7 @@ class AlertRule {
     this.cooldownMin = 60,
     this.lastTriggeredAt,
     this.active = true,
+    this.createdAt,
   });
 
   final String id;
@@ -40,6 +41,24 @@ class AlertRule {
   final int cooldownMin;
   final DateTime? lastTriggeredAt;
   final bool active;
+
+  /// وقت إنشاء التنبيه (من قاعدة البيانات)؛ null لقاعدة لم تُحفظ بعد.
+  final DateTime? createdAt;
+
+  /// نسخة بحد جديد فقط؛ يبقى الباقي كما هو (7.5 تعديل الحد).
+  AlertRule withLimit(Decimal value) => AlertRule(
+        id: id,
+        assetCode: assetCode,
+        kind: kind,
+        direction: direction,
+        thresholdEgp: kind == AlertKind.threshold ? value : thresholdEgp,
+        changePct: kind == AlertKind.changePct ? value : changePct,
+        basis: basis,
+        cooldownMin: cooldownMin,
+        lastTriggeredAt: lastTriggeredAt,
+        active: active,
+        createdAt: createdAt,
+      );
 }
 
 class AlertEvaluation {

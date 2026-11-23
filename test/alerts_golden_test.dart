@@ -53,6 +53,7 @@ void main() {
       direction: AlertDirection.above,
       thresholdEgp: Decimal.parse('4000'),
       lastTriggeredAt: kTestNow.subtract(const Duration(hours: 5)),
+      createdAt: kTestNow.subtract(const Duration(days: 3)),
     ));
     db.upsertRule(AlertRule(
       id: 'a2',
@@ -61,6 +62,7 @@ void main() {
       changePct: Decimal.parse('3'),
       basis: AlertBasis.sell,
       active: false,
+      createdAt: kTestNow.subtract(const Duration(days: 9)),
     ));
 
     tester.view.physicalSize = const Size(780, 1688);

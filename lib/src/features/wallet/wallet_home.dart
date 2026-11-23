@@ -41,13 +41,20 @@ class WalletHome extends ConsumerWidget {
       child: switch ((bags, board)) {
         (AsyncData(:final value), AsyncData(value: final b)) => _WalletBody(bags: value, board: b, format: format),
         (AsyncError(), _) || (_, AsyncError()) => Center(
-            child: TextButton(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Padding(
+                padding: const EdgeInsets.all(MizanSpacing.x4),
+                child: Text('مقدرناش نحمّل المحفظة أو الأسعار دلوقتي.',
+                    textAlign: TextAlign.center, style: TextStyle(color: context.palette.muted)),
+              ),
+              TextButton(
               onPressed: () {
                 ref.invalidate(bagsProvider);
                 ref.invalidate(priceBoardProvider);
               },
               child: const Text('حاول تاني'),
             ),
+            ]),
           ),
         _ => const Center(child: CircularProgressIndicator()),
       },
@@ -349,6 +356,13 @@ class _HoldingRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.palette;
     final asset = kAssetByCode[bag.assetCode];
+    // ربح/خسارة القطعة من قيمتها التقديرية الفعلية فقط؛ بلا سعر صالح لا يُعرض رقم.
+    final pnl = value == null
+        ? null
+        : _engine.pnl(
+            estimatedValue: value!,
+            cost: _engine.holdingCost(
+                grams: bag.weightGrams, unitCostEgpPerGram: bag.paidEgpPerGram, makingPaidEgp: bag.makingPaidEgp));
     return InkWell(
       onLongPress: () => _actions(context, ref),
       onTap: () => _details(context, ref),
@@ -366,6 +380,11 @@ class _HoldingRow extends ConsumerWidget {
                 '${format.number(bag.weightGrams, decimals: 2)} جم · اشتريتها بـ ${format.egp(bag.paidEgpPerGram)} للجرام',
                 style: TextStyle(color: p.faint, fontSize: MizanType.s12),
               ),
+              if (pnl != null)
+                Text(
+                  'ربح/خسارة تقديرية: ${pnl >= Decimal.zero ? '+' : ''}${format.egp(pnl)}',
+                  style: TextStyle(color: pnl >= Decimal.zero ? p.up : p.down, fontSize: MizanType.s12),
+                ),
             ],
           );
           final price = value != null
@@ -601,7 +620,7 @@ class _AddBagSheetState extends ConsumerState<_AddBagSheet> {
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 decoration: const InputDecoration(labelText: 'الوزن بالجرام'),
                 validator: (v) =>
-                    parsePositiveDecimal(v ?? '', max: Decimal.fromInt(100000), maxScale: 6) == null
+                    parseGreaterThanZero(v ?? '', max: Decimal.fromInt(100000), maxScale: 6) == null
                         ? 'الوزن لازم يكون أكبر من صفر'
                         : null,
               ),
@@ -610,7 +629,7 @@ class _AddBagSheetState extends ConsumerState<_AddBagSheet> {
                 controller: _paid,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 decoration: const InputDecoration(labelText: 'سعر الجرام عند الشراء'),
-                validator: (v) => parsePositiveDecimal(v ?? '', maxScale: 6) == null ? 'سعر الشراء مش مظبوط' : null,
+                validator: (v) => parseGreaterThanZero(v ?? '', maxScale: 6) == null ? 'سعر الشراء مش مظبوط' : null,
               ),
               const SizedBox(height: MizanSpacing.x2),
               TextFormField(
@@ -666,8 +685,8 @@ class _AddBagSheetState extends ConsumerState<_AddBagSheet> {
       final bag = Bag(
         id: existing?.id ?? 'bag-${DateTime.now().microsecondsSinceEpoch}',
         assetCode: _asset,
-        weightGrams: parsePositiveDecimal(_weight.text, max: Decimal.fromInt(100000), maxScale: 6)!,
-        paidEgpPerGram: parsePositiveDecimal(_paid.text, maxScale: 6)!,
+        weightGrams: parseGreaterThanZero(_weight.text, max: Decimal.fromInt(100000), maxScale: 6)!,
+        paidEgpPerGram: parseGreaterThanZero(_paid.text, maxScale: 6)!,
         makingPaidEgp: _making.text.trim().isEmpty
             ? Decimal.zero
             : parsePositiveDecimal(_making.text, maxScale: 6) ?? Decimal.zero,

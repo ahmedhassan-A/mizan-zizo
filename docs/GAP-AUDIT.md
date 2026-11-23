@@ -57,3 +57,10 @@ Gaps vs spec 7.4/7.5 (spec labels are not owner approval; listed only, nothing b
 - No push registration, "شغّل الإشعارات" button, permission states, or device list (no push sender exists).
 - Per-number full spoken labels ("قيمة القطعة التقديرية ...") only partly present; donut text alternative not confirmed.
 Not audited yet: 7.6 zakat, 7.7 jewelry, 7.10-7.14, chapters 4.x, 5, 6.
+
+### Closed after the 7.4/7.5 audit (committed, not device-tested)
+- Wallet and alerts load failures now say what failed (no claim about data state) plus retry.
+- Holding rows show "ربح/خسارة تقديرية" only when a valid sell value exists (same engine as the detail sheet).
+- Alert rows show creation age (created_at is now read and kept on restore/edit); tap or long-press edits the limit, keeping asset, direction, basis and last trigger; a duplicate of another active alert is refused with the friendly text.
+- Real bug found and fixed: zero was accepted by the "positive" parser for bag weight (crashed on the DB CHECK), buy price and alert limits. New parseGreaterThanZero rejects zero for those; parsePositiveDecimal unchanged for zakat/jewelry/making fee.
+Still open from 7.4/7.5: push registration/permission states/device list (no sender), full per-number spoken labels, donut text alternative unconfirmed, no alert-age/edit device check.

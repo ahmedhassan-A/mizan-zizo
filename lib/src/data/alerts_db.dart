@@ -157,8 +157,8 @@ class AlertsDb {
         throw StateError('المعرف مستخدم عند مالك آخر');
       }
       _db.execute(
-        '''INSERT INTO alerts (id, owner_id, asset_code, kind, direction, threshold_egp, change_pct, basis, cooldown_min, active, last_triggered_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+        '''INSERT INTO alerts (id, owner_id, asset_code, kind, direction, threshold_egp, change_pct, basis, cooldown_min, active, last_triggered_at, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, strftime('%Y-%m-%dT%H:%M:%fZ','now')), strftime('%Y-%m-%dT%H:%M:%fZ','now'))
            ON CONFLICT(id) DO UPDATE SET
              asset_code = excluded.asset_code, kind = excluded.kind, direction = excluded.direction,
              threshold_egp = excluded.threshold_egp, change_pct = excluded.change_pct,
@@ -176,6 +176,7 @@ class AlertsDb {
           rule.cooldownMin,
           rule.active ? 1 : 0,
           rule.lastTriggeredAt?.toUtc().toIso8601String(),
+          rule.createdAt?.toUtc().toIso8601String(),
         ],
       );
       if (ownTx) _db.execute('COMMIT');
@@ -264,5 +265,6 @@ class AlertsDb {
         active: (row['active'] as int) == 1,
         lastTriggeredAt:
             (row['last_triggered_at'] as String?) == null ? null : DateTime.parse(row['last_triggered_at'] as String),
+        createdAt: DateTime.tryParse((row['created_at'] as String?) ?? ''),
       );
 }

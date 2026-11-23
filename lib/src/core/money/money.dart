@@ -23,6 +23,12 @@ Decimal? parsePositiveDecimal(String raw, {Decimal? max, int? maxScale}) {
   return d;
 }
 
+/// مثل [parsePositiveDecimal] لكن الصفر مرفوض (أكبر من صفر فعلًا): للوزن والسعر والحد.
+Decimal? parseGreaterThanZero(String raw, {Decimal? max, int? maxScale}) {
+  final d = parsePositiveDecimal(raw, max: max, maxScale: maxScale);
+  return d == null || d == zero ? null : d;
+}
+
 String _toWesternDigits(String s) {
   const arabic = '٠١٢٣٤٥٦٧٨٩';
   final b = StringBuffer();

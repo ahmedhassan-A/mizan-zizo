@@ -128,8 +128,14 @@ class _ActiveTab extends ConsumerWidget {
           itemBuilder: (ctx, i) => _RuleRow(rule: value[i], format: format),
         ),
       AsyncError() => Center(
-          child: TextButton(
-              onPressed: () => ref.invalidate(alertRulesProvider), child: const Text('حاول تاني'))),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Padding(
+              padding: const EdgeInsets.all(MizanSpacing.x4),
+              child: Text('مقدرناش نحمّل التنبيهات دلوقتي.',
+                  textAlign: TextAlign.center, style: TextStyle(color: context.palette.muted)),
+            ),
+            TextButton(onPressed: () => ref.invalidate(alertRulesProvider), child: const Text('حاول تاني')),
+          ])),
       _ => const Center(child: CircularProgressIndicator()),
     };
   }
@@ -149,9 +155,13 @@ class _RuleRow extends ConsumerWidget {
         ? '${asset?.nameAr ?? rule.assetCode} — لما ${rule.direction == AlertDirection.above ? 'يوصل فوق' : 'ينزل تحت'} '
             '${format.egp(rule.thresholdEgp!)} (${_basisLabel(rule.basis)})'
         : '${asset?.nameAr ?? rule.assetCode} — لما يتحرك ${format.number(rule.changePct!, decimals: 1)}% (${_basisLabel(rule.basis)})';
+    final created = rule.createdAt;
     return Card(
       margin: const EdgeInsets.only(bottom: MizanSpacing.x2),
-      child: Padding(
+      child: InkWell(
+        onTap: () => _editLimit(context, ref),
+        onLongPress: () => _editLimit(context, ref),
+        child: Padding(
         padding: const EdgeInsets.all(MizanSpacing.x3),
         child: Row(
           children: [
@@ -161,7 +171,7 @@ class _RuleRow extends ConsumerWidget {
                 children: [
                   Text(title, style: TextStyle(color: p.text, fontSize: MizanType.s14)),
                   Text(
-                    'آخر تفعيل: ${_sinceText(rule.lastTriggeredAt, format)}',
+                    '${created == null ? '' : 'اتعمل ${ageLabel(created, mizanNow())} · '}آخر تفعيل: ${_sinceText(rule.lastTriggeredAt, format)}',
                     style: TextStyle(color: p.faint, fontSize: MizanType.s12),
                   ),
                 ],
@@ -189,8 +199,51 @@ class _RuleRow extends ConsumerWidget {
             ),
           ],
         ),
+        ),
       ),
     );
+  }
+
+  /// تعديل الحد (7.5): الأصل والاتجاه والأساس كما هي؛ مطابقة تنبيه نشط آخر تُرفض بودّ.
+  Future<void> _editLimit(BuildContext context, WidgetRef ref) async {
+    final isPct = rule.kind == AlertKind.changePct;
+    final current = isPct ? rule.changePct : rule.thresholdEgp;
+    final ctrl = TextEditingController(text: current?.toString() ?? '');
+    final key = GlobalKey<FormState>();
+    Decimal? parse(String v) => isPct
+        ? parseGreaterThanZero(v, max: Decimal.fromInt(50), maxScale: 2)
+        : parseGreaterThanZero(v, maxScale: 2);
+    final value = await showDialog<Decimal>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(isPct ? 'تعديل نسبة الحركة' : 'تعديل الحد'),
+        content: Form(
+          key: key,
+          child: TextFormField(
+            controller: ctrl,
+            autofocus: true,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(labelText: isPct ? 'نسبة الحركة % (حتى 50)' : 'الحد بالجنيه'),
+            validator: (v) => parse(v ?? '') == null ? (isPct ? 'النسبة مش مظبوطة' : 'الحد مش مظبوط') : null,
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('إلغاء')),
+          FilledButton(
+            onPressed: () {
+              if (!key.currentState!.validate()) return;
+              Navigator.of(ctx).pop(parse(ctrl.text));
+            },
+            child: const Text('حفظ'),
+          ),
+        ],
+      ),
+    );
+    if (value == null || value == current || !context.mounted) return;
+    final dup = await ref.read(alertRulesProvider.notifier).updateLimit(rule.id, value);
+    if (dup != null && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('عندك تنبيه زيه شغال بالفعل')));
+    }
   }
 }
 
@@ -258,8 +311,14 @@ class _FiredTab extends ConsumerWidget {
           },
         ),
       AsyncError() => Center(
-          child: TextButton(
-              onPressed: () => ref.invalidate(alertEventsProvider), child: const Text('حاول تاني'))),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Padding(
+              padding: const EdgeInsets.all(MizanSpacing.x4),
+              child: Text('مقدرناش نحمّل سجل التنبيهات دلوقتي.',
+                  textAlign: TextAlign.center, style: TextStyle(color: context.palette.muted)),
+            ),
+            TextButton(onPressed: () => ref.invalidate(alertEventsProvider), child: const Text('حاول تاني')),
+          ])),
       _ => const Center(child: CircularProgressIndicator()),
     };
   }
@@ -374,7 +433,7 @@ class _AddAlertSheetState extends ConsumerState<_AddAlertSheet> {
                         : 'السعر دلوقتي: ${format.egp(current)}${board?.stamp == SourceStamp.demo ? ' (تجريبي)' : ''}',
                   ),
                   validator: (v) =>
-                      parsePositiveDecimal(v ?? '', maxScale: 2) == null ? 'الحد مش مظبوط' : null,
+                      parseGreaterThanZero(v ?? '', maxScale: 2) == null ? 'الحد مش مظبوط' : null,
                 ),
               ] else ...[
                 TextFormField(
@@ -382,7 +441,7 @@ class _AddAlertSheetState extends ConsumerState<_AddAlertSheet> {
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   decoration: const InputDecoration(labelText: 'نسبة الحركة % (حتى 50)'),
                   validator: (v) =>
-                      parsePositiveDecimal(v ?? '', max: Decimal.fromInt(50), maxScale: 2) == null
+                      parseGreaterThanZero(v ?? '', max: Decimal.fromInt(50), maxScale: 2) == null
                           ? 'النسبة مش مظبوطة'
                           : null,
                 ),
@@ -448,8 +507,8 @@ class _AddAlertSheetState extends ConsumerState<_AddAlertSheet> {
         assetCode: _asset,
         kind: _kind,
         direction: _kind == AlertKind.threshold ? _direction : null,
-        thresholdEgp: _kind == AlertKind.threshold ? parsePositiveDecimal(_threshold.text, maxScale: 2) : null,
-        changePct: _kind == AlertKind.changePct ? parsePositiveDecimal(_pct.text, max: Decimal.fromInt(50), maxScale: 2) : null,
+        thresholdEgp: _kind == AlertKind.threshold ? parseGreaterThanZero(_threshold.text, maxScale: 2) : null,
+        changePct: _kind == AlertKind.changePct ? parseGreaterThanZero(_pct.text, max: Decimal.fromInt(50), maxScale: 2) : null,
         basis: _basis,
         cooldownMin: _cooldown,
       );
