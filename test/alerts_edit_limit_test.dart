@@ -165,4 +165,32 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(db.loadAll(), isEmpty);
   });
+
+  testWidgets('edit-limit dialog with keyboard open at 2x text on 360x640: error shown, buttons above keyboard', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    tester.view.physicalSize = const Size(720, 1280);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+    final db = AlertsDb.openAt(':memory:');
+    addTearDown(db.close);
+    db.upsertRule(_rule('r1', '5000', created: kTestNow.subtract(const Duration(days: 3))));
+    await tester.pumpWidget(_app(const AlertsHome(), [alertsDbProvider.overrideWith((ref) async => db)]));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('5,000').first);
+    await tester.pumpAndSettle();
+    tester.view.viewInsets = const FakeViewPadding(bottom: 600); // اللوحة تفتح بعد فتح الحوار
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField), '0');
+    await tester.tap(find.text('حفظ'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('الحد مش مظبوط'), findsOneWidget);
+    for (final label in ['حفظ', 'إلغاء']) {
+      final r = tester.getRect(find.ancestor(of: find.text(label), matching: find.byWidgetPredicate((w) => w is ButtonStyleButton)).first);
+      expect(r.bottom, lessThanOrEqualTo(640 - 300 + 0.5), reason: 'زر $label تحت لوحة المفاتيح');
+      expect(r.height, greaterThanOrEqualTo(47.9));
+    }
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/kb_editlimit_x2.png'));
+  });
 }

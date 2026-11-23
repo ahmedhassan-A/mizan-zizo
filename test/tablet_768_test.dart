@@ -171,7 +171,8 @@ void main() {
       await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 2)).catchError((_) => 0);
     }
     expect(tester.takeException(), isNull);
-    for (final b in find.byType(ButtonStyleButton).evaluate()) {
+    final buttons = find.byWidgetPredicate((w) => w is ButtonStyleButton);
+    for (final b in buttons.evaluate()) {
       final r = tester.getRect(find.byWidget(b.widget));
       if (r.bottom > 0 && r.top < 640) expect(r.height, greaterThanOrEqualTo(47.9), reason: 'زر أقصر من 48');
     }
