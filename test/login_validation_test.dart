@@ -113,6 +113,19 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
   });
 
+  testWidgets('login at 2x text on a short screen: last control reachable by scrolling and tappable', (tester) async {
+    await _show(tester, _Gw(), const Size(720, 900), 2.0, 2.0);
+    final last = find.textContaining('اعمل حساب');
+    expect(last, findsOneWidget);
+    await tester.ensureVisible(last);
+    await tester.pump(const Duration(milliseconds: 300));
+    final rect = tester.getRect(last);
+    final view = tester.view.physicalSize / tester.view.devicePixelRatio;
+    expect(rect.bottom <= view.height && rect.top >= 0, isTrue, reason: 'last control not inside viewport: $rect vs $view');
+    expect(tester.getSize(find.ancestor(of: last, matching: find.byType(TextButton)).first).height >= 48, isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
   for (final scale in [1.0, 2.0]) {
     final tag = scale == 1.0 ? '' : '_large';
     testWidgets('forgot: invalid email error rendered (scale $scale)', (tester) async {
