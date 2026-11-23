@@ -110,6 +110,35 @@ void main() {
     await t.binding.setSurfaceSize(null);
   });
 
+  // عرض القوس ينتقل تدريجيًّا مع التسمية الجديدة (لا يقفز)، وبتقليل الحركة يصل فورًا.
+  testWidgets('wave nav arch width animates between tabs', (t) async {
+    double halfOf() {
+      final cp = t.widgetList<CustomPaint>(find.descendant(
+        of: find.byType(WaveNav),
+        matching: find.byType(CustomPaint),
+      )).firstWhere((w) => w.painter.runtimeType.toString() == '_BumpPainter');
+      return (cp.painter! as dynamic).half as double;
+    }
+
+    await t.binding.setSurfaceSize(const Size(320, 100));
+    await t.pumpWidget(host(0, width: 320, scale: 2));
+    await t.pumpAndSettle();
+    final from = halfOf();
+    await t.pumpWidget(host(3, width: 320, scale: 2));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 60));
+    final mid = halfOf();
+    await t.pumpAndSettle();
+    final to = halfOf();
+    expect((to - from).abs(), greaterThan(1), reason: 'يلزم اختلاف عرض القوس بين التبويبين');
+    expect(mid, isNot(from));
+    expect(mid, isNot(to), reason: 'منتصف الانتقال بين العرضين');
+    await t.pumpWidget(host(0, width: 320, scale: 2, reduce: true));
+    await t.pump();
+    expect(halfOf(), closeTo(from, 0.01), reason: 'بلا حركة: يصل فورًا');
+    await t.binding.setSurfaceSize(null);
+  });
+
   // عرض ضيق (320) وخط كبير (1.5x و2x): لا overflow ولا قص، والتبويبات الخمسة كلها ظاهرة.
   for (final c in [(320.0, 1.0), (320.0, 2.0), (360.0, 1.5)]) {
     testWidgets('wave nav narrow ${c.$1} scale ${c.$2}', (t) async {
