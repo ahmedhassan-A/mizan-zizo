@@ -370,6 +370,8 @@ void main() {
       await t.tap(find.text('جهاز'));
       await t.pumpAndSettle();
       expect(find.textContaining('هدف قديم'), findsWidgets);
+      expect(find.textContaining('من كل العيارات'), findsOneWidget);
+      expect(find.textContaining('الأصل ده بس'), findsNothing);
       await t.enterText(find.widgetWithText(TextFormField, 'الوزن المستهدف بالجرام'), '120');
       await t.tap(find.widgetWithText(FilledButton, 'احفظ الهدف'));
       await t.pumpAndSettle();

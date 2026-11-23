@@ -226,9 +226,11 @@ class _GoalSheetState extends ConsumerState<_GoalSheet> {
                   DropdownMenuItem(value: a.code, child: Text(a.nameAr)),
               ],
               onChanged: (v) => setState(() => _choice = v!),
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: 'الأصل',
-                helperText: 'الهدف بيعدّ حيازات الأصل ده بس',
+                helperText: (_choice == _legacyGold || _choice == _legacySilver)
+                    ? 'هدف قديم: بيعدّ كل ${_choice == _legacyGold ? 'الدهب' : 'الفضة'} اللي معاك بالوزن الصافي (المكافئ) من كل العيارات مع بعض'
+                    : 'الهدف بيعدّ جرامات الأصل ده بس (بوزنها الفعلي)',
                 helperMaxLines: 3,
               ),
             ),
