@@ -185,29 +185,47 @@ class _WalletBodyState extends ConsumerState<_WalletBody> {
         // hero بارتفاع ثابت وأرقام جدولية (7.4 تشريح)
         Card(
           child: Container(
-            height: 120,
+            constraints: const BoxConstraints(minHeight: 120),
             padding: const EdgeInsets.all(MizanSpacing.x4),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
+                // Wrap: عند الخط الكبير ينزل الختم لسطر ثانٍ بدل الفيضان؛ الارتفاع الأدنى 120 كما كان.
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 4,
                   children: [
-                    Text('قيمة محفظتك لو بعت كسر', style: TextStyle(color: p.muted, fontSize: MizanType.s14)),
-                    const SizedBox(width: 8),
-                    const EstimatedTag(),
-                    const Spacer(),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                          child: Text('قيمة محفظتك لو بعت كسر',
+                              style: TextStyle(color: p.muted, fontSize: MizanType.s14)),
+                        ),
+                        const SizedBox(width: 8),
+                        const EstimatedTag(),
+                      ],
+                    ),
                     StampBadge(stamp: board.stamp, capturedAt: board.capturedAt, fxAsOf: board.fxAsOf),
                   ],
                 ),
                 const SizedBox(height: 8),
-                Text(
-                  format.egp(total),
-                  textDirection: TextDirection.ltr,
-                  style: const TextStyle(
-                    fontSize: MizanType.heroPrice,
-                    height: 1,
-                    fontWeight: FontWeight.w600,
-                    fontFeatures: [FontFeature.tabularFigures()],
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      format.egp(total),
+                      textDirection: TextDirection.ltr,
+                      style: const TextStyle(
+                        fontSize: MizanType.heroPrice,
+                        height: 1,
+                        fontWeight: FontWeight.w600,
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
+                    ),
                   ),
                 ),
               ],
