@@ -489,13 +489,19 @@ class _DirectionButton extends StatelessWidget {
           borderRadius: BorderRadius.circular(MizanRadii.md),
           border: Border.all(color: selected ? p.gold : p.hairline),
         ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, size: 18, color: selected ? p.gold : p.muted),
-            const SizedBox(width: 6),
-            Text(label, style: TextStyle(color: selected ? p.gold : p.muted, fontSize: 13)),
-          ],
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 18, color: selected ? p.gold : p.muted),
+                const SizedBox(width: 6),
+                Text(label, style: TextStyle(color: selected ? p.gold : p.muted, fontSize: 13)),
+              ],
+            ),
+          ),
         ),
       ),
     );
