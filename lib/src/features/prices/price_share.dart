@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../core/format/numfmt.dart';
+import '../../core/clock.dart';
 import '../../data/settings.dart';
 import '../../pricing/models.dart';
 import '../../theme/app_theme.dart';
@@ -21,14 +22,23 @@ String priceShareProvenance(SourceStamp s) => switch (s) {
       SourceStamp.demo => 'بيانات تجريبية، مش أسعار حقيقية.',
     };
 
+/// القِدم الفعلي وقت الرسم: الأسوأ بين ما اشتُقّ مع السعر والعمر الحقيقي لـ capturedAt الآن،
+/// فلا تدّعي البطاقة حداثة وعمر البيانات تجاوز الحد.
+StaleLevel priceShareStale(AssetQuote q, [DateTime? now]) {
+  final live = staleLevelOf(q.capturedAt, now ?? mizanNow());
+  return live.index > q.stale.index ? live : q.stale;
+}
+
 /// سطور البطاقة. لا تُصنع أرقام: لو السعر قديم (أكثر من 6 ساعات) تختفي الأرقام
 /// وتبقى علامة القِدم، وسعر العرض هو «لو هتبيع كسر» كما في المواصفة.
-List<String> priceShareLines(AssetQuote q, MizanFormat format, DateTime date) {
+List<String> priceShareLines(AssetQuote q, MizanFormat format, DateTime utcOrLocal, {StaleLevel? stale}) {
+  final date = utcOrLocal.toLocal(); // وقت الجهاز، لا UTC
+  final hide = (stale ?? priceShareStale(q)) == StaleLevel.outdated;
   final d =
       '${date.year}/${date.month.toString().padLeft(2, '0')}/${date.day.toString().padLeft(2, '0')} '
       '${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
   return [
-    if (q.hidesTradeLines)
+    if (hide)
       'السعر قديم ومش محدّث، فمفيش رقم معروض'
     else ...[
       'لو هتبيع كسر (تقدير): ${format.egp(q.sellEgp!)}',
@@ -53,7 +63,9 @@ class PriceShareCard extends StatelessWidget {
       data: theme,
       child: Builder(builder: (context) {
         final p = context.palette;
-        final lines = priceShareLines(quote, format, quote.capturedAt);
+        final stale = priceShareStale(quote);
+        final hide = stale == StaleLevel.outdated;
+        final lines = priceShareLines(quote, format, quote.capturedAt, stale: stale);
         return Directionality(
           textDirection: TextDirection.rtl,
           child: Container(
@@ -79,12 +91,12 @@ class PriceShareCard extends StatelessWidget {
                   const Spacer(),
                   Text(quote.asset.nameAr, style: TextStyle(color: p.muted, fontSize: MizanType.s16)),
                   const SizedBox(height: MizanSpacing.x2),
-                  if (!quote.hidesTradeLines)
+                  if (!hide)
                     Text(format.egp(quote.sellEgp!),
                         textDirection: TextDirection.ltr,
                         style: TextStyle(color: p.text, fontSize: 44, fontWeight: FontWeight.w600)),
                   const SizedBox(height: MizanSpacing.x2),
-                  if (!quote.hidesTradeLines) ChangeBadge(changePct: quote.changePct, format: format),
+                  if (!hide) ChangeBadge(changePct: quote.changePct, format: format),
                   const SizedBox(height: MizanSpacing.x4),
                   for (final l in lines)
                     Padding(
@@ -93,7 +105,7 @@ class PriceShareCard extends StatelessWidget {
                     ),
                   const Spacer(),
                   StampBadge(
-                      stamp: quote.stamp, stale: quote.stale, capturedAt: quote.capturedAt, fxAsOf: quote.fxAsOf, onTap: () {}),
+                      stamp: quote.stamp, stale: stale, capturedAt: quote.capturedAt, fxAsOf: quote.fxAsOf, onTap: () {}),
                   const SizedBox(height: MizanSpacing.x2),
                   Text(priceShareProvenance(quote.stamp),
                       style: TextStyle(color: p.muted, fontSize: MizanType.s12, height: 1.5)),
