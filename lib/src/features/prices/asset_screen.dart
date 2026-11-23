@@ -42,10 +42,16 @@ class AssetScreen extends ConsumerWidget {
                   style: TextStyle(
                       color: p.text, fontSize: MizanType.s20, fontWeight: FontWeight.w600)),
               const SizedBox(height: MizanSpacing.x2),
-              Text(
-                big == null ? '—' : format.egp(big, decimals: q.asset.displayDecimals),
-                textDirection: TextDirection.ltr,
-                style: Theme.of(context).textTheme.displayLarge?.copyWith(color: p.gold),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    big == null ? '—' : format.egp(big, decimals: q.asset.displayDecimals),
+                    textDirection: TextDirection.ltr,
+                    style: Theme.of(context).textTheme.displayLarge?.copyWith(color: p.gold),
+                  ),
+                ),
               ),
               ChangeBadge(changePct: q.changePct, format: format),
               if (q.globalUsd != null)
@@ -57,19 +63,21 @@ class AssetScreen extends ConsumerWidget {
                     style: TextStyle(color: p.faint, fontSize: MizanType.s12)),
               if (!q.hidesTradeLines && q.buyEgp != null) ...[
                 const SizedBox(height: MizanSpacing.x2),
-                Row(
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 6,
                   children: [
                     Text('${format.egp(q.buyEgp!)} لو هتشتري',
                         style: TextStyle(color: p.muted, fontSize: MizanType.s14)),
-                    const SizedBox(width: 6),
                     const EstimatedTag(),
                   ],
                 ),
-                Row(
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 6,
                   children: [
                     Text('${format.egp(q.sellEgp!)} لو هتبيع كسر',
                         style: TextStyle(color: p.muted, fontSize: MizanType.s14)),
-                    const SizedBox(width: 6),
                     const EstimatedTag(),
                   ],
                 ),

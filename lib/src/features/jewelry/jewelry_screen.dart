@@ -82,10 +82,9 @@ class _JewelryScreenState extends ConsumerState<JewelryScreen> {
                   padding: const EdgeInsets.all(MizanSpacing.x4),
                   child: Column(
                     children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: TextField(
+                      Builder(builder: (context) {
+                        final large = MediaQuery.textScalerOf(context).scale(14) / 14 > 1.3;
+                        final field = TextField(
                               controller: _weight,
                               keyboardType: const TextInputType.numberWithOptions(decimal: true),
                               textDirection: TextDirection.ltr,
@@ -97,10 +96,8 @@ class _JewelryScreenState extends ConsumerState<JewelryScreen> {
                                     borderRadius: BorderRadius.circular(MizanRadii.sm)),
                               ),
                               onChanged: (_) => setState(() {}),
-                            ),
-                          ),
-                          const SizedBox(width: MizanSpacing.x2),
-                          DropdownButton<int>(
+                            );
+                        final karat = DropdownButton<int>(
                             value: _karat,
                             dropdownColor: p.surface2,
                             items: [
@@ -110,9 +107,15 @@ class _JewelryScreenState extends ConsumerState<JewelryScreen> {
                                     child: Text('عيار $k', style: TextStyle(color: p.text))),
                             ],
                             onChanged: (v) => setState(() => _karat = v!),
-                          ),
-                        ],
-                      ),
+                          );
+                        if (large) {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [field, const SizedBox(height: MizanSpacing.x2), karat],
+                          );
+                        }
+                        return Row(children: [Expanded(child: field), const SizedBox(width: MizanSpacing.x2), karat]);
+                      }),
                       const SizedBox(height: MizanSpacing.x2),
                       Wrap(
                         spacing: MizanSpacing.x2,
@@ -130,13 +133,13 @@ class _JewelryScreenState extends ConsumerState<JewelryScreen> {
                             onSelected: (_) => setState(() => _mode = MakingMode.percent),
                           ),
                           FilterChip(
-                            label: const Text('ضريبة تقديرية 14%'),
+                            label: const FittedBox(fit: BoxFit.scaleDown, child: Text('ضريبة تقديرية 14%')),
                             selected: _vatOn,
                             onSelected: (v) => setState(() => _vatOn = v),
                           ),
                         ],
                       ),
-                      const SizedBox(height: MizanSpacing.x2),
+                      const SizedBox(height: MizanSpacing.x3),
                       TextField(
                         controller: _mode == MakingMode.perGram ? _makingPerGram : _makingPct,
                         keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -166,25 +169,40 @@ class _JewelryScreenState extends ConsumerState<JewelryScreen> {
                       _line('المصنعية', format.egp(inv.makingEgp), p),
                       _line('ضريبة تقديرية على المصنعية (نسبة تدخلها انت — مش قاعدة قانونية مؤكدة)', format.egp(inv.vatEgp), p),
                       Divider(color: p.hairline),
-                      Row(
+                      Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: MizanSpacing.x2,
+                        runSpacing: MizanSpacing.x1,
                         children: [
-                          Text('الإجمالي «لو هتشتري»',
-                              style: TextStyle(
-                                  color: p.text,
-                                  fontSize: MizanType.s16,
-                                  fontWeight: FontWeight.w600)),
-                          const SizedBox(width: 6),
-                          const EstimatedTag(),
-                          const Spacer(),
-                          if (demoBoard)
-                            Text('تجريبي', style: TextStyle(color: p.faint, fontSize: MizanType.s12)),
-                          Text(format.egp(inv.buyTotalEgp),
-                              textDirection: TextDirection.ltr,
-                              style: TextStyle(
-                                  color: p.gold,
-                                  fontSize: MizanType.s20,
-                                  fontWeight: FontWeight.w600,
-                                  fontFeatures: const [FontFeature.tabularFigures()])),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Flexible(
+                                child: Text('الإجمالي «لو هتشتري»',
+                                    style: TextStyle(
+                                        color: p.text,
+                                        fontSize: MizanType.s16,
+                                        fontWeight: FontWeight.w600)),
+                              ),
+                              const SizedBox(width: 6),
+                              const EstimatedTag(),
+                            ],
+                          ),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (demoBoard)
+                                Text('تجريبي ', style: TextStyle(color: p.faint, fontSize: MizanType.s12)),
+                              Text(format.egp(inv.buyTotalEgp),
+                                  textDirection: TextDirection.ltr,
+                                  style: TextStyle(
+                                      color: p.gold,
+                                      fontSize: MizanType.s20,
+                                      fontWeight: FontWeight.w600,
+                                      fontFeatures: const [FontFeature.tabularFigures()])),
+                            ],
+                          ),
                         ],
                       ),
                       if (inv.scrapSellEgp != null) ...[
@@ -226,7 +244,9 @@ class _JewelryScreenState extends ConsumerState<JewelryScreen> {
                         subtitle: Text(format.egp(r.gramPriceEgp),
                             textDirection: TextDirection.ltr,
                             style: TextStyle(color: p.faint, fontSize: MizanType.s12)),
-                        trailing: Row(
+                        trailing: ConstrainedBox(
+                          constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.5),
+                          child: FittedBox(fit: BoxFit.scaleDown, child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             if (r.isPriciest)
@@ -239,6 +259,7 @@ class _JewelryScreenState extends ConsumerState<JewelryScreen> {
                                     color: p.text,
                                     fontFeatures: const [FontFeature.tabularFigures()])),
                           ],
+                        )),
                         ),
                         onTap: () => setState(() => _karat = r.karat),
                       ),
@@ -260,8 +281,6 @@ class _JewelryScreenState extends ConsumerState<JewelryScreen> {
         children: [
           Flexible(
             child: Text(label,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
                 style: TextStyle(color: p.muted, fontSize: MizanType.s14)),
           ),
           const SizedBox(width: MizanSpacing.x2),

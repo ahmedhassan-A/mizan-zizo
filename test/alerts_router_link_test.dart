@@ -47,6 +47,13 @@ Future<void> _fonts() async {
   await icons.load();
 }
 
+String _where(Object e) {
+  final t = e is FlutterError ? e.toStringDeep() : e.toString();
+  debugPrint('OVF>>$t');
+  final m = RegExp(r'lib/src/[\w/]+\.dart:\d+').firstMatch(t);
+  return '${t.split("\n").first} @ ${m?.group(0)}';
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   SharedPreferences.setMockInitialValues(<String, Object>{});
@@ -193,4 +200,31 @@ void main() {
       await endCheck(find.text('قارن'), 'home');
     });
   }
+
+  testWidgets('320px/×2: كل المسارات الرئيسية تُرسم بلا تجاوز ويصل آخر محتواها فوق الشريط', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await pumpApp(tester);
+    tester.view.physicalSize = const Size(640, 1400);
+    await tester.pumpAndSettle();
+    final router = GoRouter.of(tester.element(find.byType(Scaffold).first));
+    final overflows = <String>[];
+    for (final r in ['/', '/prices', '/prices/GOLD_21', '/wallet', '/alerts', '/more', '/zakat', '/jewelry', '/compare']) {
+      router.go(r);
+      await tester.pumpAndSettle();
+      if (r == '/jewelry' || r == '/prices/GOLD_21') {
+        await expectLater(find.byType(MizanApp), matchesGoldenFile('goldens/x2_${r.substring(1).replaceAll('/', '_')}.png'));
+      }
+      final e = tester.takeException();
+      if (e != null) overflows.add('$r: ${_where(e)}');
+      final sc = find.byType(Scrollable);
+      if (sc.evaluate().isNotEmpty) {
+        await tester.drag(sc.last, const Offset(0, -8000));
+        await tester.pumpAndSettle();
+        final e2 = tester.takeException();
+        if (e2 != null) overflows.add('$r (end): ${_where(e2)}');
+      }
+    }
+    expect(overflows, isEmpty);
+  });
 }
