@@ -257,7 +257,7 @@ class _FiredTab extends ConsumerWidget {
     final p = context.palette;
     final format = ref.watch(formatProvider);
     final rules = ref.watch(alertRulesProvider).value ?? const <AlertRule>[];
-    final isDemo = ref.watch(priceBoardProvider).value?.stamp == SourceStamp.demo;
+    final isDemo = ref.watch(freshBoardProvider).value?.stamp == SourceStamp.demo;
     return switch (events) {
       AsyncData(:final value) when value.isEmpty =>
         Center(child: Text('لسه مفيش تنبيه اتفعل', style: TextStyle(color: p.muted))),
@@ -360,7 +360,7 @@ class _AddAlertSheetState extends ConsumerState<_AddAlertSheet> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final board = ref.watch(priceBoardProvider).value;
+    final board = ref.watch(freshBoardProvider).value;
     final quote = board?[_asset];
     final current = _basis == AlertBasis.buy
         ? quote?.buyEgp

@@ -11,7 +11,7 @@ class OfflineBanner extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final offline = ref.watch(priceBoardProvider).hasError;
+    final offline = ref.watch(freshBoardProvider).hasError;
     if (!offline) return const SizedBox.shrink();
     final p = context.palette;
     return Material(

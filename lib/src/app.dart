@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'data/alerts_providers.dart';
 import 'data/auth_state.dart';
 import 'data/lock_state.dart';
+import 'data/pricing_service.dart';
 import 'data/settings.dart';
 import 'data/sync_providers.dart';
 import 'features/alerts/alerts_screen.dart';
@@ -44,6 +45,7 @@ class _MizanAppState extends ConsumerState<MizanApp> with WidgetsBindingObserver
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    if (ref.read(freshnessTickerEnabledProvider)) ref.read(freshnessClockProvider.notifier).startTicker();
     // مزامنة عند فتح التطبيق لو فيه حساب مسجل (الضيف: لا شيء).
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) unawaited(ref.read(syncProvider.notifier).syncNow());
@@ -67,6 +69,7 @@ class _MizanAppState extends ConsumerState<MizanApp> with WidgetsBindingObserver
       case AppLifecycleState.resumed:
         final away = _backgroundedAt == null ? Duration.zero : DateTime.now().difference(_backgroundedAt!);
         _backgroundedAt = null;
+        ref.read(freshnessClockProvider.notifier).touch();
         ref.read(lockProvider.notifier).onResumedAfterBackground(away);
         unawaited(ref.read(syncProvider.notifier).syncNow());
       case AppLifecycleState.detached:

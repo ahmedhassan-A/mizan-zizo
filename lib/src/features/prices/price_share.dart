@@ -182,6 +182,9 @@ class _PriceShareSheetState extends ConsumerState<_PriceShareSheet> {
   Future<void> _share() async {
     setState(() => _sharing = true);
     try {
+      // لحظة الالتقاط: أعد بناء البطاقة على الوقت الحالي أولًا، فلا تُلتقط بقِدم قديم المعاينة.
+      setState(() {});
+      await WidgetsBinding.instance.endOfFrame;
       final Uint8List png = await captureCardPng(_key);
       await SharePlus.instance.share(
         ShareParams(files: [XFile.fromData(png, mimeType: 'image/png', name: 'mizan-price.png')]),

@@ -29,6 +29,7 @@ Future<void> main() async {
   final history = LocalPriceHistory.openAt(p.join(dir.path, 'mizan_prices.db'));
   runApp(ProviderScope(
     overrides: [
+      freshnessTickerEnabledProvider.overrideWithValue(true),
       priceHistoryRecorderProvider.overrideWithValue(history),
       priceHistoryProvider.overrideWithValue(history),
       authGatewayProvider.overrideWithValue(gateway),

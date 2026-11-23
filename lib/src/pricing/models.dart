@@ -111,6 +111,27 @@ class AssetQuote {
 
   /// أسطر الشراء/البيع تُخفى عند القِدم الشديد (9.9).
   bool get hidesTradeLines => stale == StaleLevel.outdated;
+
+  /// نفس السعر بمستوى قِدم أسوأ (فقط) لو عمر capturedAt الآن تجاوز المشتق. لا يُحسّن القِدم أبدًا.
+  AssetQuote withAgeAt(DateTime now) {
+    final live = staleLevelOf(capturedAt, now);
+    if (live.index <= stale.index) return this;
+    return AssetQuote(
+      asset: asset,
+      rawEgpPerGram: rawEgpPerGram,
+      rawEgp: rawEgp,
+      buyEgp: buyEgp,
+      sellEgp: sellEgp,
+      changePct: changePct,
+      equivalentGramPrice: equivalentGramPrice,
+      globalUsd: globalUsd,
+      isEstimated: isEstimated,
+      stale: live,
+      stamp: stamp,
+      capturedAt: capturedAt,
+      fxAsOf: fxAsOf,
+    );
+  }
 }
 
 /// لوحة أسعار كاملة لكل الأصول.
@@ -128,6 +149,14 @@ class PriceBoard {
   final DateTime? fxAsOf;
 
   AssetQuote? operator [](String code) => quotes[code];
+
+  /// لوحة بمستويات القِدم محسوبة على الوقت الحالي (الجهاز)، بلا أي طلب شبكة.
+  PriceBoard withAgeAt(DateTime now) => PriceBoard(
+        quotes: {for (final e in quotes.entries) e.key: e.value.withAgeAt(now)},
+        capturedAt: capturedAt,
+        stamp: stamp,
+        fxAsOf: fxAsOf,
+      );
 
   /// التنبيهات تتوقف عند قِدم الأصل (9.9).
   bool isTradeable(String code) {

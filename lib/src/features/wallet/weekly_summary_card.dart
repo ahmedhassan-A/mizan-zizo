@@ -55,7 +55,7 @@ class _WeeklySummaryCardState extends ConsumerState<WeeklySummaryCard> {
     final db = dbAsync.value;
     if (db == null) return const SizedBox.shrink();
     // نفس ختم المصدر فقط: لا يُخلط تاريخ تجريبي بمقارنة حقيقية أبدًا.
-    final stamp = ref.watch(priceBoardProvider).value?.stamp.name ?? 'demo';
+    final stamp = ref.watch(freshBoardProvider).value?.stamp.name ?? 'demo';
     final old = db.oldestSnapshot(stamp: stamp);
     if (old == null) return const SizedBox.shrink();
 

@@ -34,7 +34,7 @@ class _PricesScreenState extends ConsumerState<PricesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final board = ref.watch(priceBoardProvider);
+    final board = ref.watch(freshBoardProvider);
     final format = ref.watch(formatProvider);
     final p = context.palette;
 

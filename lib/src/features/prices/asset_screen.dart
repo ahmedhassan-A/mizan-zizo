@@ -17,7 +17,7 @@ class AssetScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final board = ref.watch(priceBoardProvider);
+    final board = ref.watch(freshBoardProvider);
     final format = ref.watch(formatProvider);
     final p = context.palette;
 

@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mizan/src/data/auth_state.dart';
+import 'package:mizan/src/core/clock.dart';
 import 'package:mizan/src/data/pricing_service.dart';
 import 'package:mizan/src/features/home/home_screen.dart';
 import 'package:mizan/src/features/prices/prices_screen.dart';
@@ -89,5 +90,27 @@ void main() {
     expect(find.textContaining('مش أسعار حقيقية'), findsOneWidget);
     expect(find.textContaining('آخر تحديث'), findsOneWidget);
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/stamp_sheet_demo.png'));
+  });
+
+  testWidgets('prices: screen left open turns outdated after local time passes (no refetch)', (tester) async {
+    tester.view.physicalSize = const Size(780, 1688);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+    final saved = mizanClock;
+    addTearDown(() => mizanClock = saved);
+    var now = saved();
+    mizanClock = () => now;
+    final spot = _Counting();
+    await tester.pumpWidget(_app(const PricesScreen(), const [], spot));
+    await tester.pumpAndSettle();
+    expect(find.text('غير محدّث'), findsNothing);
+    final calls = spot.calls;
+    now = now.add(const Duration(hours: 7));
+    final container = ProviderScope.containerOf(tester.element(find.byType(PricesScreen)));
+    container.read(freshnessClockProvider.notifier).touch();
+    await tester.pumpAndSettle();
+    expect(find.text('غير محدّث'), findsWidgets);
+    expect(find.textContaining('لو هتشتري'), findsNothing);
+    expect(spot.calls, calls);
   });
 }

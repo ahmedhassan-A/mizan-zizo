@@ -39,7 +39,7 @@ class _JewelryScreenState extends ConsumerState<JewelryScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final board = ref.watch(priceBoardProvider);
+    final board = ref.watch(freshBoardProvider);
     final demoBoard = board.value?.stamp == SourceStamp.demo;
     final format = ref.watch(formatProvider);
     final p = context.palette;

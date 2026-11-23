@@ -31,7 +31,7 @@ class WalletHome extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final bags = ref.watch(bagsProvider);
-    final board = ref.watch(priceBoardProvider);
+    final board = ref.watch(freshBoardProvider);
     final format = ref.watch(formatProvider);
     final p = context.palette;
 
@@ -418,7 +418,7 @@ class _HoldingRow extends ConsumerWidget {
   /// تفاصيل القطعة الكاملة + ربحها/خسارتها + زر تعديل (7.4 تفاعلات).
   Future<void> _details(BuildContext context, WidgetRef ref) async {
     final p = context.palette;
-    final board = ref.read(priceBoardProvider).value;
+    final board = ref.read(freshBoardProvider).value;
     final quote = board?[bag.assetCode];
     final sell = quote?.sellEgp ?? quote?.rawEgpPerGram;
     final cost = _engine.holdingCost(

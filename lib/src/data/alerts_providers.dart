@@ -1,6 +1,8 @@
 import 'package:decimal/decimal.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/clock.dart';
+
 import '../engines/alert_engine.dart';
 import 'alert_evaluator.dart';
 import 'alerts_db.dart';
@@ -79,8 +81,9 @@ final alertEventsProvider = FutureProvider<List<AlertEvent>>((ref) async {
 /// حيًّا أثناء التشغيل. التجميد عند القِدم والتهدئة داخل المحرك النقي.
 final alertEvaluationProvider = Provider<void>((ref) {
   ref.listen(priceBoardProvider, (prev, next) {
-    final board = next.value;
-    if (board == null || board.quotes.isEmpty) return;
+    final fetched = next.value;
+    if (fetched == null || fetched.quotes.isEmpty) return;
+    final board = fetched.withAgeAt(mizanNow());
     Future(() async {
       // فشل التقييم (قاعدة التنبيهات غير متاحة مثلًا) لا يصير خطأ غير ممسوك يوقف الدورة؛
       // نتخطى هذه اللوحة، ويُعاد التقييم مع اللوحة التالية.
