@@ -93,3 +93,13 @@ Still open for 7.1: range switcher and hero sparkline need real history coverage
 - light_alerts, light_alerts_fired, light_wallet, light_zakat goldens added. Unread, off/on toggles, P/L, breakdown and gold-filled buttons read clearly.
 - Correction: login/lock/search hints already use `faint`, which is now AA on all surfaces (contrast_test). Not a gap.
 - Not covered: translucent tints, goldBright/goldDeep contrast; light faint is close to muted (hierarchy by size only); error/disabled in light not rendered.
+
+## Audit: chapter 4 journeys (by code search; not device-run)
+- 4.1/4.3/4.8 (daily, jewelry, zakat): covered by prices, wallet, alerts, jewelry, zakat screens. Missing: asset page range/week chart (needs real history only), jewelry share image.
+- 4.2 onboarding: login/register and empty wallet exist. Notification-permission explainer is absent (no push sender exists). Install card is not applicable to the native app.
+- 4.4 owner dashboard (/admin): absent.
+- 4.5 delete account: absent. It is a destructive and server-side action (needs a server delete path, not the service key in the app), so it is left for a deliberate decision.
+- 4.6/4.11/4.15 backup and restore: backup_panel exists. Drive channel and encrypted file are not verified here.
+- 4.10 permission loss: nothing to refuse until push exists.
+- 4.13 app lock: lock_screen exists. Device biometrics untested.
+- 4.14 interstitial ads: not touched (AdMob is out of scope; user is a minor).
