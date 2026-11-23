@@ -56,7 +56,7 @@ String kindExplanation(String kind) => switch (kind) {
       'edited-here-deleted-there' => 'عدّلت الصف هنا واتحذف من جهاز تاني. اتحذف عندك، ونسختك المعدّلة محفوظة.',
       'deleted-here-edited-there' => 'حذفته هنا واتعدّل على جهاز تاني. رجّعنا نسخة السيرفر.',
       'sale-rolled-back' =>
-        'سجّلت البيع ده والكيس اتعدّل على جهاز تاني قبل المزامنة. شلنا البيع من عندك عشان الجرامات ماتتحسبش مرتين. بيانات البيع محفوظة هنا، ومحتاج تدخّله بإيدك لو لسه صحيح.',
+        'سجّلت البيع ده والكيس اتعدّل على جهاز تاني قبل المزامنة. شلنا البيع من عندك عشان الجرامات ماتتحسبش مرتين. بيانات البيع محفوظة هنا زي ما سجلتها. لحد ما تسجّله تاني أو تأكّد إنه مكرر هو مش محسوب في الدفتر ولا في الربح المحقق.',
       'snapshot-differs' => 'السجل ده موجود على السيرفر بمحتوى مختلف. سجلات البيع والزكاة مابتتعدّلش، فسبنا نسختك زي ما هي.',
       _ => 'تعارض اتحسم لصالح السيرفر.',
     };
@@ -116,6 +116,82 @@ class SyncConflictsScreen extends ConsumerWidget {
       ..invalidate(alertRulesProvider);
   }
 
+  Future<bool> _confirm(BuildContext context, String title, String body, String yes) async {
+    return await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: Text(title),
+            content: Text(body, style: const TextStyle(height: 1.7)),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('لأ، سيبها')),
+              TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(yes)),
+            ],
+          ),
+        ) ??
+        false;
+  }
+
+  Future<void> _info(BuildContext context, String body) => showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('مش هنقدر نسجّله دلوقتي'),
+          content: Text(body, style: const TextStyle(height: 1.7)),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('تمام'))],
+        ),
+      );
+
+  String _saleSummary(SavedConflict c, MizanFormat fmt) {
+    final l = c.local!;
+    final grams = Decimal.tryParse('${l['sold_grams']}');
+    final gross = Decimal.tryParse('${l['gross_egp']}');
+    final asset = kAssetByCode['${l['asset_code']}']?.nameAr ?? '${l['asset_code']}';
+    final date = '${l['sold_at']}'.length >= 10 ? '${l['sold_at']}'.substring(0, 10) : '${l['sold_at']}';
+    return '$asset: ${grams == null ? '—' : fmt.number(grams)} جم، إجمالي ${gross == null ? '—' : fmt.egpExact(gross)}، بتاريخ $date (نفس البيانات اللي سجلتها، من غير تغيير).';
+  }
+
+  Future<void> _recordSale(BuildContext context, WidgetRef ref, String owner, SavedConflict c, MizanFormat fmt) async {
+    final db = await ref.read(portfolioDbProvider.future);
+    final check = SyncEngine.checkSaleRecovery(db.connection, owner, c.id);
+    if (!context.mounted) return;
+    switch (check.status) {
+      case SaleRecoveryStatus.ok:
+      case SaleRecoveryStatus.possibleDuplicate:
+        final dup = check.status == SaleRecoveryStatus.possibleDuplicate;
+        final after = check.bagWeight! - check.soldGrams!;
+        final body = '${_saleSummary(c, fmt)}\n'
+            'رصيد الكيس دلوقتي ${fmt.number(check.bagWeight!)} جم، وهيبقى ${fmt.number(after)} جم بعد تسجيله.'
+            '${dup ? '\n\nتنبيه: فيه بيع تاني متسجل بنفس الكيس والجرامات والإجمالي والتاريخ. ممكن يكون نفس البيع اتدخل مرتين. سجّله بس لو ده بيع تاني فعلي.' : ''}';
+        final ok = await _confirm(context, dup ? 'ده بيع تاني فعلي؟' : 'تسجّل البيع ده؟', body, dup ? 'أيوه، بيع تاني فعلي' : 'سجّله');
+        if (!ok) return;
+        SyncEngine.recordRolledBackSale(db.connection, owner, c.id, confirmDistinct: dup);
+        _refresh(ref);
+        ref.read(syncProvider.notifier).syncNow();
+      case SaleRecoveryStatus.bagMissing:
+        await _info(context, 'الكيس اللي اتباع منه مش موجود دلوقتي. البيع فاضل محفوظ هنا ومش محسوب، ومحتاج تراجعه بنفسك.');
+      case SaleRecoveryStatus.insufficientBalance:
+        await _info(context,
+            'رصيد الكيس دلوقتي (${check.bagWeight == null ? '—' : fmt.number(check.bagWeight!)} جم) مايكفيش لجرامات البيع (${check.soldGrams == null ? '—' : fmt.number(check.soldGrams!)} جم) أو الأصل مختلف. البيع فاضل محفوظ هنا ومش محسوب لحد ما الرصيد يتظبط.');
+      case SaleRecoveryStatus.alreadyRecorded:
+      case SaleRecoveryStatus.recorded:
+      case SaleRecoveryStatus.notRecoverable:
+        await _info(context, 'البيع ده متسجل بالفعل أو اتحسم قبل كده.');
+        _refresh(ref);
+    }
+  }
+
+  Future<void> _declareDuplicate(BuildContext context, WidgetRef ref, String owner, SavedConflict c) async {
+    final ok = await _confirm(
+      context,
+      'ده مكرر مش بيع تاني؟',
+      'هتأكّد إن البيع ده نفس بيع متسجل بالفعل ومش عملية تانية. بياناته هتفضل محفوظة هنا، ومش هيتغير الدفتر ولا رصيد الكيس. ماتأكّدش لو ده كان بيع فعلي تاني.',
+      'أيوه، مكرر',
+    );
+    if (!ok) return;
+    final db = await ref.read(portfolioDbProvider.future);
+    SyncEngine.declareSaleDuplicate(db.connection, owner, c.id);
+    _refresh(ref);
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.palette;
@@ -153,8 +229,18 @@ class SyncConflictsScreen extends ConsumerWidget {
                           Expanded(
                               child: Text(_tableNames[c.table] ?? c.table,
                                   style: TextStyle(color: p.text, fontWeight: FontWeight.w700))),
-                          if (c.seen)
-                            Text(c.resolution == 'restored-local' ? 'رجّعت نسختك' : 'تمت المراجعة',
+                          if (c.isUnresolvedSale)
+                            Text('مش محسوب في الدفتر',
+                                key: Key('unresolved-label-${c.id}'),
+                                style: TextStyle(color: p.gold, fontSize: MizanType.s12, fontWeight: FontWeight.w700))
+                          else if (c.seen)
+                            Text(
+                                switch (c.resolution) {
+                                  'restored-local' => 'رجّعت نسختك',
+                                  'sale-re-recorded' => 'اتسجّل في الدفتر',
+                                  'sale-declared-duplicate' => 'أكّدت إنه مكرر',
+                                  _ => 'تمت المراجعة',
+                                },
                                 style: TextStyle(color: p.faint, fontSize: MizanType.s12)),
                         ]),
                         const SizedBox(height: MizanSpacing.x2),
@@ -178,7 +264,30 @@ class SyncConflictsScreen extends ConsumerWidget {
                               ]),
                             ]),
                           ),
-                        if (!c.seen)
+                        if (c.isUnresolvedSale)
+                          Wrap(spacing: MizanSpacing.x2, children: [
+                            TextButton(
+                              key: Key('record-sale-${c.id}'),
+                              onPressed: () => _recordSale(context, ref, owner, c, fmt),
+                              child: const Text('سجّل البيع ده'),
+                            ),
+                            TextButton(
+                              key: Key('declare-dup-${c.id}'),
+                              onPressed: () => _declareDuplicate(context, ref, owner, c),
+                              child: const Text('ده مكرر مش بيع تاني'),
+                            ),
+                            if (!c.seen)
+                              TextButton(
+                                key: Key('review-${c.id}'),
+                                onPressed: () async {
+                                  final db = await ref.read(portfolioDbProvider.future);
+                                  SyncEngine.markConflictReviewed(db.connection, owner, c.id);
+                                  _refresh(ref);
+                                },
+                                child: const Text('شفتها بس، لسه مش محسوبة'),
+                              ),
+                          ])
+                        else if (!c.seen)
                           Row(children: [
                             if (c.canRestore)
                               TextButton(

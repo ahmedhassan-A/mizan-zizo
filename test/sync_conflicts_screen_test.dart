@@ -177,4 +177,52 @@ void main() {
     expect(text, isNot(contains('GOLD_21')));
     expect(text, isNot(contains('b2')));
   });
+
+  testWidgets('بيع متراجَع عنه: «شفتها بس» لا تحسمه، وتبقى علامة «مش محسوب في الدفتر»', (t) async {
+    final db = await t.runAsync(seeded) as PortfolioDb;
+    await pump(t, db);
+    final sale = SyncEngine.listConflicts(db.connection, owner).firstWhere((c) => c.table == 'sales');
+    expect(find.byKey(Key('unresolved-label-${sale.id}')), findsOneWidget);
+    await t.tap(find.byKey(Key('review-${sale.id}')));
+    await t.pumpAndSettle();
+    expect(find.byKey(Key('unresolved-label-${sale.id}')), findsOneWidget, reason: 'المراجعة لا تحسم');
+    final after = SyncEngine.listConflicts(db.connection, owner).firstWhere((c) => c.id == sale.id);
+    expect(after.seen, isTrue);
+    expect(after.resolution, isNull);
+    expect(find.text('اتسجّل في الدفتر'), findsNothing);
+    db.close();
+  });
+
+  testWidgets('بيع متراجَع عنه: «سجّل البيع ده» يعرض بياناته الأصلية ورصيد الكيس، ويسجّله بتأكيد صريح', (t) async {
+    final db = await t.runAsync(seeded) as PortfolioDb;
+    await pump(t, db);
+    final sale = SyncEngine.listConflicts(db.connection, owner).firstWhere((c) => c.table == 'sales');
+    await t.tap(find.byKey(Key('record-sale-${sale.id}')));
+    await t.pumpAndSettle();
+    expect(find.textContaining('رصيد الكيس دلوقتي 7 جم، وهيبقى 2 جم'), findsOneWidget);
+    expect(find.textContaining('20,000'), findsWidgets);
+    expect(find.textContaining('2026-11-22'), findsWidgets, reason: 'التاريخ الأصلي بلا إعادة إدخال');
+    expect(db.loadSales(), isEmpty, reason: 'لا تسجيل قبل التأكيد');
+    await t.tap(find.text('سجّله'));
+    await t.pumpAndSettle();
+    expect(db.loadSales().single.id, 's1');
+    expect(db.loadAll().firstWhere((b) => b.id == 'b2').weightGrams, Decimal.parse('2'));
+    expect(find.text('اتسجّل في الدفتر'), findsOneWidget);
+    db.close();
+  });
+
+  testWidgets('بيع متراجَع عنه والرصيد لا يكفي: رسالة صريحة ولا تعديل ويبقى غير محسوم', (t) async {
+    final db = await t.runAsync(seeded) as PortfolioDb;
+    db.connection.execute("UPDATE bags SET weight_grams = '3' WHERE id = 'b2'");
+    await pump(t, db);
+    final sale = SyncEngine.listConflicts(db.connection, owner).firstWhere((c) => c.table == 'sales');
+    await t.tap(find.byKey(Key('record-sale-${sale.id}')));
+    await t.pumpAndSettle();
+    expect(find.textContaining('مايكفيش'), findsOneWidget);
+    await t.tap(find.text('تمام'));
+    await t.pumpAndSettle();
+    expect(db.loadSales(), isEmpty);
+    expect(find.byKey(Key('unresolved-label-${sale.id}')), findsOneWidget);
+    db.close();
+  });
 }

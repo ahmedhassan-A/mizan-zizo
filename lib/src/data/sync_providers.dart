@@ -87,3 +87,10 @@ final conflictsProvider = FutureProvider<List<SavedConflict>>((ref) async {
 });
 
 final syncProvider = NotifierProvider<SyncController, SyncStatus>(SyncController.new);
+
+/// عدد المبيعات المتراجَع عنها بسبب تعارض مزامنة ولم تُحسم محاسبيًّا بعد.
+/// «تمت المراجعة» وحدها لا تُنقص هذا العدد؛ فقط إعادة التسجيل أو الإقرار الصريح بالتكرار.
+final unresolvedSaleConflictsProvider = Provider<int>((ref) {
+  final list = ref.watch(conflictsProvider).value ?? const <SavedConflict>[];
+  return list.where((c) => c.isUnresolvedSale).length;
+});

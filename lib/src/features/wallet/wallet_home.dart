@@ -15,6 +15,7 @@ import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
 import '../widgets/mizan_widgets.dart';
 import 'wallet_goals_sales.dart';
+import 'unresolved_sales_banner.dart';
 import 'weekly_summary_card.dart';
 
 const _engine = PortfolioEngine();
@@ -107,8 +108,10 @@ class _WalletBodyState extends ConsumerState<_WalletBody> {
     if (bags.isEmpty) {
       return ListView(
         physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(MizanSpacing.x4),
         children: [
-          const SizedBox(height: 120),
+          const UnresolvedSalesBanner(),
+          const SizedBox(height: 104),
           Icon(Icons.account_balance_wallet_outlined, size: 56, color: p.faint),
           const SizedBox(height: 12),
           Center(child: Text('محفظتك فاضية لسه', style: TextStyle(color: p.text, fontSize: MizanType.s16))),
@@ -177,6 +180,7 @@ class _WalletBodyState extends ConsumerState<_WalletBody> {
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.all(MizanSpacing.x4).copyWith(bottom: 120),
       children: [
+        const UnresolvedSalesBanner(),
         WeeklySummaryCard(currentTotal: total),
         // hero بارتفاع ثابت وأرقام جدولية (7.4 تشريح)
         Card(

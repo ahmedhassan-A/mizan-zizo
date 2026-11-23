@@ -308,7 +308,7 @@ class SyncEngine {
 
   /// مراجعة بلا تغيير في البيانات: تعلّم التعارض «تمت مراجعته» والنسخة الأصلية تبقى.
   static void markConflictReviewed(Database db, String ownerId, int id) => db.execute(
-      "UPDATE sync_conflicts SET seen = 1, resolution = COALESCE(resolution, 'kept-server') WHERE owner_id = ? AND id = ?",
+      "UPDATE sync_conflicts SET seen = 1, resolution = CASE WHEN kind = 'sale-rolled-back' THEN resolution ELSE COALESCE(resolution, 'kept-server') END WHERE owner_id = ? AND id = ?",
       [ownerId, id]);
 
   /// يعيد نسخة المستخدم المحلية الخاسرة كتعديل جديد عادي (يُرفع بشرط نسخة الخادم الحالية في المزامنة التالية).
@@ -344,6 +344,102 @@ class SyncEngine {
       db.execute('ROLLBACK');
       rethrow;
     }
+    return true;
+  }
+
+  /// فحص إمكانية إعادة تسجيل بيع تم التراجع عنه، بلا أي تعديل في البيانات.
+  static SaleRecovery checkSaleRecovery(Database db, String ownerId, int conflictId) =>
+      _saleRecovery(db, ownerId, conflictId).$1;
+
+  static (SaleRecovery, Map<String, Object?>?) _saleRecovery(Database db, String ownerId, int conflictId) {
+    final rows = db.select('SELECT * FROM sync_conflicts WHERE owner_id = ? AND id = ?', [ownerId, conflictId]);
+    if (rows.isEmpty) return (const SaleRecovery(SaleRecoveryStatus.notRecoverable), null);
+    final c = rows.first;
+    final res = c['resolution'] as String?;
+    if (c['kind'] != 'sale-rolled-back' || c['local_json'] == null) {
+      return (const SaleRecovery(SaleRecoveryStatus.notRecoverable), null);
+    }
+    if (res == 'sale-re-recorded') return (const SaleRecovery(SaleRecoveryStatus.alreadyRecorded), null);
+    if (res == 'sale-declared-duplicate') return (const SaleRecovery(SaleRecoveryStatus.notRecoverable), null);
+    final sale = Map<String, Object?>.from(jsonDecode(c['local_json'] as String) as Map);
+    final id = sale['id'] as String;
+    // نفس المعرّف موجود في الدفتر: سُجّل بالفعل، لا يُدرج ثانية.
+    if (db.select('SELECT 1 FROM sales WHERE id = ?', [id]).isNotEmpty) {
+      return (const SaleRecovery(SaleRecoveryStatus.alreadyRecorded), sale);
+    }
+    final bag = db.select('SELECT asset_code, weight_grams FROM bags WHERE owner_id = ? AND id = ?', [ownerId, sale['bag_id']]);
+    if (bag.isEmpty) return (const SaleRecovery(SaleRecoveryStatus.bagMissing), sale);
+    final weight = Decimal.parse('${bag.first['weight_grams']}');
+    final sold = Decimal.parse('${sale['sold_grams']}');
+    if (bag.first['asset_code'] != sale['asset_code'] || sold > weight) {
+      return (SaleRecovery(SaleRecoveryStatus.insufficientBalance, bagWeight: weight, soldGrams: sold), sale);
+    }
+    // بيع بنفس البيانات (الكيس والجرامات والإجمالي والتاريخ) بمعرّف آخر: قد يكون إدخالًا مكررًا لا بيعًا ثانيًا.
+    final soldAt = DateTime.parse('${sale['sold_at']}').toUtc().toIso8601String();
+    final dup = db.select(
+      'SELECT id, sold_grams, gross_egp FROM sales WHERE owner_id = ? AND bag_id = ? AND sold_at = ?',
+      [ownerId, sale['bag_id'], soldAt],
+    ).where((r) =>
+        Decimal.parse('${r['sold_grams']}') == sold &&
+        Decimal.parse('${r['gross_egp']}') == Decimal.parse('${sale['gross_egp']}'));
+    if (dup.isNotEmpty) {
+      return (SaleRecovery(SaleRecoveryStatus.possibleDuplicate, bagWeight: weight, soldGrams: sold), sale);
+    }
+    return (SaleRecovery(SaleRecoveryStatus.ok, bagWeight: weight, soldGrams: sold), sale);
+  }
+
+  /// يعيد تسجيل البيع المتراجَع عنه بمعرّفه وبياناته الأصلية (بلا إعادة كتابة تاريخ أو مبالغ)
+  /// بعد تأكيد المستخدم، ويخصم جراماته من رصيد الكيس الحالي في معاملة واحدة.
+  /// لا يعدّل شيئًا إن تعذّر (كيس مفقود/رصيد ناقص/مكرر محتمل بلا [confirmDistinct]).
+  static SaleRecovery recordRolledBackSale(Database db, String ownerId, int conflictId, {bool confirmDistinct = false}) {
+    final (check, sale) = _saleRecovery(db, ownerId, conflictId);
+    if (check.status == SaleRecoveryStatus.possibleDuplicate && !confirmDistinct) return check;
+    if (check.status != SaleRecoveryStatus.ok && check.status != SaleRecoveryStatus.possibleDuplicate) return check;
+    final s = sale!;
+    final remaining = check.bagWeight! - check.soldGrams!;
+    db.execute('BEGIN IMMEDIATE');
+    try {
+      db.execute(
+        '''INSERT INTO sales (id, owner_id, bag_id, asset_code, sold_grams, gross_egp, fees_egp, cost_basis_egp, realized_profit_egp, sold_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
+        [
+          s['id'],
+          ownerId,
+          s['bag_id'],
+          s['asset_code'],
+          '${s['sold_grams']}',
+          '${s['gross_egp']}',
+          '${s['fees_egp'] ?? '0'}',
+          '${s['cost_basis_egp']}',
+          '${s['realized_profit_egp']}',
+          DateTime.parse('${s['sold_at']}').toUtc().toIso8601String(),
+        ],
+      );
+      if (remaining > Decimal.zero) {
+        db.execute(
+          "UPDATE bags SET weight_grams = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ? AND owner_id = ?",
+          [remaining.toString(), s['bag_id'], ownerId],
+        );
+      } else {
+        db.execute('DELETE FROM bags WHERE id = ? AND owner_id = ?', [s['bag_id'], ownerId]);
+      }
+      db.execute("UPDATE sync_conflicts SET seen = 1, resolution = 'sale-re-recorded' WHERE owner_id = ? AND id = ?", [ownerId, conflictId]);
+      db.execute('COMMIT');
+    } catch (_) {
+      db.execute('ROLLBACK');
+      rethrow;
+    }
+    return SaleRecovery(SaleRecoveryStatus.recorded, bagWeight: remaining, soldGrams: check.soldGrams);
+  }
+
+  /// المستخدم يقرر صراحةً أن البيع المتراجَع عنه مكرر وليس عملية فعلية ثانية. تُحفظ بياناته كما هي.
+  static bool declareSaleDuplicate(Database db, String ownerId, int conflictId) {
+    final n = db.select(
+      "SELECT 1 FROM sync_conflicts WHERE owner_id = ? AND id = ? AND kind = 'sale-rolled-back' AND (resolution IS NULL)",
+      [ownerId, conflictId],
+    );
+    if (n.isEmpty) return false;
+    db.execute("UPDATE sync_conflicts SET seen = 1, resolution = 'sale-declared-duplicate' WHERE owner_id = ? AND id = ?", [ownerId, conflictId]);
     return true;
   }
 
@@ -677,6 +773,15 @@ class _NoRemote implements RemoteStore {
 }
 
 /// تعارض محفوظ: ما خسره المستخدم محليًّا أمام الخادم (أو بيع تم التراجع عنه).
+enum SaleRecoveryStatus { ok, recorded, possibleDuplicate, alreadyRecorded, bagMissing, insufficientBalance, notRecoverable }
+
+class SaleRecovery {
+  const SaleRecovery(this.status, {this.bagWeight, this.soldGrams});
+  final SaleRecoveryStatus status;
+  final Decimal? bagWeight;
+  final Decimal? soldGrams;
+}
+
 class SavedConflict {
   const SavedConflict({
     required this.id,
@@ -698,6 +803,9 @@ class SavedConflict {
   final DateTime at;
   final bool seen;
   final String? resolution;
+
+  /// بيع تم التراجع عنه ولم يُحسم محاسبيًّا (لا إعادة تسجيل ولا إقرار تكرار): «تمت المراجعة» وحدها لا تحسمه.
+  bool get isUnresolvedSale => kind == 'sale-rolled-back' && resolution != 'sale-re-recorded' && resolution != 'sale-declared-duplicate';
 
   bool get canRestore =>
       local != null && kind != 'sale-rolled-back' && kind != 'snapshot-differs' && table != 'sales' && table != 'zakat_records' && resolution != 'restored-local';
