@@ -118,6 +118,14 @@ class _WeeklySummaryCardState extends ConsumerState<WeeklySummaryCard> {
                     if (g21?.rawEgpPerGram != null)
                       Text('عيار 21: ${format.egp(g21!.rawEgpPerGram!)} للجرام',
                           style: TextStyle(color: p.muted, fontSize: MizanType.s12, height: 1.5)),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton(
+                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                  onPressed: () => ref.read(settingsProvider.notifier).setWeeklySummary(false),
+                  child: Text('وقّف الملخص الأسبوعي', style: TextStyle(color: p.muted, fontSize: MizanType.s12)),
+                ),
+              ),
             ],
           ),
         ),
