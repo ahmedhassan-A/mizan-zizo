@@ -1,0 +1,220 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:googleapis/drive/v3.dart' as drive;
+import 'package:http/http.dart' as http;
+
+import '../core/clock.dart';
+
+/// مفتاح تشغيل ميزة النسخ على Drive. يبقى false حتى تكتمل ثلاثتها معًا:
+/// (1) تهيئة OAuth الحقيقية في Google Cloud (وضع Testing خاص)، (2) التحقق من
+/// كشف البيانات: ملف النسخة غير مشفر اليوم وقرار التشفير محجوز للمالك،
+/// (3) سلامة الاسترجاع مثبتة على الملف النازل من Drive نفسه لا ملف محلي فقط.
+/// لا كتابة سحابية حقيقية طالما هو false — لا واجهة تفعيل ولا استدعاء.
+const kDriveBackupEnabled = false;
+
+/// نطاق مجلد بيانات التطبيق المخفي: لا تظهر الملفات في واجهة Drive ولا تُشارك
+/// ولا تُنقل — أقل كشف ممكن لنسخة تحمل بيانات مالية شخصية.
+const kDriveAppDataScope = 'https://www.googleapis.com/auth/drive.appdata';
+
+/// عدد النسخ المحفوظة على Drive؛ الأقدم يُحذف نهائيًّا (المجلد المخفي لا يدعم السلة).
+const kDriveBackupsKept = 5;
+
+class DriveBackupException implements Exception {
+  const DriveBackupException(this.message);
+  final String message;
+  @override
+  String toString() => message;
+}
+
+/// ملخص نسخة موجودة على Drive.
+class DriveBackupInfo {
+  const DriveBackupInfo({required this.id, required this.name, required this.createdAt, this.sizeBytes});
+  final String id;
+  final String name;
+  final DateTime createdAt;
+  final int? sizeBytes;
+}
+
+/// واجهة ملفات Drive الضيقة — التنفيذ الحقيقي Google Drive API v3، والاختبارات
+/// تزوّفها. لا منطق هنا: كل قواعد التسمية والاحتفاظ والأخطاء في الخدمة فوقها.
+abstract class DriveFilesGateway {
+  Future<List<DriveBackupInfo>> listBackups();
+  Future<DriveBackupInfo> upload(String name, List<int> bytes);
+  Future<List<int>> download(String id);
+  /// حذف نهائي (المجلد المخفي لا يقبل الإتلاف).
+  Future<void> deletePermanently(String id);
+}
+
+/// بوابة مصادقة Google الضيقة: ترجع توكن وصول للنطاق أو null بلا حساب/رفض.
+abstract class DriveAuthGateway {
+  /// توكن حالي بلا واجهة (تخويل سابق)، أو null.
+  Future<String?> existingToken();
+  /// يطلب التخويل بواجهة Google؛ null لو ألغى المستخدم.
+  Future<String?> requestToken();
+}
+
+/// نتيجة عملية بنص صادق للواجهة.
+class DriveBackupResult {
+  const DriveBackupResult({required this.ok, required this.message, this.info});
+  final bool ok;
+  final String message;
+  final DriveBackupInfo? info;
+}
+
+/// نسخ ميزان الاحتياطي على مجلد بيانات التطبيق المخفي في Drive (اعتماد المالك
+/// 22 نوفمبر 12:53: «نسخ على الحساب + الهاتف + خيار Drive»).
+/// لا يعمل فعليًّا طالما kDriveBackupEnabled = false — راجع ثلاثية التشغيل فوقه.
+class DriveBackupService {
+  DriveBackupService({
+    required DriveFilesGateway Function(String accessToken) gatewayFor,
+    required DriveAuthGateway auth,
+    DateTime Function()? now,
+  })  : _now = now ?? mizanNow {
+    _gatewayFor = gatewayFor;
+    _auth = auth;
+  }
+
+  late final DriveFilesGateway Function(String accessToken) _gatewayFor;
+  late final DriveAuthGateway _auth;
+  final DateTime Function() _now;
+
+  String _two(int v) => v.toString().padLeft(2, '0');
+
+  /// اسم النسخة بوقت الجهاز الحقيقي — لا تاريخ مفبرك.
+  String backupName() {
+    final n = _now();
+    return 'mizan-backup-${n.year}${_two(n.month)}${_two(n.day)}-${_two(n.hour)}${_two(n.minute)}${_two(n.second)}.json';
+  }
+
+  /// يرفع نص نسخة (من encodeBackup) ثم يطبق الاحتفاظ: يبقي الأحدث
+  /// [kDriveBackupsKept] ويحذف الأقدم نهائيًّا. فشل حذف قديم لا يُسكَت:
+  /// يُبلَّغ في الرسالة والنسخة الجديدة تبقى ناجحة.
+  Future<DriveBackupResult> uploadBackup(String backupText) async {
+    final token = await _auth.requestToken();
+    if (token == null) {
+      return const DriveBackupResult(
+          ok: false, message: 'النسخ على Drive محتاج تسجيل دخول Google والموافقة على الإذن.');
+    }
+    final g = _gatewayFor(token);
+    final DriveBackupInfo created;
+    try {
+      created = await g.upload(backupName(), utf8.encode(backupText));
+    } catch (_) {
+      return const DriveBackupResult(ok: false, message: 'الرفع على Drive مكملش. النسخة المحلية سليمة، حاول تاني.');
+    }
+
+    var msg = 'اترفعت نسخة على Drive باسم ${created.name}';
+    try {
+      final all = await g.listBackups();
+      all.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      final stale = all.skip(kDriveBackupsKept).toList();
+      var failed = 0;
+      for (final s in stale) {
+        try {
+          await g.deletePermanently(s.id);
+        } catch (_) {
+          failed++;
+        }
+      }
+      if (failed > 0) {
+        msg += ' — بس مقدرناش نحذف $failed نسخة قديمة؛ موجودين على Drive لحد ما تتحذف يدويًّا.';
+      }
+    } catch (_) {
+      msg += ' — ومقدرناش نراجع النسخ القديمة للتنظيف؛ هي موجودة بأسمائها وتواريخها.';
+    }
+    return DriveBackupResult(ok: true, message: msg, info: created);
+  }
+
+  /// آخر نسخ على Drive، الأحدث أولًا. بلا حساب: قائمة فاضية بصدق لا خطأ.
+  Future<List<DriveBackupInfo>> listBackups() async {
+    final token = await _auth.existingToken();
+    if (token == null) return const [];
+    final all = await _gatewayFor(token).listBackups();
+    all.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return all;
+  }
+
+  /// ينزّل نص نسخة للاسترجاع؛ الاسترجاع نفسه عبر decodeBackup الموجودة (كل شيء أو لا شيء).
+  Future<List<int>> downloadBackup(String id) async {
+    final token = await _auth.existingToken();
+    if (token == null) {
+      throw const DriveBackupException('الاسترجاع من Drive محتاج تسجيل دخول Google أولًا.');
+    }
+    return _gatewayFor(token).download(id);
+  }
+}
+
+/// عميل HTTP يضيف توكن الوصول — الحد الأدنى بلا اعتمادية إضافية.
+class GoogleAuthClient extends http.BaseClient {
+  GoogleAuthClient(this._token, [http.Client? inner]) : _inner = inner ?? http.Client();
+  final String _token;
+  final http.Client _inner;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) {
+    request.headers['Authorization'] = 'Bearer $_token';
+    return _inner.send(request);
+  }
+
+  @override
+  void close() => _inner.close();
+}
+
+/// التنفيذ الحقيقي فوق Drive API v3. قشرة شبكة رقيقة: لا منطق تسمية ولا احتفاظ هنا.
+class GoogleDriveFilesGateway implements DriveFilesGateway {
+  GoogleDriveFilesGateway(String accessToken) : _api = drive.DriveApi(GoogleAuthClient(accessToken));
+  final drive.DriveApi _api;
+
+  static const _spaces = 'appDataFolder';
+  static const _prefix = 'mizan-backup-';
+
+  @override
+  Future<List<DriveBackupInfo>> listBackups() async {
+    final res = await _api.files.list(
+      spaces: _spaces,
+      q: "name contains '$_prefix' and trashed = false",
+      orderBy: 'createdTime desc',
+      $fields: 'files(id,name,createdTime,size)',
+    );
+    return [
+      for (final f in res.files ?? const <drive.File>[])
+        if (f.id != null && f.name != null && f.createdTime != null)
+          DriveBackupInfo(
+            id: f.id!,
+            name: f.name!,
+            createdAt: f.createdTime!,
+            sizeBytes: f.size == null ? null : int.tryParse(f.size!.toString()),
+          ),
+    ];
+  }
+
+  @override
+  Future<DriveBackupInfo> upload(String name, List<int> bytes) async {
+    final meta = drive.File()
+      ..name = name
+      ..parents = [_spaces]
+      ..mimeType = 'application/json';
+    final media = drive.Media(Stream.value(bytes), bytes.length);
+    final f = await _api.files.create(meta, uploadMedia: media, $fields: 'id,name,createdTime,size');
+    return DriveBackupInfo(
+      id: f.id!,
+      name: f.name ?? name,
+      createdAt: f.createdTime ?? mizanNow().toUtc(),
+      sizeBytes: int.tryParse((f.size ?? bytes.length).toString()),
+    );
+  }
+
+  @override
+  Future<List<int>> download(String id) async {
+    final media = await _api.files.get(id, downloadOptions: drive.DownloadOptions.fullMedia) as drive.Media;
+    final out = <int>[];
+    await for (final chunk in media.stream) {
+      out.addAll(chunk);
+    }
+    return out;
+  }
+
+  @override
+  Future<void> deletePermanently(String id) => _api.files.delete(id);
+}
