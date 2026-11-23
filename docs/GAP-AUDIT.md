@@ -278,3 +278,9 @@ Open engineering, already grounded earlier and still open:
 - Ordinary leftovers from the 8:28 list: sheets at 768 beyond geometry, edit-limit dialog and other sheets' field errors with the keyboard open, goal save failure not yet shown in a 2x render.
 - Write-failure handling checked for sale, bag, goal, alert switch, zakat delete, restore. Not checked: alert rule create/delete failure other than the switch, sync-engine writes.
 Owner decisions (none assumed): guest mode, account deletion and /admin scope, push sender, ads/reward gate, goal per asset vs per metal, a labelled device-day change comparison, sale correction rules, SMTP sender/domain, "remember me" (session scope), friendly 500/waking pages (spec marks proposal), legal text approval.
+
+## 12:35 finite batch: light 768, fired skeleton, alert write failures, goal failure at 2x
+- Light theme at 768 (test/light768_test.dart, real font, widget render): alerts, prices, wallet with data and goal, jewelry, zakat with input, asset page, more. Inspected all seven: centered column, no overflow, no collision, text readable on the cream background. No defect found. Not a device check.
+- Fired-events (اتفعلت) skeleton: screen test added (skeleton, spoken "بيحمّل", no spinner, then the empty state).
+- Alert write failures: three defects fixed, all uncaught before. Create: inline error in the sheet, sheet stays open, input kept, button re-enabled, retry succeeds after the fault. Delete: message and the rule stays. Undo after delete: message, no unhandled exception. Edit-limit dialog got the same handling in code; it has NO dedicated failure test.
+- Goal save failure at 2x text on 360x640: inspected, the error shows with the form and buttons, no overflow. The earlier keyboard checks (add-bag, alert, edit-limit, goal, sale at 360x640 2x with inset) were simulated insets in widget tests; a real keyboard has never been run.

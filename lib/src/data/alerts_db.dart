@@ -28,6 +28,9 @@ class AlertsDb {
 
   final Database _db;
 
+  /// الاتصال الخام (للاختبارات وللاستعادة الذرية).
+  Database get connection => _db;
+
   /// نطاق المالك — نفس عزل المحفظة: لا قاعدة ولا حدث يظهر خارج مالكه.
   final String ownerId;
 

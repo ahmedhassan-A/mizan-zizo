@@ -159,4 +159,55 @@ void main() {
     expect(t.widget<Switch>(find.byType(Switch)).value, isTrue, reason: 'لم يُحفظ شيء فلا تظهر حالة جديدة');
     expect(t.takeException(), isNull);
   });
+
+  AlertRule rule1() => AlertRule(
+        id: 'r1',
+        assetCode: 'GOLD_21',
+        kind: AlertKind.threshold,
+        direction: AlertDirection.above,
+        thresholdEgp: Decimal.parse('5000'),
+      );
+
+  testWidgets('فشل إنشاء تنبيه: رسالة داخل الورقة، لا إغلاق، المدخلات باقية، الزر يعود، ثم نجاح بعد زوال العطل', (t) async {
+    final db = await pump(t, const []);
+    db.connection.execute("CREATE TRIGGER fail_ins BEFORE INSERT ON alerts BEGIN SELECT RAISE(ABORT, 'disk'); END");
+    await openSheet(t);
+    await t.enterText(find.byType(TextFormField).first, '9000');
+    await t.tap(find.text('احفظ التنبيه'));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('save-error')), findsOneWidget);
+    expect(db.loadRules(), isEmpty);
+    expect(find.text('9000'), findsOneWidget, reason: 'المدخلات لم تضِع');
+    expect(t.widget<FilledButton>(find.widgetWithText(FilledButton, 'احفظ التنبيه')).onPressed, isNotNull);
+    expect(t.takeException(), isNull);
+    db.connection.execute('DROP TRIGGER fail_ins');
+    await t.tap(find.text('احفظ التنبيه'));
+    await t.pumpAndSettle();
+    expect(db.loadRules(), hasLength(1));
+  });
+
+  testWidgets('فشل حذف تنبيه: رسالة، التنبيه باقٍ؛ وفشل «تراجع» بعد حذف ناجح: رسالة بلا استثناء', (t) async {
+    final db = await pump(t, const []);
+    db.upsertRule(rule1());
+    final c = ProviderScope.containerOf(t.element(find.byType(AlertsHome)));
+    c.invalidate(alertRulesProvider);
+    await t.pumpAndSettle();
+    db.connection.execute("CREATE TRIGGER fail_del BEFORE DELETE ON alerts BEGIN SELECT RAISE(ABORT, 'disk'); END");
+    await t.tap(find.byIcon(Icons.delete_outline));
+    await t.pumpAndSettle();
+    expect(find.textContaining('مقدرناش نمسح التنبيه'), findsOneWidget);
+    expect(db.loadRules().map((r) => r.id), ['r1']);
+    expect(t.takeException(), isNull);
+    db.connection.execute('DROP TRIGGER fail_del');
+    await t.pumpAndSettle(const Duration(seconds: 7));
+    await t.tap(find.byIcon(Icons.delete_outline));
+    await t.pumpAndSettle();
+    expect(db.loadRules(), isEmpty);
+    db.connection.execute("CREATE TRIGGER fail_ins2 BEFORE INSERT ON alerts BEGIN SELECT RAISE(ABORT, 'disk'); END");
+    await t.tap(find.text('تراجع'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('مقدرناش نرجّع التنبيه'), findsOneWidget);
+    expect(db.loadRules(), isEmpty);
+    expect(t.takeException(), isNull);
+  });
 }

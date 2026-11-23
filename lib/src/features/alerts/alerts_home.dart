@@ -14,6 +14,7 @@ import '../../engines/alert_engine.dart';
 import '../../pricing/models.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
+import '../wallet/wallet_goals_sales.dart' show SaveErrorNote;
 import '../widgets/mizan_widgets.dart';
 
 /// التنبيهات بعد الدخول (7.5): نشطة/اتفعلت، إنشاء بمراعاة الأساس، 409 ودية، تجميد عند قِدم الأسعار.
@@ -198,13 +199,28 @@ class _RuleRow extends ConsumerWidget {
               icon: Icon(Icons.delete_outline, color: p.faint),
               onPressed: () async {
                 final notifier = ref.read(alertRulesProvider.notifier);
-                final removed = await notifier.remove(rule.id);
+                final messenger = ScaffoldMessenger.of(context);
+                AlertRule? removed;
+                try {
+                  removed = await notifier.remove(rule.id);
+                } catch (_) {
+                  messenger.showSnackBar(const SnackBar(content: Text('مقدرناش نمسح التنبيه، وهو لسه موجود. حاول تاني.')));
+                  return;
+                }
                 if (removed == null || !context.mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                final gone = removed;
+                messenger.showSnackBar(SnackBar(
                   duration: const Duration(seconds: 6),
                   content: const Text('اتمسح'),
                   action: SnackBarAction(
-                      label: 'تراجع', onPressed: () => notifier.restore(removed)),
+                      label: 'تراجع',
+                      onPressed: () async {
+                        try {
+                          await notifier.restore(gone);
+                        } catch (_) {
+                          messenger.showSnackBar(const SnackBar(content: Text('مقدرناش نرجّع التنبيه. حاول تاني.')));
+                        }
+                      }),
                 ));
               },
             ),
@@ -251,7 +267,14 @@ class _RuleRow extends ConsumerWidget {
       ),
     );
     if (value == null || value == current || !context.mounted) return;
-    final dup = await ref.read(alertRulesProvider.notifier).updateLimit(rule.id, value);
+    final messenger = ScaffoldMessenger.of(context);
+    AlertRule? dup;
+    try {
+      dup = await ref.read(alertRulesProvider.notifier).updateLimit(rule.id, value);
+    } catch (_) {
+      messenger.showSnackBar(const SnackBar(content: Text('مقدرناش نحفظ الحد الجديد، والقديم لسه شغال. حاول تاني.')));
+      return;
+    }
     if (dup != null && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('عندك تنبيه زيه شغال بالفعل')));
     }
@@ -367,6 +390,7 @@ class _AddAlertSheetState extends ConsumerState<_AddAlertSheet> {
   int _cooldown = 60;
   bool _advanced = false;
   bool _saving = false;
+  bool _failed = false;
 
   @override
   Widget build(BuildContext context) {
@@ -491,6 +515,7 @@ class _AddAlertSheetState extends ConsumerState<_AddAlertSheet> {
                   onSelectionChanged: (s) => setState(() => _cooldown = s.first),
                 ),
               const SizedBox(height: MizanSpacing.x3),
+              SaveErrorNote(_failed),
               FilledButton(
                 style: FilledButton.styleFrom(
                   backgroundColor: p.gold,
@@ -515,7 +540,10 @@ class _AddAlertSheetState extends ConsumerState<_AddAlertSheet> {
           .showSnackBar(const SnackBar(content: Text('الأسعار واقفة دلوقتي، جرب بعد شوية')));
       return;
     }
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      _failed = false;
+    });
     try {
       final rule = AlertRule(
         id: 'alert-${DateTime.now().microsecondsSinceEpoch}',
@@ -536,6 +564,9 @@ class _AddAlertSheetState extends ConsumerState<_AddAlertSheet> {
         return;
       }
       Navigator.of(context).pop();
+    } catch (_) {
+      // لا نجاح معروض ولا إغلاق: المدخلات باقية والزر يعود (الكتابة المحلية فشلت).
+      if (mounted) setState(() => _failed = true);
     } finally {
       if (mounted) setState(() => _saving = false);
     }

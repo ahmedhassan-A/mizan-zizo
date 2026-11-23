@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mizan/src/engines/alert_engine.dart';
+import 'package:mizan/src/data/alerts_db.dart' show AlertEvent;
 import 'package:mizan/src/data/alerts_providers.dart';
 import 'package:mizan/src/data/auth_state.dart';
 import 'package:mizan/src/data/sync_providers.dart';
@@ -57,6 +58,19 @@ void main() {
     expect(find.byType(CircularProgressIndicator), findsNothing);
     never.complete();
     await t.pump(const Duration(milliseconds: 50));
+  });
+
+  testWidgets('اتفعلت أثناء التحميل: هيكل وبلا دوّار، وبعد الاكتمال تظهر الحالة الفارغة الصادقة', (t) async {
+    final gate = Completer<List<AlertEvent>>();
+    await pump(t, const AlertsHome(initialFired: true), [
+      alertEventsProvider.overrideWith((ref) => gate.future),
+    ]);
+    expect(find.byType(SkeletonBlocks), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.bySemanticsLabel('بيحمّل'), findsWidgets);
+    gate.complete(const <AlertEvent>[]);
+    await t.pump(const Duration(milliseconds: 50));
+    expect(find.byType(SkeletonBlocks), findsNothing);
   });
 }
 
