@@ -30,6 +30,8 @@ class HomePortfolioCard extends ConsumerWidget {
     var total = Decimal.zero;
     var priced = 0;
     var unpriced = 0;
+    var anyStale = false;
+    final stamps = <SourceStamp>{};
     for (final b in bags) {
       final q = board[b.assetCode];
       final sell = q?.sellEgp ?? q?.rawEgpPerGram;
@@ -37,17 +39,26 @@ class HomePortfolioCard extends ConsumerWidget {
         unpriced++;
       } else {
         priced++;
+        stamps.add(q!.stamp);
+        if (q.stale != StaleLevel.fresh) anyStale = true;
         total += _engine.estimatedValue(grams: b.weightGrams, scrapSellEgpPerGram: sell);
       }
     }
-    if (priced == 0) return const SizedBox.shrink();
+    // الأساس يُذكر صراحة: السعر العالمي المشتق ليس عرض صايغ محلي.
+    final basis = stamps.contains(SourceStamp.demo)
+        ? 'بيانات تجريبية'
+        : stamps.contains(SourceStamp.local)
+            ? 'مبني على سعر محلي مغذّى'
+            : 'مبني على السعر العالمي المشتق، مش عرض صايغ';
 
     return Padding(
       padding: const EdgeInsets.only(bottom: MizanSpacing.x4),
       child: Semantics(
         button: true,
         onTap: () => context.go('/wallet'),
-        label: 'محفظتك، القيمة التقديرية ${format.egpExact(total)}، افتح المحفظة',
+        label: priced == 0
+            ? 'محفظتك، لا يوجد سعر صالح لقطعك الآن، افتح المحفظة'
+            : 'محفظتك، القيمة التقديرية ${format.egpExact(total)}، افتح المحفظة. $basis',
         child: ExcludeSemantics(
           child: InkWell(
             borderRadius: BorderRadius.circular(MizanRadii.lg),
@@ -73,20 +84,34 @@ class HomePortfolioCard extends ConsumerWidget {
                           ],
                         ),
                         const SizedBox(height: MizanSpacing.x1),
-                        Text(
-                          format.egpExact(total),
-                          textDirection: TextDirection.ltr,
-                          style: TextStyle(
-                            color: p.text,
-                            fontSize: MizanType.s20,
-                            fontWeight: FontWeight.w600,
-                            fontFeatures: const [FontFeature.tabularFigures()],
+                        if (priced > 0) ...[
+                          Text(
+                            format.egpExact(total),
+                            textDirection: TextDirection.ltr,
+                            style: TextStyle(
+                              color: p.text,
+                              fontSize: MizanType.s20,
+                              fontWeight: FontWeight.w600,
+                              fontFeatures: const [FontFeature.tabularFigures()],
+                            ),
                           ),
-                        ),
+                          Padding(
+                            padding: const EdgeInsets.only(top: MizanSpacing.x1),
+                            child: Text(basis, style: TextStyle(color: p.faint, fontSize: MizanType.s12)),
+                          ),
+                          if (anyStale)
+                            Padding(
+                              padding: const EdgeInsets.only(top: MizanSpacing.x1),
+                              child: Text('بعض الأسعار متأخرة، القيمة قد تكون قديمة',
+                                  style: TextStyle(color: p.faint, fontSize: MizanType.s12)),
+                            ),
+                        ] else
+                          Text('مفيش سعر صالح لقطعك دلوقتي، فمفيش إجمالي',
+                              style: TextStyle(color: p.text, fontSize: MizanType.s14)),
                         if (unpriced > 0)
                           Padding(
                             padding: const EdgeInsets.only(top: MizanSpacing.x1),
-                            child: Text('مستثنى $unpriced قطعة بلا سعر صالح',
+                            child: Text(priced == 0 ? 'عدد القطع: $unpriced' : 'مستثنى $unpriced قطعة بلا سعر صالح',
                                 style: TextStyle(color: p.faint, fontSize: MizanType.s12)),
                           ),
                       ],

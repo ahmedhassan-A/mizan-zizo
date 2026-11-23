@@ -7,10 +7,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mizan/src/data/portfolio_db.dart';
 import 'package:mizan/src/data/portfolio_providers.dart';
-import 'package:mizan/src/data/pricing_service.dart';
+
 import 'package:mizan/src/features/home/home_portfolio_card.dart';
 import 'package:mizan/src/features/home/home_screen.dart';
+import 'package:mizan/src/pricing/models.dart';
 import 'package:mizan/src/pricing/provider.dart';
+import 'package:mizan/src/data/pricing_service.dart';
 import 'package:mizan/src/theme/app_theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -45,6 +47,22 @@ Widget _app(PortfolioDb db) => ProviderScope(
       ),
     );
 
+class _GlobalProvider implements SpotProvider {
+  @override
+  Future<SpotBundle> fetch() async {
+    final m = await MockProvider().fetch();
+    return SpotBundle(
+      xauUsd: m.xauUsd,
+      xagUsd: m.xagUsd,
+      usdEgp: m.usdEgp,
+      fxToEgp: m.fxToEgp,
+      capturedAt: m.capturedAt,
+      stamp: SourceStamp.global,
+      fxAsOf: m.capturedAt,
+    );
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   SharedPreferences.setMockInitialValues(<String, Object>{});
@@ -78,10 +96,90 @@ void main() {
     expect(find.byType(HomePortfolioCard), findsOneWidget);
     expect(find.text('محفظتك'), findsOneWidget);
     expect(find.text('تقديري'), findsWidgets);
+    expect(find.text('بيانات تجريبية'), findsWidgets, reason: 'الأساس يُذكر؛ الاختبار بمزود تجريبي');
     expect(find.bySemanticsLabel(RegExp('^محفظتك، القيمة التقديرية')), findsOneWidget);
     final size = tester.getSize(find.byType(HomePortfolioCard));
     expect(size.height, greaterThanOrEqualTo(48));
+    for (final l in ['أضف ذهب', 'تنبيه', 'الزكاة', 'قارن']) {
+      final r = tester.getRect(find.bySemanticsLabel(l));
+      expect(r.width, greaterThanOrEqualTo(48), reason: l);
+      expect(r.height, greaterThanOrEqualTo(48), reason: l);
+    }
     await expectLater(find.byType(HomeScreen), matchesGoldenFile('goldens/home_portfolio.png'));
     handle.dispose();
+  });
+
+  testWidgets('كل القطع بلا سعر صالح: البطاقة تبقى ظاهرة بإفصاح وبلا رقم إجمالي', (tester) async {
+    final db = PortfolioDb.openAt(':memory:');
+    db.upsert(Bag(
+      id: 'b9',
+      assetCode: 'SILVER_800',
+      weightGrams: Decimal.parse('5'),
+      paidEgpPerGram: Decimal.parse('1'),
+      boughtAt: DateTime.utc(2026, 10, 1),
+    ));
+    tester.view.physicalSize = const Size(780, 2200);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+    // لوحة فيها عيار 21 فقط: قطعة الفضة 800 بلا سعر صالح.
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        portfolioDbProvider.overrideWith((ref) async => db),
+        spotProviderProvider.overrideWithValue(MockProvider()),
+      ],
+      child: MaterialApp(
+        theme: MizanTheme.dark(),
+        locale: const Locale('ar'),
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        supportedLocales: const [Locale('ar')],
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Scaffold(
+            body: Consumer(builder: (c, ref, _) {
+              final b = ref.watch(priceBoardProvider).value;
+              if (b == null) return const SizedBox();
+              return HomePortfolioCard(
+                  board: PriceBoard(
+                      quotes: {'GOLD_21': b['GOLD_21']!}, capturedAt: b.capturedAt, stamp: b.stamp));
+            }),
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.byType(HomePortfolioCard), findsOneWidget);
+    expect(find.text('محفظتك'), findsOneWidget);
+    expect(find.textContaining('مفيش سعر صالح'), findsOneWidget);
+    expect(find.text('عدد القطع: 1'), findsOneWidget);
+  });
+
+  testWidgets('ختم عالمي: الأساس يُذكر «مش عرض صايغ» ولا يوحي بسعر محلي', (tester) async {
+    final db = PortfolioDb.openAt(':memory:');
+    db.upsert(Bag(
+      id: 'b1',
+      assetCode: 'GOLD_21',
+      weightGrams: Decimal.parse('10'),
+      paidEgpPerGram: Decimal.parse('3000'),
+      boughtAt: DateTime.utc(2026, 10, 1),
+    ));
+    tester.view.physicalSize = const Size(780, 2200);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        portfolioDbProvider.overrideWith((ref) async => db),
+        spotProviderProvider.overrideWithValue(_GlobalProvider()),
+      ],
+      child: MaterialApp(
+        theme: MizanTheme.dark(),
+        locale: const Locale('ar'),
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        supportedLocales: const [Locale('ar')],
+        home: const Directionality(textDirection: TextDirection.rtl, child: Scaffold(body: HomeScreen())),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('مبني على السعر العالمي المشتق، مش عرض صايغ'), findsOneWidget);
+    expect(find.text('بيانات تجريبية'), findsNothing);
   });
 }

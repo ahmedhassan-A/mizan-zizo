@@ -55,35 +55,7 @@ class HomeScreen extends ConsumerWidget {
                 const SizedBox(height: MizanSpacing.x2),
               ],
             const SizedBox(height: MizanSpacing.x4),
-            Row(
-              children: [
-                Expanded(
-                  child: FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: p.gold,
-                      foregroundColor: const Color(0xFF17140E),
-                      minimumSize: const Size(0, 44),
-                    ),
-                    onPressed: () => context.go('/wallet'),
-                    icon: const Icon(Icons.add, size: 20),
-                    label: const Text('أضف ذهب للمحفظة'),
-                  ),
-                ),
-                const SizedBox(width: MizanSpacing.x2),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: p.gold,
-                      side: BorderSide(color: p.hairline),
-                      minimumSize: const Size(0, 44),
-                    ),
-                    onPressed: () => context.go('/alerts'),
-                    icon: const Icon(Icons.notifications_outlined, size: 20),
-                    label: const Text('اعمل تنبيه'),
-                  ),
-                ),
-              ],
-            ),
+            const _QuickActions(),
           ],
         );
       },
@@ -222,6 +194,75 @@ class _Skeleton extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// اختصارات سريعة دائرية (تركيب المرجع): كل اختصار وجهة موجودة فعلًا في التطبيق، بلا أرقام.
+class _QuickActions extends StatelessWidget {
+  const _QuickActions();
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: const [
+        _QuickAction(icon: Icons.add, label: 'أضف ذهب', route: '/wallet', primary: true),
+        _QuickAction(icon: Icons.notifications_outlined, label: 'تنبيه', route: '/alerts'),
+        _QuickAction(icon: Icons.volunteer_activism_outlined, label: 'الزكاة', route: '/zakat'),
+        _QuickAction(icon: Icons.compare_arrows, label: 'قارن', route: '/compare'),
+      ],
+    );
+  }
+}
+
+class _QuickAction extends StatelessWidget {
+  const _QuickAction({required this.icon, required this.label, required this.route, this.primary = false});
+
+  final IconData icon;
+  final String label;
+  final String route;
+  final bool primary;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    // وجهات التبويبات تُفتح بـ go (لا تتكدس)، والشاشات الفرعية بـ push ليرجع المستخدم للرئيسية.
+    void open() => (route == '/wallet' || route == '/alerts') ? context.go(route) : context.push(route);
+    return Semantics(
+      button: true,
+      label: label,
+      onTap: open,
+      child: ExcludeSemantics(
+        child: InkWell(
+          borderRadius: BorderRadius.circular(MizanRadii.lg),
+          onTap: open,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 72, minHeight: 48),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: MizanSpacing.x1),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 56,
+                    height: 56,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: primary ? p.gold : p.surface,
+                      border: primary ? null : Border.all(color: p.hairline),
+                    ),
+                    child: Icon(icon, size: 24, color: primary ? const Color(0xFF17140E) : p.gold),
+                  ),
+                  const SizedBox(height: MizanSpacing.x1),
+                  Text(label, style: TextStyle(color: p.muted, fontSize: MizanType.s12)),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
