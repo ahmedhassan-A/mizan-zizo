@@ -30,6 +30,13 @@ class _AlertsHomeState extends ConsumerState<AlertsHome> {
   late int _tab = widget.initialFired ? 1 : 0;
 
   @override
+  void didUpdateWidget(AlertsHome old) {
+    super.didUpdateWidget(old);
+    // فرع التنبيهات يبقى حيًّا في الموجّه: رابط عميق جديد ?tab=fired يجب أن يفتح «اتفعلت» حتى لو سبقت زيارة.
+    if (widget.initialFired && !old.initialFired) _tab = 1;
+  }
+
+  @override
   Widget build(BuildContext context) {
     final rules = ref.watch(alertRulesProvider);
     final events = ref.watch(alertEventsProvider);
@@ -199,8 +206,25 @@ class _FiredTab extends ConsumerWidget {
         Center(child: Text('لسه مفيش تنبيه اتفعل', style: TextStyle(color: p.muted))),
       AsyncData(:final value) => ListView.builder(
           padding: const EdgeInsets.symmetric(horizontal: MizanSpacing.x4),
-          itemCount: value.length + (isDemo ? 1 : 0),
+          itemCount: value.length + 1 + (isDemo ? 1 : 0),
           itemBuilder: (ctx, i) {
+            if (i == 0) {
+              final hasUnread = value.any((e) => !e.read);
+              return Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton(
+                  onPressed: hasUnread
+                      ? () async {
+                          final db = await ref.read(alertsDbProvider.future);
+                          db.markAllRead();
+                          ref.invalidate(alertEventsProvider);
+                        }
+                      : null,
+                  child: const Text('تعليم الكل كمقروء'),
+                ),
+              );
+            }
+            i -= 1;
             if (isDemo && i == 0) {
               return Padding(
                 padding: const EdgeInsets.only(bottom: MizanSpacing.x2),

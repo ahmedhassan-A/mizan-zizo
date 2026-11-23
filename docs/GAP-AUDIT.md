@@ -33,3 +33,8 @@
 - غائب في الكود: لوحة المالك /admin (7.9)، حذف الحساب (4.5/7.8)، «العيارات المفضلة» و«العملة» (7.8)، روابط عميقة /alerts?tab=fired وخيط /wallet?from=weekly (3.7؛ الموجود /prices/:asset فقط)، شرح إذن الإشعارات قبل طلبه (4.2؛ لا إشعارات أصلًا بلا FCM)، مؤشر تنبيهات غير مقروءة في الرئيسية (7.3؛ الشارة على الشريط فقط).
 - 7.3: sparkline لكل بطاقة أصل غير منفذ عمدًا (لا بيانات تاريخية حقيقية، ولا رسم مختلق).
 - موجود ومطابق شكليًّا: الحالة الفارغة «أضف أول قطعة»، تبديل المظهر والأرقام، قسم الأدوات، تغيير كلمة السر (بوابة المصادقة)، حفظ وصول /reset-password، /forgot-password، الصفحات القانونية.
+
+## Update: alerts deep link and home unread indicator
+- `/alerts?tab=fired` now has router-level coverage (test/alerts_router_link_test.dart). Found and fixed a real bug: the alerts branch stays alive, so a second visit ignored the link. `AlertsHome.didUpdateWidget` now honours it.
+- Home shows an unread-alerts row only when real unread alert events exist; it opens the fired tab. Added an explicit "mark all read" button (markAllRead was never called before, so unread never cleared).
+- Not tested: device, TalkBack, nav badge. `/wallet?from=weekly` still absent.

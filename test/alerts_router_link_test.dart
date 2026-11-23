@@ -1,0 +1,122 @@
+import 'support/flutter_paths.dart';
+import 'dart:io';
+
+import 'package:decimal/decimal.dart';
+import 'package:flutter/services.dart' as services;
+import 'package:mizan/src/engines/alert_engine.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart' hide LockState;
+import 'package:mizan/src/app.dart';
+import 'package:mizan/src/data/alerts_db.dart';
+import 'package:mizan/src/data/alerts_providers.dart';
+import 'package:mizan/src/data/auth_state.dart';
+import 'package:mizan/src/data/lock_state.dart';
+import 'package:mizan/src/data/portfolio_db.dart';
+import 'package:mizan/src/data/portfolio_providers.dart';
+import 'package:mizan/src/data/pricing_service.dart';
+import 'package:mizan/src/pricing/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class _SignedIn extends AuthController {
+  @override
+  AuthState build() => const AuthState(status: AuthStatus.signedIn, email: 'dev@mizan.app', userId: 'dev-user');
+}
+
+class _Unlocked extends LockController {
+  @override
+  LockState build() => LockState(enabled: false, hasPin: false, isLocked: false);
+}
+
+Future<void> _fonts() async {
+  final loader = services.FontLoader('IBMPlexSansArabic');
+  for (final f in [
+    'assets/fonts/IBMPlexSansArabic-Regular.ttf',
+    'assets/fonts/IBMPlexSansArabic-Medium.ttf',
+  ]) {
+    loader.addFont(File(f).readAsBytes().then((b) => b.buffer.asByteData()));
+  }
+  await loader.load();
+  final icons = services.FontLoader('MaterialIcons')
+    ..addFont(File(materialIconsPath())
+        .readAsBytes()
+        .then((b) => b.buffer.asByteData()));
+  await icons.load();
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  SharedPreferences.setMockInitialValues(<String, Object>{});
+  setUp(() async {
+    await _fonts();
+    const channel = MethodChannel('plugins.it_nomads.com/flutter_secure_storage');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async => null);
+  });
+
+  Future<void> pumpApp(WidgetTester tester, {void Function(AlertsDb)? seed}) async {
+    tester.view.physicalSize = const Size(780, 1688);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+    final portfolioDb = PortfolioDb.openAt(':memory:');
+    final alertsDb = AlertsDb.openAt(':memory:');
+    seed?.call(alertsDb);
+    addTearDown(portfolioDb.close);
+    addTearDown(alertsDb.close);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        lockProvider.overrideWith(() => _Unlocked()),
+        authProvider.overrideWith(_SignedIn.new),
+        spotProviderProvider.overrideWithValue(MockProvider()),
+        portfolioDbProvider.overrideWith((ref) async => portfolioDb),
+        alertsDbProvider.overrideWith((ref) async => alertsDb),
+      ],
+      child: const MizanApp(),
+    ));
+    await tester.pumpAndSettle();
+  }
+
+  Set<int> selectedTab(WidgetTester t) => t.widget<SegmentedButton<int>>(find.byType(SegmentedButton<int>)).selected;
+
+  testWidgets('الرابط العميق /alerts?tab=fired عبر الموجّه الفعلي يفتح تبويب اتفعلت؛ /alerts وحده يفتح النشطة', (tester) async {
+    await pumpApp(tester);
+    final router = GoRouter.of(tester.element(find.byType(Scaffold).first));
+    router.go('/alerts');
+    await tester.pumpAndSettle();
+    expect(selectedTab(tester), {0});
+    router.go('/');
+    await tester.pumpAndSettle();
+    router.go('/alerts?tab=fired');
+    await tester.pumpAndSettle();
+    expect(router.state.uri.toString(), '/alerts?tab=fired');
+    expect(selectedTab(tester), {1});
+  });
+
+  testWidgets('مؤشر الرئيسية: يظهر من أحداث فعلية فقط، يفتح اتفعلت، ويختفي بعد «تعليم الكل كمقروء»', (tester) async {
+    await pumpApp(tester);
+    expect(find.textContaining('عندك'), findsNothing, reason: 'بلا أحداث لا مؤشر');
+  });
+
+  testWidgets('مؤشر الرئيسية مع حدث غير مقروء', (tester) async {
+    await pumpApp(tester, seed: (db) {
+      db.upsertRule(AlertRule(
+          id: 'r1', assetCode: 'GOLD_21', kind: AlertKind.threshold,
+          direction: AlertDirection.above, thresholdEgp: Decimal.parse('1000000000')));
+      db.recordEvent(AlertEvent(
+          id: 'e1', alertId: 'r1', priceEgp: Decimal.parse('5000'),
+          firedAt: DateTime.utc(2026, 11, 22, 14)));
+    });
+    expect(find.text('عندك تنبيه واحد جديد'), findsOneWidget);
+    await tester.tap(find.text('عندك تنبيه واحد جديد'));
+    await tester.pumpAndSettle();
+    expect(selectedTab(tester), {1});
+    await tester.tap(find.text('تعليم الكل كمقروء'));
+    await tester.pumpAndSettle();
+    final router = GoRouter.of(tester.element(find.byType(Scaffold).first));
+    router.go('/');
+    await tester.pumpAndSettle();
+    expect(find.text('عندك تنبيه واحد جديد'), findsNothing);
+  });
+}

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/format/numfmt.dart';
+import '../../data/alerts_providers.dart';
 import '../../data/pricing_service.dart';
 import '../../data/settings.dart';
 import '../../pricing/models.dart';
@@ -49,6 +50,7 @@ class HomeScreen extends ConsumerWidget {
             if (hero != null) _HeroCard(quote: hero, format: format),
             const SizedBox(height: MizanSpacing.x4),
             HomePortfolioCard(board: b),
+            const _UnreadAlertsRow(),
             for (final code in _secondary)
               if (b[code] != null) ...[
                 _MiniAssetCard(quote: b[code]!, format: format),
@@ -261,6 +263,31 @@ class _QuickAction extends StatelessWidget {
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// مؤشر تنبيهات غير مقروءة: يظهر فقط لو فيه أحداث فعلية لم تُعلَّم كمقروءة، ويفتح تبويب «اتفعلت».
+class _UnreadAlertsRow extends ConsumerWidget {
+  const _UnreadAlertsRow();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final n = (ref.watch(alertEventsProvider).value ?? const []).where((e) => !e.read).length;
+    if (n == 0) return const SizedBox.shrink();
+    final p = context.palette;
+    return Padding(
+      padding: const EdgeInsets.only(top: MizanSpacing.x2, bottom: MizanSpacing.x2),
+      child: Card(
+        child: ListTile(
+          minVerticalPadding: 12,
+          leading: Icon(Icons.circle, size: 10, color: p.gold),
+          title: Text(n == 1 ? 'عندك تنبيه واحد جديد' : 'عندك $n تنبيهات جديدة',
+              style: TextStyle(color: p.text, fontSize: MizanType.s14)),
+          trailing: Icon(Icons.chevron_left, color: p.muted),
+          onTap: () => context.go('/alerts?tab=fired'),
         ),
       ),
     );
