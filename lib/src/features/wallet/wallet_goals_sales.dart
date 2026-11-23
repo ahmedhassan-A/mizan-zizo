@@ -163,7 +163,7 @@ class _GoalSheetState extends ConsumerState<_GoalSheet> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    return Padding(
+    return SingleChildScrollView(
       padding: const EdgeInsets.all(MizanSpacing.x5),
       child: Form(
         key: _formKey,
@@ -367,7 +367,7 @@ class _SaleSheetState extends ConsumerState<_SaleSheet> {
     final format = ref.watch(formatProvider);
     final asset = kAssetByCode[widget.bag.assetCode];
 
-    return Padding(
+    return SingleChildScrollView(
       padding: const EdgeInsets.all(MizanSpacing.x5),
       child: Form(
         key: _formKey,

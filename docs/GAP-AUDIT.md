@@ -187,3 +187,8 @@ Checked against the spec text (spec labels are not owner approval):
 - 768x1024 goldens (real font, inside ContentWidth 600): alerts, more, prices, wallet, zakat (with input), jewelry, asset page. Inspected: centered column, no overflow or collision. An earlier zakat render caught a mid-animation floating label; the golden now settles first.
 - 2x text on 360x640 (tablet_768_test): jewelry, asset, prices, more, alerts, wallet with data, plus zakat and login (separate tests). Each scrolls to the end with no exception and every visible ButtonStyleButton/TextField is at least 48 px tall. This is a geometry check, not proof that every control is reachable by TalkBack or by a real thumb, and sheets with the keyboard open are not covered.
 - Not covered: native device checks; light-theme 768; sheets at 768 beyond the generic bottom-sheet geometry test.
+
+## Keyboard-open sheets and compare disclosure (9:28)
+- Defect found and fixed: the goal sheet and the "سجّل بيع" sheet overflowed (131 px and 226 px) with the keyboard open at 2x text on 360x640. Both are now scrollable. test/sheets_keyboard_test.dart covers add-bag, goal, sale and new-alert sheets: no exception, and the primary button is reachable above a 300 px keyboard, at least 48 px tall.
+- Compare (19.10a): the result now carries a "تقديري" tag and a line saying the numbers come from daily device snapshots and are not a jeweler price or a transaction price. The reward gate is unchanged; compare stays user-unreachable without the entitlement.
+- Not covered: the edit-limit dialog, field-error rendering inside the other sheets with the keyboard open, a real keyboard on a device.

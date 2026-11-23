@@ -1,0 +1,103 @@
+import 'dart:io';
+
+import 'package:decimal/decimal.dart';
+import 'package:flutter/services.dart' as services;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:mizan/src/data/alerts_db.dart';
+import 'package:mizan/src/data/alerts_providers.dart';
+import 'package:mizan/src/data/auth_state.dart';
+import 'package:mizan/src/features/alerts/alerts_home.dart';
+import 'package:mizan/src/data/portfolio_db.dart';
+import 'package:mizan/src/data/portfolio_providers.dart';
+import 'package:mizan/src/data/pricing_service.dart';
+import 'package:mizan/src/features/wallet/wallet_goals_sales.dart';
+import 'package:mizan/src/features/wallet/wallet_home.dart';
+import 'package:mizan/src/pricing/provider.dart';
+import 'package:mizan/src/theme/app_theme.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/flutter_paths.dart';
+
+class _SignedIn extends AuthController {
+  @override
+  AuthState build() => const AuthState(status: AuthStatus.signedIn, email: 'dev@mizan.app', userId: 'dev-user');
+}
+
+Future<void> _fonts() async {
+  final loader = services.FontLoader('IBMPlexSansArabic');
+  for (final f in ['assets/fonts/IBMPlexSansArabic-Regular.ttf', 'assets/fonts/IBMPlexSansArabic-Medium.ttf']) {
+    loader.addFont(File(f).readAsBytes().then((b) => b.buffer.asByteData()));
+  }
+  await loader.load();
+  final icons = services.FontLoader('MaterialIcons')
+    ..addFont(File(materialIconsPath()).readAsBytes().then((b) => b.buffer.asByteData()));
+  await icons.load();
+}
+
+/// نوافذ الإدخال السفلية مع لوحة المفاتيح مفتوحة وخط 2x على شاشة 360x640:
+/// بلا استثناء، والتمرير يوصل إلى زر الحفظ/التأكيد فوق اللوحة.
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  SharedPreferences.setMockInitialValues(<String, Object>{});
+  setUp(() async => _fonts());
+
+  final bag = Bag(
+      id: 'b1',
+      assetCode: 'GOLD_21',
+      weightGrams: Decimal.parse('50'),
+      paidEgpPerGram: Decimal.parse('3000'),
+      boughtAt: DateTime.utc(2026, 10, 1));
+
+  Future<void> run(WidgetTester tester, void Function(BuildContext) open, String primaryText) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    tester.view.physicalSize = const Size(720, 1280);
+    tester.view.devicePixelRatio = 2.0;
+    tester.view.viewInsets = const FakeViewPadding(bottom: 600); // لوحة 300 منطقي
+    addTearDown(tester.view.reset);
+    final db = PortfolioDb.openAt(':memory:');
+    addTearDown(db.close);
+    db.upsert(bag);
+    final adb = AlertsDb.openAt(':memory:');
+    addTearDown(adb.close);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        authProvider.overrideWith(_SignedIn.new),
+        spotProviderProvider.overrideWithValue(MockProvider()),
+        portfolioDbProvider.overrideWith((ref) async => db),
+        alertsDbProvider.overrideWith((ref) async => adb),
+      ],
+      child: MaterialApp(
+        theme: MizanTheme.dark(),
+        locale: const Locale('ar'),
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        supportedLocales: const [Locale('ar')],
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Scaffold(
+            body: Builder(builder: (c) => TextButton(onPressed: () => open(c), child: const Text('افتح'))),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('افتح'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    final primary = find.widgetWithText(FilledButton, primaryText);
+    expect(primary, findsWidgets, reason: 'زر $primaryText غير موجود في النافذة');
+    await tester.ensureVisible(primary.first);
+    await tester.pumpAndSettle();
+    final r = tester.getRect(primary.first);
+    expect(r.height, greaterThanOrEqualTo(47.9));
+    expect(r.bottom, lessThanOrEqualTo(640 - 300 + 0.5), reason: 'الزر تحت لوحة المفاتيح');
+    expect(r.top, greaterThanOrEqualTo(0));
+    expect(tester.takeException(), isNull);
+  }
+
+  testWidgets('نافذة إضافة قطعة', (tester) async => run(tester, (c) => showAddBagSheet(c), 'احفظ'));
+  testWidgets('نافذة هدف', (tester) async => run(tester, (c) => showGoalSheet(c), 'احفظ الهدف'));
+  testWidgets('نافذة سجّل بيع', (tester) async => run(tester, (c) => showSaleSheet(c, bag), 'سجّل البيع'));
+  testWidgets('نافذة تنبيه جديد', (tester) async => run(tester, (c) => showAddAlertSheet(c), 'احفظ التنبيه'));
+}

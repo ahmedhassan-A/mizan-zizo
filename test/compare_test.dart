@@ -160,5 +160,8 @@ void main() {
     expect(find.byIcon(Icons.arrow_upward), findsOneWidget);
     // كل سعر يحمل ختم مصدره (demo هنا).
     expect(find.textContaining('بيانات تجريبية'), findsWidgets);
+    // وسم «تقديري» وسطر التنويه: ليست سعر صايغ ولا سعر معاملة.
+    expect(find.text('تقديري'), findsOneWidget);
+    expect(find.textContaining('مش سعر صايغ ولا سعر معاملة'), findsOneWidget);
   });
 }

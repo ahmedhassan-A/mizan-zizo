@@ -341,7 +341,14 @@ class _ResultCard extends StatelessWidget {
                   textDirection: TextDirection.ltr,
                   style: TextStyle(color: color, fontWeight: FontWeight.w600, fontFeatures: const [FontFeature.tabularFigures()]),
                 ),
+                const SizedBox(width: MizanSpacing.x2),
+                const EstimatedTag(),
               ],
+            ),
+            const SizedBox(height: MizanSpacing.x2),
+            Text(
+              'الأرقام دي من لقطات يومية سجّلها الجهاز، تقديرية، مش سعر صايغ ولا سعر معاملة فعلية.',
+              style: TextStyle(color: p.faint, fontSize: MizanType.s12, height: 1.5),
             ),
             if (result.weightEffectEgp != null) ...[
               const SizedBox(height: MizanSpacing.x2),
