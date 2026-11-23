@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart' hide LockState;
 import 'package:mizan/src/app.dart';
+import 'package:mizan/src/nav/wave_nav.dart';
 import 'package:mizan/src/data/alerts_db.dart';
 import 'package:mizan/src/data/alerts_providers.dart';
 import 'package:mizan/src/data/auth_state.dart';
@@ -159,4 +160,37 @@ void main() {
     await tester.pumpAndSettle();
     await expectLater(find.byType(MizanApp), matchesGoldenFile('goldens/alerts_fired_large.png'));
   });
+
+  for (final cfg in [(320.0, 2.0, 'w320'), (390.0, 2.0, 'w390')]) {
+    testWidgets('نهاية التمرير فوق الشريط السفلي: اتفعلت + الرئيسية (${cfg.$3}/×2)', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = cfg.$2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pumpApp(tester, seed: (db) {
+        db.upsertRule(AlertRule(
+            id: 'r1', assetCode: 'GOLD_21', kind: AlertKind.threshold,
+            direction: AlertDirection.above, thresholdEgp: Decimal.parse('1000000000')));
+        for (var i = 0; i < 6; i++) {
+          db.recordEvent(AlertEvent(
+              id: 'e$i', alertId: 'r1', priceEgp: Decimal.parse('5000'),
+              firedAt: DateTime.utc(2026, 11, 22, 8 + i)));
+        }
+      });
+      tester.view.physicalSize = Size(cfg.$1 * 2, 1400);
+      await tester.pumpAndSettle();
+      final router = GoRouter.of(tester.element(find.byType(Scaffold).first));
+      double navTop() => tester.getTopLeft(find.byType(WaveNav)).dy;
+      Future<void> endCheck(Finder last, String name) async {
+        await tester.drag(find.byType(Scrollable).last, const Offset(0, -6000));
+        await tester.pumpAndSettle();
+        expect(tester.getBottomLeft(last).dy, lessThanOrEqualTo(navTop()), reason: name);
+        await expectLater(find.byType(MizanApp), matchesGoldenFile('goldens/end_${name}_${cfg.$3}.png'));
+      }
+      router.go('/alerts?tab=fired');
+      await tester.pumpAndSettle();
+      await endCheck(find.byType(ListTile).last, 'fired');
+      router.go('/');
+      await tester.pumpAndSettle();
+      await endCheck(find.text('قارن'), 'home');
+    });
+  }
 }

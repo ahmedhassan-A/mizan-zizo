@@ -38,3 +38,6 @@
 - `/alerts?tab=fired` now has router-level coverage (test/alerts_router_link_test.dart). Found and fixed a real bug: the alerts branch stays alive, so a second visit ignored the link. `AlertsHome.didUpdateWidget` now honours it.
 - Home shows an unread-alerts row only when real unread alert events exist; it opens the fired tab. Added an explicit "mark all read" button (markAllRead was never called before, so unread never cleared).
 - Not tested: device, TalkBack, nav badge. `/wallet?from=weekly` still absent.
+
+## Update: large-text layout fixes (320px and 390px at 2x)
+Fixed from rendered evidence: alerts tab switcher squashed; alerts lists ended under the nav (now 120+safe-area bottom padding); home quick actions overflowed by 31px at 320/2x (Wrap); home mini cards broke names char by char (flexible row, price scales down only when needed); hero price wrapped the currency to its own line (FittedBox scaleDown on that one number). End-of-scroll tests assert last content bottom <= nav top. Not covered: other screens at 2x (prices, wallet, zakat, jewelry, more), device/TalkBack.

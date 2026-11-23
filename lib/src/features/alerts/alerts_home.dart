@@ -123,7 +123,7 @@ class _ActiveTab extends ConsumerWidget {
       AsyncData(:final value) when value.isEmpty => Center(
           child: Text('مفيش تنبيهات لسه — اعمل أول تنبيه', style: TextStyle(color: p.muted))),
       AsyncData(:final value) => ListView.builder(
-          padding: const EdgeInsets.symmetric(horizontal: MizanSpacing.x4),
+          padding: EdgeInsets.fromLTRB(MizanSpacing.x4, 0, MizanSpacing.x4, 120 + MediaQuery.paddingOf(context).bottom),
           itemCount: value.length,
           itemBuilder: (ctx, i) => _RuleRow(rule: value[i], format: format),
         ),
@@ -209,7 +209,7 @@ class _FiredTab extends ConsumerWidget {
       AsyncData(:final value) when value.isEmpty =>
         Center(child: Text('لسه مفيش تنبيه اتفعل', style: TextStyle(color: p.muted))),
       AsyncData(:final value) => ListView.builder(
-          padding: const EdgeInsets.symmetric(horizontal: MizanSpacing.x4),
+          padding: EdgeInsets.fromLTRB(MizanSpacing.x4, 0, MizanSpacing.x4, 120 + MediaQuery.paddingOf(context).bottom),
           itemCount: value.length + 1 + (isDemo ? 1 : 0),
           itemBuilder: (ctx, i) {
             if (i == 0) {

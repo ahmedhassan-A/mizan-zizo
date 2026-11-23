@@ -103,10 +103,17 @@ class _HeroCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: MizanSpacing.x2),
-            Text(
-              format.egp(quote.sellEgp ?? quote.rawEgpPerGram!),
-              textDirection: TextDirection.ltr,
-              style: Theme.of(context).textTheme.displayLarge?.copyWith(color: p.gold),
+            // الرقم الكبير يصغر فقط عند الضيق حتى يبقى «ج» معه في سطر واحد؛ بقية النصوص تحترم مقياس الخط كاملًا.
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  format.egp(quote.sellEgp ?? quote.rawEgpPerGram!),
+                  textDirection: TextDirection.ltr,
+                  style: Theme.of(context).textTheme.displayLarge?.copyWith(color: p.gold),
+                ),
+              ),
             ),
             const SizedBox(height: MizanSpacing.x1),
             ChangeBadge(changePct: quote.changePct, format: format),
@@ -143,33 +150,56 @@ class _MiniAssetCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final value = quote.rawEgpPerGram ?? quote.rawEgp;
+    // صف مرن بدل ListTile: الاسم يأخذ المتاح ويلتف بكلماته، والسعر يصغر عند الضيق فقط (لا يُقطع حرفًا حرفًا عند خط كبير).
     return Card(
-      child: ListTile(
-        title: Text(quote.asset.nameAr, style: TextStyle(color: p.text)),
-        subtitle: Text(
-          ageLabel(quote.capturedAt, mizanNow()),
-          style: TextStyle(color: p.faint, fontSize: MizanType.s12),
-        ),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              value == null
-                  ? '—'
-                  : format.egp(value, decimals: quote.asset.displayDecimals),
-              textDirection: TextDirection.ltr,
-              style: TextStyle(
-                color: p.text,
-                fontSize: MizanType.s20,
-                fontWeight: FontWeight.w600,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-            ),
-            const SizedBox(width: MizanSpacing.x2),
-            ChangeBadge(changePct: quote.changePct, format: format),
-          ],
-        ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(MizanRadii.lg),
         onTap: () => context.push('/prices/${quote.asset.code}'),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 64),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: MizanSpacing.x4, vertical: MizanSpacing.x2),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(quote.asset.nameAr, style: TextStyle(color: p.text)),
+                      Text(
+                        ageLabel(quote.capturedAt, mizanNow()),
+                        style: TextStyle(color: p.faint, fontSize: MizanType.s12),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: MizanSpacing.x2),
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          value == null ? '—' : format.egp(value, decimals: quote.asset.displayDecimals),
+                          textDirection: TextDirection.ltr,
+                          style: TextStyle(
+                            color: p.text,
+                            fontSize: MizanType.s20,
+                            fontWeight: FontWeight.w600,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                        const SizedBox(width: MizanSpacing.x2),
+                        ChangeBadge(changePct: quote.changePct, format: format),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -206,9 +236,10 @@ class _QuickActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      crossAxisAlignment: CrossAxisAlignment.start,
+    // Wrap بدل Row: عند الخط الكبير أو العرض الضيق تنزل الاختصارات لسطر ثانٍ بدل الفيضان.
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      runSpacing: MizanSpacing.x2,
       children: const [
         _QuickAction(icon: Icons.add, label: 'أضف ذهب', route: '/wallet', primary: true),
         _QuickAction(icon: Icons.notifications_outlined, label: 'تنبيه', route: '/alerts'),
