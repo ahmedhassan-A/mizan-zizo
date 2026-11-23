@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/assets/catalog.dart';
 import '../../core/format/numfmt.dart';
+import '../../core/clock.dart';
 import '../../core/money/money.dart';
 import '../../data/portfolio_db.dart';
 import '../../data/portfolio_providers.dart';
@@ -593,12 +594,12 @@ class _AddBagSheetState extends ConsumerState<_AddBagSheet> {
           : widget.existing!.makingPaidEgp.toString());
   late final TextEditingController _note = TextEditingController(text: widget.existing?.note ?? '');
   late String _asset = widget.existing?.assetCode ?? walletAssets.first.code;
-  late DateTime _boughtAt = widget.existing?.boughtAt.toLocal() ?? DateTime.now();
+  late DateTime _boughtAt = widget.existing?.boughtAt.toLocal() ?? mizanNow().toLocal();
   bool _saving = false;
   bool _failed = false;
 
   Future<void> _pickDate() async {
-    final now = DateTime.now();
+    final now = mizanNow();
     final picked = await showDatePicker(
       context: context,
       initialDate: _boughtAt.isAfter(now) ? now : _boughtAt,

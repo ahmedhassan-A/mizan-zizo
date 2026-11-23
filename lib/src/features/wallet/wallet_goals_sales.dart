@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/assets/catalog.dart';
+import '../../core/clock.dart';
 import '../../core/format/numfmt.dart';
 import '../../data/portfolio_db.dart';
 import '../../data/portfolio_providers.dart';
@@ -543,7 +544,7 @@ class _SaleSheetState extends ConsumerState<_SaleSheet> {
             feesEgp: comp.feesEgp,
             costBasisEgp: comp.costBasisEgp,
             realizedProfitEgp: comp.realizedProfitEgp,
-            soldAt: DateTime.now().toUtc(),
+            soldAt: mizanNow().toUtc(),
           ),
           remainingGrams: comp.closesHolding ? null : comp.remainingGrams,
         );

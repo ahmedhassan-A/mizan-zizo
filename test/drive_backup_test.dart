@@ -21,20 +21,14 @@ class _FakeAuth implements DriveAuthGateway {
 
 class _FakeFiles implements DriveFilesGateway {
   final files = <String, (String, List<int>, DateTime)>{};
-  final deleted = <String>[];
   var seq = 0;
   bool failUpload = false;
-  final failDeleteIds = <String>{};
-  bool failList = false;
 
   @override
-  Future<List<DriveBackupInfo>> listBackups() async {
-    if (failList) throw StateError('network');
-    return [
-      for (final e in files.entries)
-        DriveBackupInfo(id: e.key, name: e.value.$1, createdAt: e.value.$3),
-    ];
-  }
+  Future<List<DriveBackupInfo>> listBackups() async => [
+        for (final e in files.entries)
+          DriveBackupInfo(id: e.key, name: e.value.$1, createdAt: e.value.$3),
+      ];
 
   @override
   Future<DriveBackupInfo> upload(String name, List<int> bytes) async {
@@ -47,13 +41,6 @@ class _FakeFiles implements DriveFilesGateway {
 
   @override
   Future<List<int>> download(String id) async => files[id]!.$2;
-
-  @override
-  Future<void> deletePermanently(String id) async {
-    if (failDeleteIds.contains(id)) throw StateError('network');
-    deleted.add(id);
-    files.remove(id);
-  }
 }
 
 DriveBackupService _svc(_FakeFiles files, _FakeAuth auth, {DateTime? now}) =>
@@ -91,40 +78,16 @@ void main() {
     expect(r.message, contains('النسخة المحلية سليمة'));
   });
 
-  test('الاحتفاظ: يبقي الأحدث 5 ويحذف الأقدم نهائيًّا بعد الرفع', () async {
+  test('لا حذف تلقائي إطلاقًا: كل النسخ تُحفَظ بعد رفعات متتالية', () async {
     final files = _FakeFiles();
     final svc = _svc(files, _FakeAuth());
     for (var i = 0; i < 7; i++) {
-      await svc.uploadBackup('v$i');
+      final r = await svc.uploadBackup('v$i');
+      expect(r.ok, isTrue);
     }
-    expect(files.files.length, 5);
-    expect(files.deleted, ['f1', 'f2'], reason: 'الأقدم حُذف نهائيًّا (لا سلة في المجلد المخفي)');
-    expect(files.files.keys.toSet(), {'f3', 'f4', 'f5', 'f6', 'f7'});
-  });
-
-  test('فشل حذف قديم لا يُسكَت: يُبلَّغ في الرسالة والرفع ناجح', () async {
-    final files = _FakeFiles();
-    final svc = _svc(files, _FakeAuth());
-    for (var i = 0; i < 6; i++) {
-      await svc.uploadBackup('v$i');
-    }
-    // بعد الرفع السادس حُذف f1 (خارج الخمسة). نجعل حذف f2 يفشل ثم نرفع نسخة سابعة.
-    expect(files.deleted, ['f1']);
-    files.failDeleteIds.add('f2');
-    final r = await svc.uploadBackup('v7');
-    expect(r.ok, isTrue);
-    expect(r.message, contains('مقدرناش نحذف'));
-    expect(files.files.containsKey('f2'), isTrue, reason: 'الفاشل حذفه بقي ولم يُدَّعَ حذفه');
-  });
-
-  test('فشل مراجعة القديم للتنظيف: يُبلَّغ صراحة', () async {
-    final files = _FakeFiles();
-    final svc = _svc(files, _FakeAuth());
-    await svc.uploadBackup('v1');
-    files.failList = true;
-    final r = await svc.uploadBackup('v2');
-    expect(r.ok, isTrue);
-    expect(r.message, contains('مقدرناش نراجع النسخ القديمة'));
+    expect(files.files.length, 7,
+        reason: 'سياسة الاحتفاظ/الحذف قرار محجوز للمالك؛ الافتراضي حفظ الكل');
+    expect(files.files.keys.toSet(), {'f1', 'f2', 'f3', 'f4', 'f5', 'f6', 'f7'});
   });
 
   test('القائمة بلا حساب: فاضية بصدق لا خطأ؛ ومع حساب: الأحدث أولًا', () async {

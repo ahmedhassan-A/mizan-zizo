@@ -38,6 +38,16 @@ Future<void> _fonts() async {
 
 /// نوافذ الإدخال السفلية مع لوحة المفاتيح مفتوحة وخط 2x على شاشة 360x640:
 /// بلا استثناء، والتمرير يوصل إلى زر الحفظ/التأكيد فوق اللوحة.
+/// وميض مؤشر النص يتبع الوقت المزيّف، وزمن التسوية يتفاوت مع قراءة ملفات الخطوط
+/// الحقيقية (I/O خارج الوقت المزيّف)، فيتفاوت طور الوميض لقطةً بلقطة. نوحّد الطور
+/// على منتصف نصف-الدورة الخافت (500م.ث ظاهر / 500م.ث خافت) حتى تكون اللقطة حتمية.
+Future<void> _cursorHiddenPhase(WidgetTester tester) async {
+  const period = 1000;
+  const hiddenMid = 750;
+  final ms = tester.binding.clock.now().millisecondsSinceEpoch % period;
+  await tester.pump(Duration(milliseconds: (hiddenMid - ms) % period));
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   SharedPreferences.setMockInitialValues(<String, Object>{});
@@ -94,9 +104,11 @@ void main() {
       final sc = find.descendant(of: find.byType(BottomSheet), matching: find.byType(Scrollable)).first;
       await tester.drag(sc, const Offset(0, 3000));
       await tester.pumpAndSettle();
+      await _cursorHiddenPhase(tester);
       await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/${golden}_top.png'));
       await tester.drag(sc, const Offset(0, -3000));
       await tester.pumpAndSettle();
+      await _cursorHiddenPhase(tester);
       await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/${golden}_bottom.png'));
     }
     final primary = find.widgetWithText(FilledButton, primaryText);

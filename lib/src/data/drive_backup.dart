@@ -17,9 +17,6 @@ const kDriveBackupEnabled = false;
 /// ولا تُنقل — أقل كشف ممكن لنسخة تحمل بيانات مالية شخصية.
 const kDriveAppDataScope = 'https://www.googleapis.com/auth/drive.appdata';
 
-/// عدد النسخ المحفوظة على Drive؛ الأقدم يُحذف نهائيًّا (المجلد المخفي لا يدعم السلة).
-const kDriveBackupsKept = 5;
-
 class DriveBackupException implements Exception {
   const DriveBackupException(this.message);
   final String message;
@@ -37,13 +34,15 @@ class DriveBackupInfo {
 }
 
 /// واجهة ملفات Drive الضيقة — التنفيذ الحقيقي Google Drive API v3، والاختبارات
-/// تزوّفها. لا منطق هنا: كل قواعد التسمية والاحتفاظ والأخطاء في الخدمة فوقها.
+/// تزوّفها. لا منطق هنا: قواعد التسمية والأخطاء في الخدمة فوقها.
+///
+/// عمدًا لا توجد عملية حذف هنا: المجلد المخفي لا يدعم السلة، فأي حذف نهائي
+/// لا رجعة فيه، وسياسة الاحتفاظ/التنظيف قرار محجوز للمالك لم يُعتمد بعد.
+/// الافتراضي المعتمد: كل النسخ تُحفَظ ولا يُحذف منها شيء تلقائيًّا.
 abstract class DriveFilesGateway {
   Future<List<DriveBackupInfo>> listBackups();
   Future<DriveBackupInfo> upload(String name, List<int> bytes);
   Future<List<int>> download(String id);
-  /// حذف نهائي (المجلد المخفي لا يقبل الإتلاف).
-  Future<void> deletePermanently(String id);
 }
 
 /// بوابة مصادقة Google الضيقة: ترجع توكن وصول للنطاق أو null بلا حساب/رفض.
@@ -63,7 +62,8 @@ class DriveBackupResult {
 }
 
 /// نسخ ميزان الاحتياطي على مجلد بيانات التطبيق المخفي في Drive (اعتماد المالك
-/// 22 نوفمبر 12:53: «نسخ على الحساب + الهاتف + خيار Drive»).
+/// 22 نوفمبر 00:53: نسخ على الحساب + الهاتف + خيار Drive — بلا أي اعتماد
+/// لحذف أو سياسة احتفاظ، فكل النسخ تُحفَظ كما هي).
 /// لا يعمل فعليًّا طالما kDriveBackupEnabled = false — راجع ثلاثية التشغيل فوقه.
 class DriveBackupService {
   DriveBackupService({
@@ -87,9 +87,8 @@ class DriveBackupService {
     return 'mizan-backup-${n.year}${_two(n.month)}${_two(n.day)}-${_two(n.hour)}${_two(n.minute)}${_two(n.second)}.json';
   }
 
-  /// يرفع نص نسخة (من encodeBackup) ثم يطبق الاحتفاظ: يبقي الأحدث
-  /// [kDriveBackupsKept] ويحذف الأقدم نهائيًّا. فشل حذف قديم لا يُسكَت:
-  /// يُبلَّغ في الرسالة والنسخة الجديدة تبقى ناجحة.
+  /// يرفع نص نسخة (من encodeBackup) كملف جديد. لا حذف ولا تنظيف تلقائي:
+  /// النسخ القديمة تبقى كما هي حتى يقرر المالك سياسة احتفاظ صراحةً.
   Future<DriveBackupResult> uploadBackup(String backupText) async {
     final token = await _auth.requestToken();
     if (token == null) {
@@ -97,36 +96,15 @@ class DriveBackupService {
           ok: false, message: 'النسخ على Drive محتاج تسجيل دخول Google والموافقة على الإذن.');
     }
     final g = _gatewayFor(token);
-    final DriveBackupInfo created;
     try {
-      created = await g.upload(backupName(), utf8.encode(backupText));
+      final created = await g.upload(backupName(), utf8.encode(backupText));
+      return DriveBackupResult(ok: true, message: 'اترفعت نسخة على Drive باسم ${created.name}', info: created);
     } catch (_) {
       return const DriveBackupResult(ok: false, message: 'الرفع على Drive مكملش. النسخة المحلية سليمة، حاول تاني.');
     }
-
-    var msg = 'اترفعت نسخة على Drive باسم ${created.name}';
-    try {
-      final all = await g.listBackups();
-      all.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-      final stale = all.skip(kDriveBackupsKept).toList();
-      var failed = 0;
-      for (final s in stale) {
-        try {
-          await g.deletePermanently(s.id);
-        } catch (_) {
-          failed++;
-        }
-      }
-      if (failed > 0) {
-        msg += ' — بس مقدرناش نحذف $failed نسخة قديمة؛ موجودين على Drive لحد ما تتحذف يدويًّا.';
-      }
-    } catch (_) {
-      msg += ' — ومقدرناش نراجع النسخ القديمة للتنظيف؛ هي موجودة بأسمائها وتواريخها.';
-    }
-    return DriveBackupResult(ok: true, message: msg, info: created);
   }
 
-  /// آخر نسخ على Drive، الأحدث أولًا. بلا حساب: قائمة فاضية بصدق لا خطأ.
+  /// كل النسخ على Drive، الأحدث أولًا. بلا حساب: قائمة فاضية بصدق لا خطأ.
   Future<List<DriveBackupInfo>> listBackups() async {
     final token = await _auth.existingToken();
     if (token == null) return const [];
@@ -161,7 +139,8 @@ class GoogleAuthClient extends http.BaseClient {
   void close() => _inner.close();
 }
 
-/// التنفيذ الحقيقي فوق Drive API v3. قشرة شبكة رقيقة: لا منطق تسمية ولا احتفاظ هنا.
+/// التنفيذ الحقيقي فوق Drive API v3. قشرة شبكة رقيقة: لا منطق تسمية هنا،
+/// ولا حذف إطلاقًا (راجع DriveFilesGateway).
 class GoogleDriveFilesGateway implements DriveFilesGateway {
   GoogleDriveFilesGateway(String accessToken) : _api = drive.DriveApi(GoogleAuthClient(accessToken));
   final drive.DriveApi _api;
@@ -214,7 +193,4 @@ class GoogleDriveFilesGateway implements DriveFilesGateway {
     }
     return out;
   }
-
-  @override
-  Future<void> deletePermanently(String id) => _api.files.delete(id);
 }
