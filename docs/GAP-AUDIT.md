@@ -376,3 +376,17 @@ Device-required after the next build (unchanged, honest): install + smoke on a r
 - الأسعار: MockProvider هو الافتراضي فقط؛ LiveSpotProvider (gold-api.com للمعادن +
   Frankfurter للعملات، مجانيان بلا مفتاح) وLiveWithCacheProvider منفذان فعليًّا
   في lib/src/pricing/live_provider.dart وموسومان global مشتق عالمي لا سوق محلي.
+
+## 2026-11-23 23:39 — تسوية كبرى: مصدر الأسعار الحي مربوط فعلًا
+- تصحيح علني لجردي: بند «لا مصدر أسعار» كان خطأ. main.dart يربط
+  LiveWithCacheProvider(LiveSpotProvider, PrefsSpotCache) منذ b2192df، والمسجل
+  LocalPriceHistory يكتب اللقطات الموسومة global من كل لوحة ناجحة. Mock افتراضي
+  اختبارات فقط. التاريخ يتراكم جهازيًّا من أول تشغيل حقيقي.
+- تحقق حمولات حي 23:37: gold-api /price/XAU و/XAG (symbol/currency/price/updatedAt-Z)
+  وFrankfurter v2 /v2/rates?base=USD&quotes=EGP,EUR,SAR,GBP,AED,KWD (قائمة
+  base/quote/rate/date، EGP حاضر 53.999 بتاريخ اليوم) — يطابقان المحلل حرفيًّا.
+- الالتزامات مقروءة ومحفوظة: gold-api (تجاري مسموح، بلا مفتاح للّحظي، كادانس 30ث)
+  https://gold-api.com/terms ؛ Frankfurter (MIT، بلا حصص، مرجعية يومية رسمية)
+  https://frankfurter.dev/license/ — لا قبول نقر ولا حساب مطلوب لما نستخدمه.
+- المتبقي في الأسعار: نية السوق المحلي المصري (توسعة R4 مرخّصة لاحقًا) محفوظة
+  كما هي بلا استبدال صامت؛ الرسوم تتبع تراكم التاريخ الموثوق.
