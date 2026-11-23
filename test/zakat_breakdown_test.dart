@@ -96,4 +96,29 @@ void main() {
     expect(find.text('معاينة البطاقة قبل المشاركة'), findsOneWidget);
     expect(find.text('شارك البطاقة'), findsOneWidget);
   });
+
+  testWidgets('خط 2x على شاشة قصيرة: آخر حقل وزر المشاركة في الزكاة يُوصل إليهما بالتمرير وبحجم لمس 48', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    tester.view.physicalSize = const Size(720, 5000); // طويلة لبناء كل الحقول وإدخال قيمة
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_app(const ZakatScreen(), const []));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(1), '100');
+    await tester.pumpAndSettle();
+    tester.view.physicalSize = const Size(720, 1280); // 360x640 منطقي
+    await tester.pumpAndSettle();
+    final last = find.widgetWithText(TextField, 'النقد بالجنيه المصري');
+    final sc = find.byType(Scrollable).first;
+    await tester.dragUntilVisible(last, sc, const Offset(0, -150));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(last).height, greaterThanOrEqualTo(48));
+    final share = find.text('شارك النتيجة');
+    await tester.dragUntilVisible(share, sc, const Offset(0, 150));
+    await tester.pumpAndSettle();
+    final btn = find.ancestor(of: share, matching: find.byType(TextButton)).first;
+    expect(tester.getSize(btn).height, greaterThanOrEqualTo(48));
+    expect(tester.takeException(), isNull);
+  });
 }
