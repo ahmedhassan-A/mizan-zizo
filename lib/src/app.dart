@@ -136,7 +136,7 @@ final _routerProvider = Provider<GoRouter>((ref) {
             GoRoute(path: '/wallet', builder: (c, s) => const WalletScreen()),
           ]),
           StatefulShellBranch(routes: [
-            GoRoute(path: '/alerts', builder: (c, s) => const AlertsScreen()),
+            GoRoute(path: '/alerts', builder: (c, s) => AlertsScreen(initialFired: s.uri.queryParameters['tab'] == 'fired')),
           ]),
           StatefulShellBranch(routes: [
             GoRoute(path: '/more', builder: (c, s) => const MoreScreen()),

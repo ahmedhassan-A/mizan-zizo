@@ -17,14 +17,17 @@ import '../../theme/tokens.dart';
 
 /// التنبيهات بعد الدخول (7.5): نشطة/اتفعلت، إنشاء بمراعاة الأساس، 409 ودية، تجميد عند قِدم الأسعار.
 class AlertsHome extends ConsumerStatefulWidget {
-  const AlertsHome({super.key});
+  const AlertsHome({super.key, this.initialFired = false});
+
+  /// الرابط العميق /alerts?tab=fired يفتح تبويب «اتفعلت» (3.7).
+  final bool initialFired;
 
   @override
   ConsumerState<AlertsHome> createState() => _AlertsHomeState();
 }
 
 class _AlertsHomeState extends ConsumerState<AlertsHome> {
-  int _tab = 0;
+  late int _tab = widget.initialFired ? 1 : 0;
 
   @override
   Widget build(BuildContext context) {

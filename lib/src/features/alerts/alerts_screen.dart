@@ -9,7 +9,9 @@ import 'alerts_home.dart';
 
 /// التنبيهات (7.5): خلف حساب؛ التذكير بسببه المحدد وقابل للتخطي (19.1).
 class AlertsScreen extends ConsumerWidget {
-  const AlertsScreen({super.key});
+  const AlertsScreen({super.key, this.initialFired = false});
+
+  final bool initialFired;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -57,6 +59,6 @@ class AlertsScreen extends ConsumerWidget {
       );
     }
 
-    return const AlertsHome();
+    return AlertsHome(initialFired: initialFired);
   }
 }
