@@ -244,10 +244,12 @@ class _RuleRow extends ConsumerWidget {
     var dupFound = false;
     String? failure;
     var busy = false;
+    final errKey = GlobalKey();
     await showDialog<void>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setS) => AlertDialog(
+          scrollable: true,
           title: Text(isPct ? 'تعديل نسبة الحركة' : 'تعديل الحد'),
           content: Form(
             key: key,
@@ -261,8 +263,9 @@ class _RuleRow extends ConsumerWidget {
               ),
               if (failure != null)
                 Padding(
+                  key: errKey,
                   padding: const EdgeInsets.only(top: 8),
-                  child: Text(failure!, key: const Key('save-error'), style: TextStyle(color: Theme.of(ctx).colorScheme.error)),
+                  child: Text(failure!, key: const Key('save-error'), textAlign: TextAlign.start, style: TextStyle(color: Theme.of(ctx).colorScheme.error)),
                 ),
             ]),
           ),
@@ -291,6 +294,11 @@ class _RuleRow extends ConsumerWidget {
                         setS(() {
                           busy = false;
                           failure = 'مقدرناش نحفظ الحد الجديد. راجع الحد الحالي وحاول تاني.';
+                        });
+                        // مع الخط الكبير ولوحة المفاتيح قد تقع الرسالة خارج الجزء الظاهر: نمرّر إليها.
+                        WidgetsBinding.instance.addPostFrameCallback((_) {
+                          final c = errKey.currentContext;
+                          if (c != null) Scrollable.ensureVisible(c, duration: Duration.zero);
                         });
                       }
                     },

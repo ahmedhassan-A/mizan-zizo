@@ -146,4 +146,36 @@ void main() {
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/x2_goal_save_failed.png'));
     db.close();
   });
+
+  for (final cfg in [('normal', 1.0, 0.0, 'edit_limit_failed_1x'), ('2x + simulated keyboard', 2.0, 600.0, 'edit_limit_failed_2x_kb')]) {
+    testWidgets('edit-limit save failure, inline error with retained input: ${cfg.$1}', (t) async {
+      final db = AlertsDb.openAt(':memory:');
+      db.upsertRule(AlertRule(id: 'a1', assetCode: 'GOLD_21', kind: AlertKind.threshold, direction: AlertDirection.above,
+          thresholdEgp: Decimal.parse('5000'), createdAt: kTestNow.subtract(const Duration(days: 3))));
+      await _pump(t, const AlertsHome(), [alertsDbProvider.overrideWith((ref) async => db)],
+          light: false, size: const Size(720, 1280), scale: cfg.$2, wide: false);
+      await t.tap(find.textContaining('5,000').first);
+      await t.pumpAndSettle();
+      if (cfg.$3 > 0) {
+        t.view.viewInsets = FakeViewPadding(bottom: cfg.$3);
+        addTearDown(t.view.resetViewInsets);
+        await t.pumpAndSettle();
+      }
+      db.connection.execute("CREATE TRIGGER f_upd BEFORE UPDATE ON alerts BEGIN SELECT RAISE(ABORT, 'disk'); END");
+      db.connection.execute("CREATE TRIGGER f_ins BEFORE INSERT ON alerts BEGIN SELECT RAISE(ABORT, 'disk'); END");
+      await t.enterText(find.byType(TextFormField), '6000');
+      await t.tap(find.text('حفظ'));
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+      expect(find.byKey(const Key('save-error')), findsOneWidget);
+      expect(find.text('6000'), findsOneWidget);
+      for (final label in ['حفظ', 'إلغاء']) {
+        final r = t.getRect(find.ancestor(of: find.text(label), matching: find.byWidgetPredicate((w) => w is ButtonStyleButton)).first);
+        expect(r.bottom, lessThanOrEqualTo(640 - cfg.$3 / 2 + 0.5), reason: 'زر $label فوق اللوحة');
+        expect(r.height, greaterThanOrEqualTo(47.9));
+      }
+      await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/${cfg.$4}.png'));
+      db.close();
+    });
+  }
 }
