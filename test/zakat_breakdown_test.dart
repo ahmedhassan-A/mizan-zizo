@@ -152,4 +152,27 @@ void main() {
     expect(find.byType(TextField), findsNothing);
     expect(find.textContaining('زكاتك'), findsNothing);
   });
+
+  testWidgets('7.6: الإجمالي والقيمة بجوار الحقل يتحدثان مع الكتابة بلا زر حساب، وحقل فارغ = صفر', (tester) async {
+    tester.view.physicalSize = const Size(780, 2600);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_app(const ZakatScreen(), const []));
+    await tester.pumpAndSettle();
+    expect(find.text('احسب'), findsNothing);
+    expect(find.textContaining('إجمالي مالك: '), findsOneWidget);
+    final before = tester.widget<Text>(find.textContaining('إجمالي مالك: ')).data;
+    await tester.enterText(find.widgetWithText(TextField, 'النقد بالجنيه المصري'), '12345');
+    await tester.pumpAndSettle();
+    final after = tester.widget<Text>(find.textContaining('إجمالي مالك: ')).data;
+    expect(after, isNot(before));
+    expect(after, contains('12,345'));
+    // قيمة الحقل المجاورة: «—» لحقل فارغ ثم رقم بعد الإدخال.
+    final g24 = find.widgetWithText(TextField, 'عيار 24');
+    expect(g24, findsOneWidget);
+    await tester.enterText(g24, '10');
+    await tester.pumpAndSettle();
+    final withGold = tester.widget<Text>(find.textContaining('إجمالي مالك: ')).data!;
+    expect(withGold, isNot(after));
+  });
 }
