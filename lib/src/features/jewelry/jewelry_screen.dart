@@ -2,6 +2,8 @@ import 'package:decimal/decimal.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/clock.dart';
+import '../../core/format/numfmt.dart' show ageLabel;
 import '../../core/assets/catalog.dart';
 import '../../core/money/money.dart';
 import '../../data/pricing_service.dart';
@@ -177,6 +179,22 @@ class _JewelryScreenState extends ConsumerState<JewelryScreen> {
                   padding: const EdgeInsets.all(MizanSpacing.x4),
                   child: Column(
                     children: [
+                      // مصدر السعر وعمره ظاهران دائمًا؛ وعند القِدم سطر صريح بأن الأرقام ليست سعر اللحظة.
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: StampBadge(stamp: q.stamp, stale: q.stale, capturedAt: q.capturedAt, fxAsOf: q.fxAsOf),
+                      ),
+                      if (q.stale != StaleLevel.fresh)
+                        Padding(
+                          key: const Key('jewelry-stale-note'),
+                          padding: const EdgeInsets.only(top: MizanSpacing.x1, bottom: MizanSpacing.x2),
+                          child: Text(
+                            q.stale == StaleLevel.outdated
+                                ? 'السعر ده قديم (${ageLabel(q.capturedAt, mizanNow())}). الإجمالي تقدير على آخر سعر معروف، مش سعر دلوقتي، وبيع الكسر والخسارة مخفيين.'
+                                : 'السعر ده متأخر (${ageLabel(q.capturedAt, mizanNow())}). الأرقام تقدير على آخر سعر معروف مش سعر لحظي.',
+                            style: TextStyle(color: p.warn, fontSize: MizanType.s12, height: 1.5),
+                          ),
+                        ),
                       _line('قيمة الذهب الخام', format.egp(inv.rawGoldEgp), p),
                       _line('المصنعية', format.egp(inv.makingEgp), p),
                       _line('ضريبة تقديرية على المصنعية (نسبة تدخلها انت — مش قاعدة قانونية مؤكدة)', format.egp(inv.vatEgp), p),

@@ -34,10 +34,20 @@ class AlertRulesController extends AsyncNotifier<List<AlertRule>> {
     return null;
   }
 
-  Future<void> setActive(String id, bool active) async {
+  /// يرجع true لو الحفظ نجح. فشل الكتابة المحلية (مساحة/قفل/تلف) لا يُبتلع ولا يترك المفتاح
+  /// على قيمة لم تُحفظ: نعيد القراءة من قاعدة البيانات فتعكس الواجهة الحالة الحقيقية.
+  Future<bool> setActive(String id, bool active) async {
     final db = await ref.read(alertsDbProvider.future);
-    db.setActive(id, active);
-    await _refresh();
+    try {
+      db.setActive(id, active);
+      await _refresh();
+      return true;
+    } catch (_) {
+      try {
+        await _refresh();
+      } catch (_) {}
+      return false;
+    }
   }
 
   /// تعديل الحد فقط. يرجع التنبيه المطابق النشط إن صار التعديل نسخة منه (لا يحفظ)، وإلا null بعد الحفظ.

@@ -138,4 +138,25 @@ void main() {
     await t.pumpAndSettle();
     expect(db.loadRules().single.active, isTrue);
   });
+
+  testWidgets('7.5: فشل كتابة المفتاح محليًا: رسالة، بلا استثناء غير ممسوك، والمفتاح يبقى على الحالة المحفوظة', (t) async {
+    final db = await pump(t, const []);
+    db.upsertRule(AlertRule(
+      id: 'r1',
+      assetCode: 'GOLD_21',
+      kind: AlertKind.threshold,
+      direction: AlertDirection.above,
+      thresholdEgp: Decimal.parse('5000'),
+    ));
+    final c = ProviderScope.containerOf(t.element(find.byType(AlertsHome)));
+    c.invalidate(alertRulesProvider);
+    await t.pumpAndSettle();
+    expect(t.widget<Switch>(find.byType(Switch)).value, isTrue);
+    db.close(); // يحاكي فشل التخزين المحلي: كل كتابة بعدها ترمي.
+    await t.tap(find.byType(Switch));
+    await t.pumpAndSettle();
+    expect(find.text('مقدرناش نحفظ التغيير، حاول تاني'), findsOneWidget);
+    expect(t.widget<Switch>(find.byType(Switch)).value, isTrue, reason: 'لم يُحفظ شيء فلا تظهر حالة جديدة');
+    expect(t.takeException(), isNull);
+  });
 }

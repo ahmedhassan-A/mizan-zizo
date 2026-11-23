@@ -185,7 +185,13 @@ class _RuleRow extends ConsumerWidget {
               height: 44,
               child: Switch(
                 value: rule.active,
-                onChanged: (v) => ref.read(alertRulesProvider.notifier).setActive(rule.id, v),
+                onChanged: (v) async {
+                  final messenger = ScaffoldMessenger.of(context);
+                  final ok = await ref.read(alertRulesProvider.notifier).setActive(rule.id, v);
+                  if (!ok) {
+                    messenger.showSnackBar(const SnackBar(content: Text('مقدرناش نحفظ التغيير، حاول تاني')));
+                  }
+                },
               ),
             ),
             IconButton(

@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mizan/src/core/clock.dart';
 import 'package:mizan/src/data/auth_state.dart';
 import 'package:mizan/src/data/pricing_service.dart';
 import 'package:mizan/src/features/jewelry/jewelry_screen.dart';
@@ -65,6 +66,7 @@ void main() {
       expect(find.text(l), findsOneWidget, reason: l);
     }
     expect(find.textContaining('المحل بيرجعلك سعر المعدن بس'), findsOneWidget);
+    expect(find.byKey(const Key('jewelry-stale-note')), findsNothing, reason: 'سعر حديث: لا سطر قِدم');
     expect(find.text('تقديري'), findsWidgets);
     // تبديل إلى النسبة ثم الرجوع: قيمة الجنيه/جرام لا تضيع.
     await t.tap(find.text('نسبة %'));
@@ -89,16 +91,23 @@ void main() {
   });
 
   testWidgets('7.7: قِدم شديد يخفي بيع الكسر والخسارة والجملة ويبقي «لو هتشتري» موسومًا', (t) async {
+    // بعد 30 يومًا من لقطة السعر: لوحة مُعمَّرة وساعة التطبيق على نفس اللحظة فيظهر العمر الحقيقي.
+    final saved = mizanClock;
+    addTearDown(() => mizanClock = saved);
+    final far = kTestNow.add(const Duration(days: 30));
     await pump(t, [
-      freshBoardProvider.overrideWith((ref) {
-        final far = kTestNow.add(const Duration(days: 30));
-        return ref.watch(priceBoardProvider).whenData((b) => b.withAgeAt(far));
-      }),
+      freshBoardProvider.overrideWith((ref) => ref.watch(priceBoardProvider).whenData((b) => b.withAgeAt(far))),
     ]);
+    mizanClock = () => far; // اللقطة التُقطت قبل 30 يومًا بساعة التطبيق؛ العرض يحسب العمر منها.
     await t.enterText(find.widgetWithText(TextField, 'الوزن بالجرام'), '10');
     await t.pumpAndSettle();
     expect(find.text('الإجمالي «لو هتشتري»'), findsOneWidget);
     expect(find.text('تقديري'), findsWidgets);
+    // مصدر السعر وعمره ظاهران، وسطر القِدم يقول صراحة إن الرقم ليس سعر اللحظة.
+    expect(find.byKey(const Key('jewelry-stale-note')), findsOneWidget);
+    expect(find.textContaining('مش سعر دلوقتي'), findsOneWidget);
+    expect(find.text('غير محدّث'), findsOneWidget);
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/jewelry_stale_outdated.png'));
     expect(find.text('«لو هتبيع كسر»'), findsNothing);
     expect(find.text('الخسارة مقابل الفاتورة'), findsNothing);
     expect(find.textContaining('المحل بيرجعلك'), findsNothing);
