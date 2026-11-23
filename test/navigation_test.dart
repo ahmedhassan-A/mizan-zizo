@@ -14,6 +14,7 @@ import 'package:mizan/src/data/lock_state.dart';
 import 'package:mizan/src/data/portfolio_db.dart';
 import 'package:mizan/src/data/portfolio_providers.dart';
 import 'package:mizan/src/data/pricing_service.dart';
+import 'package:mizan/src/features/widgets/mizan_widgets.dart' show kMaxContentWidth;
 import 'package:mizan/src/pricing/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -48,8 +49,8 @@ void main() {
         .setMockMethodCallHandler(channel, (call) async => null);
   });
 
-  Future<void> pumpApp(WidgetTester tester) async {
-    tester.view.physicalSize = const Size(780, 1688);
+  Future<void> pumpApp(WidgetTester tester, {Size size = const Size(780, 1688)}) async {
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 2.0;
     addTearDown(tester.view.reset);
     final portfolioDb = PortfolioDb.openAt(':memory:');
@@ -124,5 +125,31 @@ void main() {
     router.go('/legal/privacy');
     await tester.pumpAndSettle();
     expect(find.text('سياسة الخصوصية'), findsOneWidget);
+  });
+
+  testWidgets('768 عرضًا: الغلاف والتنقل والنوافذ السفلية داخل عمود 600 ومتمركزة', (tester) async {
+    await pumpApp(tester, size: const Size(1536, 2048));
+    // الغلاف (Scaffold) لا يتجاوز العرض الأقصى ومتمركز.
+    final scaffold = tester.getRect(find.byType(Scaffold).first);
+    expect(scaffold.width, kMaxContentWidth);
+    expect(scaffold.center.dx, closeTo(384, 0.5));
+    // شريط التنقل داخل العمود.
+    final nav = tester.getRect(find.text('المزيد').last);
+    expect(nav.left, greaterThanOrEqualTo(scaffold.left));
+    expect(nav.right, lessThanOrEqualTo(scaffold.right));
+    // نافذة سفلية: تُفتح داخل نفس العمود، لا بعرض الشاشة كلها.
+    final ctx = tester.element(find.byType(Scaffold).first);
+    showModalBottomSheet<void>(
+      context: ctx,
+      builder: (_) => const SizedBox(height: 200, child: Center(child: Text('نافذة اختبار'))),
+    );
+    await tester.pumpAndSettle();
+    final sheet = tester.getRect(find.ancestor(of: find.text('نافذة اختبار'), matching: find.byType(BottomSheet)).first);
+    expect(sheet.width, lessThanOrEqualTo(kMaxContentWidth));
+    expect(sheet.left, greaterThanOrEqualTo(scaffold.left - 0.5));
+    // تبويب جديد يعمل في العرض العريض.
+    Navigator.of(ctx).pop();
+    await tester.pumpAndSettle();
+    await expectTab(tester, 'الأسعار');
   });
 }
