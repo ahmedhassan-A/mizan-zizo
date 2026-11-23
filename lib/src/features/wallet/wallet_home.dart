@@ -237,10 +237,10 @@ class _WalletBodyState extends ConsumerState<_WalletBody> {
           Card(
             child: Padding(
               padding: const EdgeInsets.all(MizanSpacing.x4),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
+              child: Builder(builder: (context) {
+                // خط كبير: عمودان متجاوران يتلاصق رقماهما، فنكدّسهما بفاصل واضح.
+                final large = MediaQuery.textScalerOf(context).scale(14) / 14 > 1.3;
+                final cost = Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text('التكلفة الكلية', style: TextStyle(color: p.muted, fontSize: MizanType.s12)),
@@ -251,10 +251,8 @@ class _WalletBodyState extends ConsumerState<_WalletBody> {
                               style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()])),
                         ),
                       ],
-                    ),
-                  ),
-                  Expanded(
-                    child: Column(
+                    );
+                final profit = Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text('الربح/الخسارة', style: TextStyle(color: p.muted, fontSize: MizanType.s12)),
@@ -270,10 +268,15 @@ class _WalletBodyState extends ConsumerState<_WalletBody> {
                           ),
                         ),
                       ],
-                    ),
-                  ),
-                ],
-              ),
+                    );
+                if (large) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [cost, Divider(color: p.hairline, height: MizanSpacing.x4), profit],
+                  );
+                }
+                return Row(children: [Expanded(child: cost), Expanded(child: profit)]);
+              }),
             ),
           ),
           if (hasRealized)
