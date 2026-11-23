@@ -1,0 +1,169 @@
+import 'dart:typed_data';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:share_plus/share_plus.dart';
+
+import '../../core/format/numfmt.dart';
+import '../../data/settings.dart';
+import '../../pricing/models.dart';
+import '../../theme/app_theme.dart';
+import '../../theme/tokens.dart';
+import '../widgets/mizan_widgets.dart';
+import '../zakat/zakat_share.dart' show captureCardPng;
+
+const kPriceShareDisclaimer = 'تقديري وللاسترشاد. مش سعر محل بعينه.';
+
+/// سطور البطاقة. لا تُصنع أرقام: لو السعر قديم (أكثر من 6 ساعات) تختفي الأرقام
+/// وتبقى علامة القِدم، وسعر العرض هو «لو هتبيع كسر» كما في المواصفة.
+List<String> priceShareLines(AssetQuote q, MizanFormat format, DateTime date) {
+  final d =
+      '${date.year}/${date.month.toString().padLeft(2, '0')}/${date.day.toString().padLeft(2, '0')} '
+      '${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
+  return [
+    if (q.hidesTradeLines)
+      'السعر قديم ومش محدّث، فمفيش رقم معروض'
+    else ...[
+      'لو هتبيع كسر: ${format.egp(q.sellEgp!)}',
+      'لو هتشتري: ${format.egp(q.buyEgp!)}',
+    ],
+    'آخر تحديث: $d',
+  ];
+}
+
+/// البطاقة 4:5 (360×450 منطقيًّا، تُلتقط ×3 = 1080×1350).
+class PriceShareCard extends StatelessWidget {
+  const PriceShareCard({super.key, required this.quote, required this.format, required this.light});
+
+  final AssetQuote quote;
+  final MizanFormat format;
+  final bool light;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = light ? MizanTheme.light() : MizanTheme.dark();
+    return Theme(
+      data: theme,
+      child: Builder(builder: (context) {
+        final p = context.palette;
+        final lines = priceShareLines(quote, format, quote.capturedAt);
+        return Directionality(
+          textDirection: TextDirection.rtl,
+          child: Container(
+            width: 360,
+            height: 450,
+            padding: const EdgeInsets.all(MizanSpacing.x5),
+            decoration: BoxDecoration(
+              color: p.bg,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: p.hairline),
+            ),
+            child: DefaultTextStyle(
+              style: TextStyle(color: p.text, fontFamily: 'IBMPlexSansArabic'),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(children: [
+                    Text('ميزان',
+                        style: TextStyle(color: p.gold, fontSize: MizanType.s16, fontWeight: FontWeight.w600)),
+                    const Spacer(),
+                    const EstimatedTag(),
+                  ]),
+                  const Spacer(),
+                  Text(quote.asset.nameAr, style: TextStyle(color: p.muted, fontSize: MizanType.s16)),
+                  const SizedBox(height: MizanSpacing.x2),
+                  if (!quote.hidesTradeLines)
+                    Text(format.egp(quote.sellEgp!),
+                        textDirection: TextDirection.ltr,
+                        style: TextStyle(color: p.text, fontSize: 44, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: MizanSpacing.x2),
+                  if (!quote.hidesTradeLines) ChangeBadge(changePct: quote.changePct, format: format),
+                  const SizedBox(height: MizanSpacing.x4),
+                  for (final l in lines)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 2),
+                      child: Text(l, style: TextStyle(color: p.text, fontSize: MizanType.s14)),
+                    ),
+                  const Spacer(),
+                  StampBadge(
+                      stamp: quote.stamp, stale: quote.stale, capturedAt: quote.capturedAt, fxAsOf: quote.fxAsOf, onTap: () {}),
+                  const SizedBox(height: MizanSpacing.x2),
+                  Text(kPriceShareDisclaimer,
+                      style: TextStyle(color: p.faint, fontSize: MizanType.s12, height: 1.6)),
+                ],
+              ),
+            ),
+          ),
+        );
+      }),
+    );
+  }
+}
+
+Future<void> showPriceShareSheet(BuildContext context, AssetQuote quote) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    builder: (_) => _PriceShareSheet(quote: quote),
+  );
+}
+
+class _PriceShareSheet extends ConsumerStatefulWidget {
+  const _PriceShareSheet({required this.quote});
+  final AssetQuote quote;
+  @override
+  ConsumerState<_PriceShareSheet> createState() => _PriceShareSheetState();
+}
+
+class _PriceShareSheetState extends ConsumerState<_PriceShareSheet> {
+  final _key = GlobalKey();
+  bool _light = false;
+  bool _sharing = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final format = ref.watch(formatProvider);
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(MizanSpacing.x5),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Text('معاينة البطاقة قبل المشاركة',
+            style: TextStyle(color: p.text, fontSize: 18, fontWeight: FontWeight.w600)),
+        const SizedBox(height: MizanSpacing.x3),
+        Center(
+          child: RepaintBoundary(
+            key: _key,
+            child: PriceShareCard(quote: widget.quote, format: format, light: _light),
+          ),
+        ),
+        SwitchListTile(
+          value: _light,
+          onChanged: (v) => setState(() => _light = v),
+          title: Text('ثيم فاتح', style: TextStyle(color: p.text)),
+          activeThumbColor: p.gold,
+        ),
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton.icon(
+            style: FilledButton.styleFrom(backgroundColor: p.gold, foregroundColor: p.onGold),
+            onPressed: _sharing ? null : _share,
+            icon: const Icon(Icons.share_outlined, size: 18),
+            label: Text(_sharing ? 'بيترسم…' : 'شارك البطاقة'),
+          ),
+        ),
+      ]),
+    );
+  }
+
+  Future<void> _share() async {
+    setState(() => _sharing = true);
+    try {
+      final Uint8List png = await captureCardPng(_key);
+      await SharePlus.instance.share(
+        ShareParams(files: [XFile.fromData(png, mimeType: 'image/png', name: 'mizan-price.png')]),
+      );
+    } finally {
+      if (mounted) setState(() => _sharing = false);
+    }
+  }
+}

@@ -10,6 +10,7 @@ import '../../data/settings.dart';
 import '../../engines/jewelry_engine.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
+import '../prices/price_share.dart';
 import '../widgets/mizan_widgets.dart';
 
 /// حاسبة المشغولات (7.7): فاتورة المحل المصري بندًا بندًا + مقارنة العيارات.
@@ -44,7 +45,18 @@ class _JewelryScreenState extends ConsumerState<JewelryScreen> {
     final p = context.palette;
 
     return Scaffold(
-      appBar: AppBar(backgroundColor: p.bg.withValues(alpha: 0.9), title: const Text('حاسبة المشغولات')),
+      appBar: AppBar(
+        backgroundColor: p.bg.withValues(alpha: 0.9),
+        title: const Text('حاسبة المشغولات'),
+        actions: [
+          if (board.value?['GOLD_$_karat'] != null)
+            IconButton(
+              tooltip: 'شارك سعر النهارده',
+              icon: const Icon(Icons.share_outlined),
+              onPressed: () => showPriceShareSheet(context, board.value!['GOLD_$_karat']!),
+            ),
+        ],
+      ),
       body: board.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('مقدرناش نحمّل الأسعار دلوقتي.', style: TextStyle(color: p.muted))),
