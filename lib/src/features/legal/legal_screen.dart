@@ -41,6 +41,15 @@ class LegalScreen extends StatelessWidget {
                     style: TextStyle(color: p.muted, fontSize: MizanType.s14, height: 1.7),
                   ),
 
+                  const SizedBox(height: MizanSpacing.x3),
+                  Text('مصادر البيانات', style: TextStyle(color: p.text, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 6),
+                  Text(
+                    'سعر الذهب والفضة العالمي من gold-api.com، وسعر الدولار والعملات من Frankfurter (أسعار مرجعية من بنوك مركزية). '
+                    'أسعار الصاغة المحلية مش من مصدر مرخص، فكل أرقام الشراء والبيع تقديرية.',
+                    key: const ValueKey('legal-sources'),
+                    style: TextStyle(color: p.muted, fontSize: MizanType.s14, height: 1.7),
+                  ),
                 ],
               ),
             ),

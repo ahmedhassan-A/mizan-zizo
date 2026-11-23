@@ -294,4 +294,34 @@ void main() {
     expect(t.takeException(), isNull);
     db.close();
   });
+
+  testWidgets('7.4: رسائل الحقول المصرية تظهر وتمنع الحفظ، ثم إدخال صحيح يحفظ', (t) async {
+    final db = PortfolioDb.openAt(':memory:');
+    await pump(t, db);
+    await t.tap(find.text('أضف أول قطعة'));
+    await t.pumpAndSettle();
+    await t.tap(find.widgetWithText(FilledButton, 'احفظ'));
+    await t.pumpAndSettle();
+    expect(find.text('الوزن لازم يكون أكبر من صفر'), findsOneWidget);
+    expect(find.text('سعر الشراء مش مظبوط'), findsOneWidget);
+    expect(db.loadAll(), isEmpty);
+    // فوق السقف (100 كجم) ومصنعية غير رقمية.
+    await t.enterText(find.widgetWithText(TextFormField, 'الوزن بالجرام'), '100001');
+    await t.enterText(find.widgetWithText(TextFormField, 'سعر الجرام عند الشراء'), '0');
+    await t.enterText(find.widgetWithText(TextFormField, 'المصنعية المدفوعة (اختياري)'), 'abc');
+    await t.tap(find.widgetWithText(FilledButton, 'احفظ'));
+    await t.pumpAndSettle();
+    expect(find.text('الوزن لازم يكون أكبر من صفر'), findsOneWidget);
+    expect(find.text('سعر الشراء مش مظبوط'), findsOneWidget);
+    expect(find.text('المصنعية مش مظبوطة'), findsOneWidget);
+    expect(db.loadAll(), isEmpty);
+    // صحيح، والمصنعية اختيارية.
+    await t.enterText(find.widgetWithText(TextFormField, 'الوزن بالجرام'), '50');
+    await t.enterText(find.widgetWithText(TextFormField, 'سعر الجرام عند الشراء'), '3000');
+    await t.enterText(find.widgetWithText(TextFormField, 'المصنعية المدفوعة (اختياري)'), '');
+    await t.tap(find.widgetWithText(FilledButton, 'احفظ'));
+    await t.pumpAndSettle();
+    expect(db.loadAll().single.weightGrams, Decimal.parse('50'));
+    db.close();
+  });
 }

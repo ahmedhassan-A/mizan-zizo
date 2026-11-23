@@ -256,3 +256,14 @@ Checked against the spec text (spec labels are not owner approval):
 - Present: hero with big number and change badge ("—" while no verified prevClose), secondary cards (24, 18, pound, silver 999, USD), unread alerts row (only with real unread events, opens the fired tab), greeting line without emoji, quick links, freshness stamp.
 - Differences recorded, not changed: quick link labels are short ("أضف ذهب", "تنبيه") versus spec ("أضف ذهب للمحفظة", "اعمل تنبيه"), and the alert link does not prefill an asset. The home also has "الزكاة" and "قارن" shortcuts beyond the spec. "قارن" opens the reward-gated locked screen, which was never bypassed (19.10a unchanged).
 - Not reviewed yet: 7.1, 7.2, 7.10-7.14.
+
+## 12:25 spec 7.1, 7.2, 7.10-7.14 review (finite batch)
+Fixed:
+- 7.12 attribution: the legal pages had only the fixed disclaimer. They now list the sources the app really calls (gold-api.com for global metals, Frankfurter for USD and currencies) and say local jeweler prices have no licensed source. The spec's "Rates By ExchangeRate API" line was NOT added: the app does not use that API, so it would be a false attribution (PRICE-SOURCES.md lists it only as an unused fallback). Test: test/legal_sources_test.dart. The final legal wording is still the owner's job (page says so).
+- 7.4 field messages: tested (empty form, weight over 100 kg, zero price, non-numeric making, then valid save with optional making blank, DB empty until valid).
+Checked and present: 7.2 alert button prefilled with the asset (metals only) and share as image; 7.1 offline banner, search, stamp sheet; 7.11 neutral reply plus honest "accounts not enabled" message; 7.12 routes; 404 via errorBuilder.
+Material gaps, not built (no history or no decision, not cosmetic):
+- 7.1/7.2 sparklines, range switcher, candles: need real history (none). The asset page chart handles unsupported assets honestly.
+- 7.10 "remember me" does not exist (session persistence behavior is unchanged), Google button correctly hidden (no keys).
+- 7.13 friendly 500 / "waking" pages: not built. Marked in the spec as a proposed design decision, not approved.
+- 7.14 interstitial ad: not built, AdMob untouched (minor user).
