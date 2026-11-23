@@ -52,3 +52,6 @@ Status:
 - المتحقق منه من مصادر المزوّدين المذكورة أعلاه (Brevo وResend فقط): شروطهم وحدودهم كما وُثّقت. لم تُفحص مزودات أخرى ولا مسارات بديلة، فتغطية المسارات **ناقصة** ولا تُقدَّم قائمة الخيارات كاملة.
 - لم يُنشأ حساب ولم يُرسل بريد، ولا يُستعمل Gmail المالك مرسلًا للتطبيق بلا تفويض صريح. نطاق التوثيق (تسجيل ببريد) لم يتغيّر.
 - الحالة: إعداد مرسل/نطاق غير محسوم، غير عاجل، ينتظر سؤال المالك وفحصًا أوسع قبل أي قرار أو تكلفة.
+
+## 0006 goals.asset_code (Nov 23 2026, 4:18 PM)
+Applied to the dev project through the dashboard SQL editor (additive, one transaction). Before: goals had 0 rows and no asset_code column. After (read back): column asset_code text, CHECK goals_asset_code_check, CHECK goals_asset_matches_metal, existing goals_metal_check intact. sync_push uses jsonb populate_record (accepts the column), sync_pull uses to_jsonb(row) (returns it). NOT exercised: a live authenticated push/pull roundtrip of an asset goal. Do that with two dashboard test users before enabling sync for real use. Rollback while no goal has asset_code: see the comment in the migration.
