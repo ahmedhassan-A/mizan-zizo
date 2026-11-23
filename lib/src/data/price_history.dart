@@ -54,14 +54,5 @@ class EmptyPriceHistory implements PriceHistorySource {
 
 final priceHistoryProvider = Provider<PriceHistorySource>((ref) => const EmptyPriceHistory());
 
-/// حالة فتح الأداة بالمكافأة الإعلانية (12 ساعة، 19.10أ).
-/// الاستحقاق الحقيقي خادمي (RewardUnlock: userId، منحت في، تنتهي في) ومنصة
-/// الإعلانات غير مربوطة بعد — لذلك الأداة مقفلة الآن ولا توجد مشاهدة مفبركة
-/// تمنح فتحًا محليًّا.
-class CompareUnlockController extends Notifier<bool> {
-  @override
-  bool build() => false; // مقفلة حتى يوجد مسار استحقاق حقيقي.
-}
-
-final compareUnlockProvider = NotifierProvider<CompareUnlockController, bool>(
-    CompareUnlockController.new);
+// حالة فتح «قارن» بالمكافأة الإعلانية (12 ساعة، 19.10أ) تعيش في pricing_service.dart
+// بجوار ساعة الحداثة حتى تنتهي المهلة آليًّا على الشاشة بلا إعادة تشغيل.

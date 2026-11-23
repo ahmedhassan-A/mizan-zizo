@@ -50,6 +50,13 @@ class MizanFormat {
     return numerals == MizanNumerals.arab ? _toArabicDigits(t) : t;
   }
 
+  /// تاريخ ووقت yyyy/MM/dd hh:mm بأرقام المستخدم المختارة.
+  String dateTimeLabel(DateTime d) {
+    final t = '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+    final time = numerals == MizanNumerals.arab ? _toArabicDigits(t) : t;
+    return '${dateLabel(d)} $time';
+  }
+
   String _toArabicDigits(String s) {
     final b = StringBuffer();
     for (final ch in s.split('')) {

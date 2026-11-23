@@ -51,6 +51,33 @@ class FreshnessClock extends Notifier<DateTime> {
 
 final freshnessClockProvider = NotifierProvider<FreshnessClock, DateTime>(FreshnessClock.new);
 
+/// مدة فتح «قارن» بالمكافأة الإعلانية المعتمدة: 12 ساعة بالضبط (19.10أ، اعتماد
+/// المالك 22 نوفمبر 01:13). يحسبها الخادم سلطويًّا عند ربط منصة الإعلانات؛ هذا
+/// الثابت مرآة محلية للعرض والاختبار فقط، لا مصدر منح.
+const kCompareUnlockWindow = Duration(hours: 12);
+
+/// لحظة انتهاء فتح «قارن» كما يمنحها مسار الاستحقاق الحقيقي (RewardUnlock خادمي:
+/// userId، منحت في، تنتهي في). لا يوجد اليوم أي مسار إنتاجي يكتبها — منصة الإعلانات
+/// غير مربوطة، فلا مشاهدة مفبركة ولا فتح محلي. الاختبارات تستخدم grantUntil.
+class CompareUnlockEndsAt extends Notifier<DateTime?> {
+  @override
+  DateTime? build() => null;
+
+  /// لا يستدعيها إلا مسار الاستحقاق الحقيقي (والاختبارات).
+  void grantUntil(DateTime endsAt) => state = endsAt;
+}
+
+final compareUnlockEndsAtProvider =
+    NotifierProvider<CompareUnlockEndsAt, DateTime?>(CompareUnlockEndsAt.new);
+
+/// فتح «قارن» محسوب من لحظة الانتهاء فوق ساعة الحداثة: تنتهي المهلة آليًّا في
+/// لحظتها (الوصول للحظة الانتهاء = قفل)، وتنعكس على الشاشة بلا إعادة تشغيل.
+final compareUnlockProvider = Provider<bool>((ref) {
+  final endsAt = ref.watch(compareUnlockEndsAtProvider);
+  if (endsAt == null) return false;
+  return ref.watch(freshnessClockProvider).isBefore(endsAt);
+});
+
 /// تفعيل المؤقت المحلي الدوري (يُفعَّل في التطبيق الحقيقي فقط؛ الاختبارات تستدعي touch()).
 final freshnessTickerEnabledProvider = Provider<bool>((ref) => false);
 

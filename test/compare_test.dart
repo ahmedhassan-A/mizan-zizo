@@ -6,7 +6,9 @@ import 'package:flutter/services.dart' as services;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mizan/src/core/clock.dart';
 import 'package:mizan/src/data/price_history.dart';
+import 'package:mizan/src/data/pricing_service.dart';
 import 'package:mizan/src/engines/compare_engine.dart';
 import 'package:mizan/src/features/compare/compare_screen.dart';
 import 'package:mizan/src/pricing/models.dart';
@@ -44,10 +46,6 @@ class _FakeHistory implements PriceHistorySource {
       (DateTime.utc(2026, 11, 1), DateTime.utc(2026, 11, 20));
 }
 
-class _Unlocked extends CompareUnlockController {
-  @override
-  bool build() => true;
-}
 
 Future<void> _fonts() async {
   final loader = services.FontLoader('IBMPlexSansArabic');
@@ -130,7 +128,7 @@ void main() {
 
   testWidgets('تاريخ بلا لقطة موثوقة يُرفض برسالة واضحة بلا تقريب صامت', (tester) async {
     await tester.pumpWidget(wrap(const CompareScreen(), overrides: [
-      compareUnlockProvider.overrideWith(_Unlocked.new),
+      compareUnlockProvider.overrideWith((ref) => true),
       priceHistoryProvider.overrideWithValue(_FakeHistory()),
     ]));
     await tester.pumpAndSettle();
@@ -149,7 +147,7 @@ void main() {
     tester.view.devicePixelRatio = 2.0;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(wrap(const CompareScreen(), overrides: [
-      compareUnlockProvider.overrideWith(_Unlocked.new),
+      compareUnlockProvider.overrideWith((ref) => true),
       priceHistoryProvider.overrideWithValue(_FakeHistory()),
     ]));
     await tester.pumpAndSettle();
@@ -167,5 +165,34 @@ void main() {
     expect(find.text('تقديري'), findsOneWidget);
     expect(find.textContaining('مش سعر صايغ ولا سعر معاملة'), findsOneWidget);
     await expectLater(find.byType(CompareScreen), matchesGoldenFile('goldens/compare_result.png'));
+  });
+
+  group('مهلة الفتح 12 ساعة (19.10أ)', () {
+    test('بلا منح: مقفلة. وثوابت النافذة 12 ساعة بالضبط', () {
+      final c = ProviderContainer();
+      addTearDown(c.dispose);
+      expect(c.read(compareUnlockProvider), isFalse);
+      expect(c.read(compareUnlockEndsAtProvider), isNull);
+      expect(kCompareUnlockWindow, const Duration(hours: 12));
+    });
+
+    test('انتهاء مستقبلي: مفتوحة. ماضٍ: مقفلة. لحظة الانتهاء نفسها: مقفلة', () {
+      final fixed = DateTime(2026, 11, 23, 21, 0);
+      mizanClock = () => fixed;
+      addTearDown(() => mizanClock = DateTime.now);
+      final c = ProviderContainer();
+      addTearDown(c.dispose);
+      c.read(freshnessClockProvider.notifier).touch();
+
+      c.read(compareUnlockEndsAtProvider.notifier).grantUntil(fixed.add(kCompareUnlockWindow));
+      expect(c.read(compareUnlockProvider), isTrue);
+
+      c.read(compareUnlockEndsAtProvider.notifier).grantUntil(fixed.subtract(const Duration(minutes: 1)));
+      expect(c.read(compareUnlockProvider), isFalse);
+
+      // الحد بالضبط: الوصول للحظة الانتهاء = قفل (isBefore صارم).
+      c.read(compareUnlockEndsAtProvider.notifier).grantUntil(fixed);
+      expect(c.read(compareUnlockProvider), isFalse);
+    });
   });
 }

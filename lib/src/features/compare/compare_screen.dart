@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/assets/catalog.dart';
 import '../../core/format/numfmt.dart';
 import '../../data/price_history.dart';
+import '../../data/pricing_service.dart';
 import '../../data/settings.dart';
 import '../../engines/compare_engine.dart';
 import '../../theme/app_theme.dart';
@@ -117,6 +118,7 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
   Widget build(BuildContext context) {
     final p = context.palette;
     final unlocked = ref.watch(compareUnlockProvider);
+    final endsAt = ref.watch(compareUnlockEndsAtProvider);
     final format = ref.watch(formatProvider);
 
     return Directionality(
@@ -147,6 +149,14 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
               ),
             ),
             const SizedBox(height: MizanSpacing.x3),
+            if (unlocked && endsAt != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: MizanSpacing.x3),
+                child: Text(
+                  'الأداة مفتوحة لحد ${format.dateTimeLabel(endsAt)} — بعدها بتتقفل لوحدها من غير خصم ولا رسوم.',
+                  style: TextStyle(color: p.muted, fontSize: MizanType.s12),
+                ),
+              ),
             if (!unlocked) ...[
               Card(
                 child: Padding(
