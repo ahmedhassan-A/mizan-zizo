@@ -47,3 +47,13 @@ Wallet at 320/2x (test/wallet_large_text_test.dart, full-page golden wallet_x2.p
 Follow-up: holding rows stack name/details above value at scale > 1.3; sort switcher labels and cost/P&L values scale to fit. Still open: goals/sales sections and all bottom sheets at 2x, holding row details text still wraps over 2-3 lines.
 Sheets at 320/2x (test/sheets_large_text_test.dart, goldens x2_sheet_*): no overflow exceptions after fixing the alert-type chips (fixed 48 tall rows overflowed). OPEN, visible in the goldens: label/helper text is ellipsized in the add-alert sheet ("السعر دلوقتي..." and the basis explanation) and the goal sheet field label ("الوزن المستهدف بالج..."), so some text is cut. Needs wrapping instead of ellipsis. The no-exception check does not detect truncation.
 Fixed afterwards: InputDecorationTheme helperMaxLines/errorMaxLines 4 and a two-line goal label, so those texts now show in full (verified in x2_sheet_goal and x2_sheet_add_alert). The OPEN note below is superseded for those cases; other sheets (edit bag, sale) looked fine in the render.
+
+## Audit: sections 7.4 (wallet) and 7.5 (alerts), by code search (not run on device)
+Present (found in code): pull-to-refresh, soft delete with undo and Egyptian confirm text, CSV with BOM, Egyptian validation messages for bag fields, 140-char note limit, saving-state text, empty-state "كل محفظتك في", semantics on the portfolio card, 409-friendly duplicate alert text, stale-price alert refusal text, cooldown option, last-triggered text on rules.
+Gaps vs spec 7.4/7.5 (spec labels are not owner approval; listed only, nothing built from them):
+- Load failure in wallet and alerts shows a bare "حاول تاني" button with no explanatory text (spec: ErrorState).
+- Holding rows show name, weight, cost per gram and value but no per-holding profit/loss line.
+- Active alert rows do not show "اتعمل من N أيام"; no long-press edit-limit action (only delete/toggle found).
+- No push registration, "شغّل الإشعارات" button, permission states, or device list (no push sender exists).
+- Per-number full spoken labels ("قيمة القطعة التقديرية ...") only partly present; donut text alternative not confirmed.
+Not audited yet: 7.6 zakat, 7.7 jewelry, 7.10-7.14, chapters 4.x, 5, 6.
