@@ -14,6 +14,13 @@ import '../zakat/zakat_share.dart' show captureCardPng;
 
 const kPriceShareDisclaimer = 'تقديري وللاسترشاد. مش سعر محل بعينه.';
 
+/// سطر المصدر المكتوب على البطاقة نفسها حتى لا تُقرأ كعرض صائغ حين تنفصل عن التطبيق.
+String priceShareProvenance(SourceStamp s) => switch (s) {
+      SourceStamp.global => 'محسوب من السعر العالمي × سعر الدولار، مش عرض صائغ ولا سعر عملية فعلية.',
+      SourceStamp.local => 'سعر سوق محلي تقديري، مش مرخص رسميًّا ومش عرض صائغ بعينه.',
+      SourceStamp.demo => 'بيانات تجريبية، مش أسعار حقيقية.',
+    };
+
 /// سطور البطاقة. لا تُصنع أرقام: لو السعر قديم (أكثر من 6 ساعات) تختفي الأرقام
 /// وتبقى علامة القِدم، وسعر العرض هو «لو هتبيع كسر» كما في المواصفة.
 List<String> priceShareLines(AssetQuote q, MizanFormat format, DateTime date) {
@@ -24,8 +31,8 @@ List<String> priceShareLines(AssetQuote q, MizanFormat format, DateTime date) {
     if (q.hidesTradeLines)
       'السعر قديم ومش محدّث، فمفيش رقم معروض'
     else ...[
-      'لو هتبيع كسر: ${format.egp(q.sellEgp!)}',
-      'لو هتشتري: ${format.egp(q.buyEgp!)}',
+      'لو هتبيع كسر (تقدير): ${format.egp(q.sellEgp!)}',
+      'لو هتشتري (تقدير): ${format.egp(q.buyEgp!)}',
     ],
     'آخر تحديث: $d',
   ];
@@ -88,6 +95,9 @@ class PriceShareCard extends StatelessWidget {
                   StampBadge(
                       stamp: quote.stamp, stale: quote.stale, capturedAt: quote.capturedAt, fxAsOf: quote.fxAsOf, onTap: () {}),
                   const SizedBox(height: MizanSpacing.x2),
+                  Text(priceShareProvenance(quote.stamp),
+                      style: TextStyle(color: p.muted, fontSize: MizanType.s12, height: 1.5)),
+                  const SizedBox(height: MizanSpacing.x1),
                   Text(kPriceShareDisclaimer,
                       style: TextStyle(color: p.faint, fontSize: MizanType.s12, height: 1.6)),
                 ],

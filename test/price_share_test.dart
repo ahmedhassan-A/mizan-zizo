@@ -48,6 +48,13 @@ void main() {
     expect(old.first, contains('قديم'));
   });
 
+  test('provenance text per stamp, never implies a jeweler offer', () {
+    expect(priceShareProvenance(SourceStamp.global), contains('مش عرض صائغ'));
+    expect(priceShareProvenance(SourceStamp.demo), contains('تجريبية'));
+    final l = priceShareLines(_q(StaleLevel.fresh), f, DateTime.utc(2026, 11, 22, 14, 30));
+    expect(l.where((x) => x.contains('(تقدير)')).length, 2);
+  });
+
   for (final light in [false, true]) {
     for (final lvl in [StaleLevel.fresh, StaleLevel.outdated]) {
       testWidgets('golden price share ${light ? 'light' : 'dark'} ${lvl.name}', (tester) async {

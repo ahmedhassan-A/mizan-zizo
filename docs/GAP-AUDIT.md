@@ -108,4 +108,5 @@ Still open for 7.1: range switcher and hero sparkline need real history coverage
 - Share icon in the jewelry app bar opens a preview sheet (dark default, light switch) of the 4:5 card (captured at 3x = 1080x1350). It shows asset name, "لو هتبيع كسر" price, change badge, buy line, update time, source stamp (with stale badge) and the estimate disclaimer. It uses only the current quote; no history.
 - Outdated quotes (>6 h) show no numbers, only the stale warning (spec 7.7 criterion 2 for the card).
 - Goldens: price_share_{dark,light}_{fresh,outdated}. Tested: lines logic and pixels. Not tested: the actual share-sheet hand-off on a device (share_plus), pixel-for-pixel preview match is by construction (same widget tree captured).
+- Provenance line is printed on the card itself per stamp (global: computed from global price, not a jeweler offer or real transaction), buy/sell lines say (تقدير). Fixtures are test-only; production uses the live board quote (demo stamp prints "بيانات تجريبية").
 - Not done: share from the asset/prices page (no asset page exists yet).
