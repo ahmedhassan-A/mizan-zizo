@@ -36,9 +36,10 @@ abstract class PriceHistorySource {
   Future<List<DatedPrice>> series(String assetCode);
 }
 
-/// الوضع الحالي بصدق: لا يوجد مصدر أسعار حي ولا سلسلة تاريخية محلية موثوقة بعد
-/// (قرار مصدر الأسعار محجوز للمالك)، فكل تاريخ يرجع null وتعرض الأداة حالة
-/// «مفيش بيانات» بدل تركيب أسعار.
+/// الوضع الحالي بصدق: مصدر الأسعار الحي مربوط في التطبيق (LiveWithCacheProvider في
+/// main.dart) والتاريخ الموثوق يتراكم من لقطاته الموسومة منذ أول تشغيل؛ قبل أن
+/// يتراكم يرجع كل تاريخ null وتعرض الأداة حالة «مفيش بيانات» بدل تركيب أسعار.
+/// مصدر السوق المحلي المرخص توسعة مشروطة محجوزة للمالك (R4)، لا بديل عنه هنا.
 class EmptyPriceHistory implements PriceHistorySource {
   const EmptyPriceHistory();
 

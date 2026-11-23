@@ -10,8 +10,10 @@ import '../pricing/models.dart';
 import '../pricing/provider.dart';
 import 'local_price_history.dart';
 
-/// مزود البقعة الحالي: حتمي تجريبي حتى يُختار مصدر حقيقي معتمد (10.1 و10.7).
-/// عند غياب بيانات حقيقية: وسم صادق «تجريبي»؛ ممنوع عرض «سوق عالمي» كاذب.
+/// مزود البقعة: الافتراضي حتمي تجريبي موسوم «بيانات تجريبية» للاختبارات والتطوير
+/// (10.1)؛ التطبيق الحقيقي يستبدله في main.dart بـ LiveWithCacheProvider
+/// (gold-api.com للمعادن + Frankfurter v2 للعملات — مجانيان بلا مفتاح، موسومان
+/// «عالمي مشتق» بصدق). ممنوع عرض «سوق عالمي» كاذب أو «محلي» غير مرخص (R4).
 final spotProviderProvider = Provider<SpotProvider>((ref) => MockProvider());
 
 final pricingConfigProvider = Provider<PricingConfig>((ref) => PricingConfig.defaults);
