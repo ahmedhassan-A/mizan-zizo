@@ -30,6 +30,8 @@ import 'features/zakat/zakat_screen.dart';
 import 'features/more/sync_conflicts_screen.dart';
 import 'features/auth/reset_password_screen.dart';
 import 'nav/wave_nav.dart';
+import 'nav/mizan_drawer.dart';
+import 'features/converter/converter_screen.dart';
 import 'theme/app_theme.dart';
 import 'features/widgets/mizan_widgets.dart';
 
@@ -162,6 +164,7 @@ final _routerProvider = Provider<GoRouter>((ref) {
         ],
       ),
       GoRoute(path: '/prices/:asset', builder: (c, s) => AssetScreen(code: s.pathParameters['asset']!)),
+      GoRoute(path: '/converter', builder: (c, s) => const ConverterScreen()),
       GoRoute(path: '/zakat', builder: (c, s) => const ZakatScreen()),
       GoRoute(path: '/compare', builder: (c, s) => const CompareScreen()),
       GoRoute(path: '/jewelry', builder: (c, s) => const JewelryScreen()),
@@ -183,7 +186,7 @@ final _routerProvider = Provider<GoRouter>((ref) {
   );
 });
 
-class _Shell extends StatelessWidget {
+class _Shell extends ConsumerWidget {
   const _Shell({required this.shell});
 
   final StatefulNavigationShell shell;
@@ -191,12 +194,17 @@ class _Shell extends StatelessWidget {
   static const _titles = ['الرئيسية', 'الأسعار', 'المحفظة', 'التنبيهات', 'المزيد'];
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final p = context.palette;
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
         extendBody: true,
+        drawer: MizanDrawer(
+          currentTab: shell.currentIndex,
+          showAdmin: ref.watch(adminAccessProvider),
+          onTab: (i) => shell.goBranch(i, initialLocation: i == shell.currentIndex),
+        ),
         appBar: AppBar(
           backgroundColor: p.bg.withValues(alpha: 0.9),
           title: Text(_titles[shell.currentIndex]),

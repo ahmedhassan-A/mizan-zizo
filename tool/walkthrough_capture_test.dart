@@ -91,6 +91,17 @@ void main() {
       await shot(name);
     }
     await shot('home');
+    tester.state<ScaffoldState>(find.byType(Scaffold).first).openDrawer();
+    await tester.pumpAndSettle();
+    await shot('drawer_open');
+    await tester.tap(find.byKey(const Key('drawer-converter')));
+    await tester.pumpAndSettle();
+    await shot('converter_usd_to_egp');
+    await tester.tap(find.byKey(const Key('converter-swap')));
+    await tester.pumpAndSettle();
+    await shot('converter_swapped');
+    router.go('/');
+    await tester.pumpAndSettle();
     await go('/prices', 'prices_gold');
     for (final seg in ['فضة', 'عملات']) {
       final f = find.text(seg);

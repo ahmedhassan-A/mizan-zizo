@@ -68,7 +68,7 @@ class WaveNav extends StatelessWidget {
         child: Container(
           height: barH,
           decoration: BoxDecoration(
-            color: const Color(0xFF12151A), // داكن في الثيمين (3.2)
+            color: const Color(0xFF0B0B0C), // داكن في الثيمين (3.2)
             borderRadius: BorderRadius.circular(MizanRadii.pill),
             boxShadow: const [
               BoxShadow(

@@ -45,13 +45,13 @@ class MizanPalette {
 
   /// الثيم الغامق (الافتراضي) — الفصل 5.3.
   static const dark = MizanPalette._(
-    bg: Color(0xFF0A0C0F),
-    surface: Color(0xFF12151A),
-    surface2: Color(0xFF181C22),
+    bg: Color(0xFF000000),
+    surface: Color(0xFF0B0B0C),
+    surface2: Color(0xFF151516),
     hairline: Color(0x14FFFFFF), // أبيض 8%
-    text: Color(0xFFF2EFE8),
-    muted: Color(0xFF9A9588),
-    faint: Color(0xFF88857D),
+    text: Color(0xFFF2F2F2),
+    muted: Color(0xFF9B9B9E),
+    faint: Color(0xFF8A8A8D),
     gold: Color(0xFFD9B25E),
     goldBright: Color(0xFFF0CE7A),
     goldDeep: Color(0xFF8F6F2A),
