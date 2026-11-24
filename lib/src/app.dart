@@ -10,6 +10,7 @@ import 'data/lock_state.dart';
 import 'data/pricing_service.dart';
 import 'data/settings.dart';
 import 'data/sync_providers.dart';
+import 'features/admin/admin_status_screen.dart';
 import 'features/alerts/alerts_screen.dart';
 import 'features/auth/lock_screen.dart';
 import 'features/compare/compare_screen.dart';
@@ -163,6 +164,12 @@ final _routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/jewelry', builder: (c, s) => const JewelryScreen()),
       GoRoute(path: '/sync-conflicts', builder: (c, s) => const SyncConflictsScreen()),
       GoRoute(path: '/reset-password', builder: (c, s) => const ResetPasswordScreen()),
+      GoRoute(
+        path: '/admin',
+        builder: (c, s) => ProviderScope.containerOf(c).read(adminAccessProvider)
+            ? const AdminStatusScreen()
+            : const NotFoundScreen(),
+      ),
       GoRoute(path: '/reset-callback', redirect: (c, s) => '/reset-password'),
       GoRoute(path: '/login', builder: (c, s) => const LoginScreen()),
       GoRoute(path: '/register', builder: (c, s) => const LoginScreen(startRegister: true)),

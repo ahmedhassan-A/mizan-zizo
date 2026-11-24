@@ -7,6 +7,7 @@ import '../../data/lock_state.dart';
 import '../../data/settings.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
+import '../admin/admin_status_screen.dart';
 import 'account_panel.dart';
 import 'backup_panel.dart';
 
@@ -69,6 +70,13 @@ class MoreScreen extends ConsumerWidget {
         const _Section(title: 'النسخ الاحتياطي', children: [BackupPanel()]),
         const SizedBox(height: MizanSpacing.x3),
         const _LockSection(),
+        if (ref.watch(adminAccessProvider))
+          ListTile(
+            key: const Key('admin-entry'),
+            leading: Icon(Icons.admin_panel_settings_outlined, color: context.palette.gold, size: 20),
+            title: Text('لوحة المالك', style: TextStyle(color: context.palette.text)),
+            onTap: () => context.push('/admin'),
+          ),
         const SizedBox(height: MizanSpacing.x3),
         _Section(
           title: 'القانونية',
