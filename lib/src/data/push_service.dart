@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show SupabaseClient;
 
 import 'auth_state.dart';
+import 'push_display.dart';
 
 /// حالة إذن الإشعارات في النظام. unavailable = الإعداد الأصلي (Firebase) غير موجود أو فشل.
 enum PushPermission { granted, denied, notDetermined, unavailable }
@@ -225,6 +226,10 @@ Future<void> pushHeartbeat(PushGateway g, PushTokenStore store) async {
 /// أفضل جهد: الفشل لا يمنع الخروج.
 final pushUnregisterProvider = Provider<Future<void> Function()>((ref) {
   return () async {
+    // أول خطوة: علامة الحساب تُمسح فورًا، فلا تعرض عملية الخلفية شيئًا لهذا الحساب بعد الآن حتى لو فشل الباقي.
+    try {
+      await setPushUidMarker(null);
+    } catch (_) {}
     final g = ref.read(pushGatewayProvider);
     final store = ref.read(pushTokenStoreProvider);
     if (g == null) return;
@@ -253,7 +258,7 @@ PushAction routePushMessage(Map<String, String> data, String? signedInUid) {
 }
 
 /// يستمع لرسائل البيانات ويطبّق تحقق المستلم. يُنادى مرة بعد التسجيل/عند البدء وهو داخل.
-/// حد معلوم: الاستقبال والتطبيق في الخلفية يحتاج معالج خلفية أصلي لم يُنفَّذ؛ التأكيد يتم والتطبيق في المقدمة فقط.
+/// الخلفية/المنتهي: mizanBackgroundHandler يعرض التنبيهات فقط (بعد تحقق المستلم)؛ تأكيد الاستلام (confirm) يتم والتطبيق مفتوحًا فقط. كله غير مُجرَّب على جهاز.
 final pushListenerProvider = Provider<Future<StreamSubscription<Map<String, String>>?> Function()>((ref) {
   return () async {
     final g = ref.read(pushGatewayProvider);
@@ -261,7 +266,13 @@ final pushListenerProvider = Provider<Future<StreamSubscription<Map<String, Stri
     if (g == null || store == null) return null;
     return g.messages.listen((m) async {
       try {
-        if (routePushMessage(m, ref.read(authProvider).userId) != PushAction.confirm) return;
+        final uid = ref.read(authProvider).userId;
+        if (m['kind'] == 'alert') {
+          // المقدمة: لا يعرض نظام التشغيل شيئًا لرسائل البيانات، فنعرض نحن بعد نفس تحقق المستلم.
+          await handleBackgroundData(m, readUid: () async => uid);
+          return;
+        }
+        if (routePushMessage(m, uid) != PushAction.confirm) return;
         final t = await g.token();
         if (t == null || t.isEmpty) return;
         await store.confirm(t, await deviceSecret(), m['nonce']!);
@@ -269,3 +280,17 @@ final pushListenerProvider = Provider<Future<StreamSubscription<Map<String, Stri
     });
   };
 });
+
+/// معالج الخلفية/المنتهي (عملية منفصلة بلا Riverpod). يمرّر البيانات فقط؛ القرار في handleBackgroundData.
+@pragma('vm:entry-point')
+Future<void> mizanBackgroundHandler(RemoteMessage message) async {
+  await handleBackgroundData({for (final e in message.data.entries) e.key: '${e.value}'});
+}
+
+/// يسجّل المعالج الخلفي. أفضل جهد؛ الفشل لا يمنع التشغيل.
+Future<void> registerPushBackground() async {
+  try {
+    if (Firebase.apps.isEmpty) await Firebase.initializeApp();
+    FirebaseMessaging.onBackgroundMessage(mizanBackgroundHandler);
+  } catch (_) {}
+}

@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'src/features/admin/admin_status_screen.dart';
 import 'src/data/push_service.dart';
+import 'src/data/push_display.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -60,6 +61,17 @@ Future<void> main() async {
   if (supabaseConfigured) {
     // رسائل تأكيد التوكن (بيانات فقط) مع تحقق المستلم على الجهاز؛ التأكيد والتطبيق في المقدمة فقط.
     unawaited(container.read(pushListenerProvider)());
+    unawaited(registerPushBackground());
+    // نقر الإشعار → صفحة الأصل (الحمولة تُتحقق بكتالوج الأصول؛ أي شيء آخر يُتجاهل).
+    void go(String? payload) {
+      final code = tapTargetAsset(payload);
+      if (code != null) container.read(appRouterProvider).go('/prices/$code');
+    }
+    unawaited(LocalNoticeSink.init(onTap: (r) => go(r.payload)).then((_) => LocalNoticeSink.launchPayload()).then(go).catchError((_) {}));
+    // علامة الحساب لعزل المستلم في الخلفية: تتبع حالة الدخول (الدخول يكتب، غيره يمسح).
+    container.listen(authProvider, (_, next) {
+      unawaited(setPushUidMarker(next.status == AuthStatus.signedIn ? next.userId : null).catchError((_) {}));
+    }, fireImmediately: true);
   }
   runApp(UncontrolledProviderScope(container: container, child: const MizanApp()));
 }

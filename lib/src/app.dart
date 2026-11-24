@@ -131,6 +131,9 @@ class _MizanAppState extends ConsumerState<MizanApp> with WidgetsBindingObserver
   }
 }
 
+/// يُستعمل لتوجيه نقر الإشعار (main.dart).
+final appRouterProvider = Provider<GoRouter>((ref) => ref.watch(_routerProvider));
+
 final _routerProvider = Provider<GoRouter>((ref) {
   return GoRouter(
     initialLocation: '/',
