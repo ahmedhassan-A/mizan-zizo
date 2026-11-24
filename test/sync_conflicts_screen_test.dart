@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mizan/src/core/format/numfmt.dart';
+import 'package:mizan/src/core/ui_lang.dart';
 import 'package:mizan/src/data/alerts_db.dart';
 import 'package:mizan/src/data/auth_state.dart';
 import 'package:mizan/src/data/portfolio_db.dart';
@@ -112,6 +113,21 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('تمت المراجعة'), findsOneWidget);
     expect(db.connection.select('SELECT COUNT(*) c FROM sync_conflicts').first['c'], 3); // لا شيء اتمسح
+    db.close();
+  });
+
+
+  testWidgets('English mode: conflict screen texts are English; user notes and the double-count warning keep their meaning', (t) async {
+    UiLang.english = true;
+    addTearDown(() => UiLang.english = false);
+    final db = await t.runAsync(seeded) as PortfolioDb;
+    await pump(t, db);
+    final texts = t.widgetList<Text>(find.byType(Text)).map((w) => w.data ?? w.textSpan?.toPlainText() ?? '').where((x) => x.isNotEmpty).toList();
+    expect(find.textContaining('not counted twice'), findsOneWidget);
+    expect(find.textContaining('not counted in the ledger or in realised profit'), findsOneWidget);
+    final arabic = texts.where((x) => RegExp(r'[\u0600-\u06FF]').hasMatch(x)).toList();
+    // Only user-entered notes (their own data) may stay Arabic.
+    expect(arabic.where((x) => !x.contains('كيس الجوهري') && !x.contains('عدّلته')), isEmpty, reason: arabic.join(' | '));
     db.close();
   });
 
