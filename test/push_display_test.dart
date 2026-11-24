@@ -5,6 +5,12 @@ class _Sink implements NoticeSink {
   final shown = <AlertNotice>[];
   @override
   Future<void> show(AlertNotice n) async => shown.add(n);
+  final cancelled = <int>[];
+  var cancelAllCalls = 0;
+  @override
+  Future<void> cancel(int id) async => cancelled.add(id);
+  @override
+  Future<void> cancelAll() async => cancelAllCalls++;
 }
 
 void main() {
@@ -38,10 +44,37 @@ void main() {
     expect(s.shown.length, 1);
   });
 
+  test('سباق الخروج: العلامة تُمسح/تتغير أثناء العرض → الإشعار يُسحب', () async {
+    final s = _Sink();
+    var calls = 0;
+    await handleBackgroundData(ok, sink: s, readUid: () async => calls++ == 0 ? 'u1' : null);
+    expect(s.shown.length, 1);
+    expect(s.cancelled, [s.shown.single.id]);
+    final s2 = _Sink();
+    calls = 0;
+    await handleBackgroundData(ok, sink: s2, readUid: () async => calls++ == 0 ? 'u1' : 'u2');
+    expect(s2.cancelled.length, 1);
+    final s3 = _Sink();
+    await handleBackgroundData(ok, sink: s3, readUid: () async => 'u1');
+    expect(s3.cancelled, isEmpty);
+  });
+
+  test('الخروج/الحذف: clearDisplayedNotices يسحب الكل ولا يرمي', () async {
+    final s = _Sink();
+    await clearDisplayedNotices(sink: s);
+    expect(s.cancelAllCalls, 1);
+    await clearDisplayedNotices(sink: _ThrowSink());
+  });
+
   test('حمولة النقر تُتحقق بالكتالوج', () {
     expect(tapTargetAsset('alert:GOLD_21'), 'GOLD_21');
     expect(tapTargetAsset('alert:../../admin'), isNull);
     expect(tapTargetAsset('x:GOLD_21'), isNull);
     expect(tapTargetAsset(null), isNull);
   });
+}
+
+class _ThrowSink extends _Sink {
+  @override
+  Future<void> cancelAll() async => throw Exception('plugin');
 }

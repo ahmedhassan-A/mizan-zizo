@@ -230,6 +230,7 @@ final pushUnregisterProvider = Provider<Future<void> Function()>((ref) {
     try {
       await setPushUidMarker(null);
     } catch (_) {}
+    await clearDisplayedNotices();
     final g = ref.read(pushGatewayProvider);
     final store = ref.read(pushTokenStoreProvider);
     if (g == null) return;

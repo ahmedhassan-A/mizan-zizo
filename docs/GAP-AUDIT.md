@@ -468,3 +468,8 @@ google-services.json: contains only the client API key and ids (public by design
 - Evaluate mode authenticates via RPC push_cron_ok (vault secret 'push_cron_secret', generated inside the DB; no plaintext in repo/SQL). Verified on dev: first */5 cron run succeeded, HTTP 200 {"ok":true,"rules":0,...}; old env secret, no secret, short secret all 401.
 - Cadence: 5 min = 288 runs/day. gold-api min interval 30s, frankfurter daily. Edge Function free-quota fit is an assumption, not verified.
 - Residual: unused function secret PUSH_CRON_SECRET still exists on dev (deletable). No real-device delivery tested.
+
+## 20:00 (b) queued/displayed notices, quota
+- Gap closed in code: sign-out/deletion hook and any signedIn->not-signedIn auth transition (incl. session expiry) now cancel all displayed local notices; background handler re-reads the uid marker after show() and cancels that notice if it changed (race). Native cancel/show behaviour is device-unverified.
+- Residual: the window between the second marker read and a sign-out is not zero; a FCM push already shown by the OS in a killed state is not ours to cancel until the app next runs.
+- Edge Function free quota per Supabase docs (supabase.com/docs/guides/functions/pricing): 500,000 invocations/month. Cron 288/day ~= 8,640/month (+1/day OHLC) ~= 1.7%. Unused PUSH_CRON_SECRET deleted from dev function secrets (verified after reload).

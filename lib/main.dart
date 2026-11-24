@@ -69,7 +69,9 @@ Future<void> main() async {
     }
     unawaited(LocalNoticeSink.init(onTap: (r) => go(r.payload)).then((_) => LocalNoticeSink.launchPayload()).then(go).catchError((_) {}));
     // علامة الحساب لعزل المستلم في الخلفية: تتبع حالة الدخول (الدخول يكتب، غيره يمسح).
-    container.listen(authProvider, (_, next) {
+    container.listen(authProvider, (prev, next) {
+      // خروج/حذف/انتهاء جلسة: نسحب أي إشعار معروض من الحساب السابق (الخطاف يغطي الخروج المقصود؛ هذا يغطي الانتهاء).
+      if (prev?.status == AuthStatus.signedIn && next.status != AuthStatus.signedIn) unawaited(clearDisplayedNotices());
       unawaited(setPushUidMarker(next.status == AuthStatus.signedIn ? next.userId : null).catchError((_) {}));
     }, fireImmediately: true);
   }

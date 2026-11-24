@@ -48,6 +48,12 @@ AlertNotice? decideAlertNotice(Map<String, String> data, String? signedInUid) {
 
 abstract class NoticeSink {
   Future<void> show(AlertNotice n);
+
+  /// إلغاء إشعار معروض/معلّق (افتراضي: لا شيء للتنفيذات الوهمية).
+  Future<void> cancel(int id) async {}
+
+  /// إلغاء كل إشعارات هذا التطبيق المعروضة (عند الخروج/الحذف/انتهاء الجلسة).
+  Future<void> cancelAll() async {}
 }
 
 class LocalNoticeSink implements NoticeSink {
@@ -64,6 +70,18 @@ class LocalNoticeSink implements NoticeSink {
   static Future<String?> launchPayload() async {
     final d = await _plugin.getNotificationAppLaunchDetails();
     return d?.didNotificationLaunchApp == true ? d?.notificationResponse?.payload : null;
+  }
+
+  @override
+  Future<void> cancel(int id) async {
+    await init();
+    await _plugin.cancel(id: id);
+  }
+
+  @override
+  Future<void> cancelAll() async {
+    await init();
+    await _plugin.cancelAll();
   }
 
   @override
@@ -90,9 +108,15 @@ class LocalNoticeSink implements NoticeSink {
 /// نقطة دخول رسائل الخلفية/المنتهي: تحقق المستلم ثم العرض. لا شبكة ولا جلسة. أي فشل = لا شيء.
 Future<void> handleBackgroundData(Map<String, String> data, {NoticeSink? sink, Future<String?> Function()? readUid}) async {
   try {
-    final n = decideAlertNotice(data, await (readUid ?? readPushUidMarker)());
+    final read = readUid ?? readPushUidMarker;
+    final uid = await read();
+    final n = decideAlertNotice(data, uid);
     if (n == null) return;
-    await (sink ?? LocalNoticeSink()).show(n);
+    final s = sink ?? LocalNoticeSink();
+    await s.show(n);
+    // سباق الخروج: لو اختفت/تغيّرت العلامة أثناء العرض نسحب الإشعار فورًا (أفضل جهد؛ نافذة صغيرة تبقى).
+    final after = await read();
+    if (after != uid) await s.cancel(n.id);
   } catch (e) {
     if (kDebugMode) debugPrint('push bg: $e');
   }
@@ -103,4 +127,11 @@ String? tapTargetAsset(String? payload) {
   if (payload == null || !payload.startsWith('alert:')) return null;
   final code = payload.substring(6);
   return kAssetByCode.containsKey(code) ? code : null;
+}
+
+/// يسحب كل إشعارات التنبيه المعروضة من الحساب السابق. أفضل جهد، لا يرمي.
+Future<void> clearDisplayedNotices({NoticeSink? sink}) async {
+  try {
+    await (sink ?? LocalNoticeSink()).cancelAll();
+  } catch (_) {}
 }
