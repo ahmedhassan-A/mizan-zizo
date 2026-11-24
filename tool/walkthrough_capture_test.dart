@@ -142,6 +142,8 @@ void main() {
     await tester.pumpAndSettle();
     await shot('en_prices_currencies');
     await go('/prices/USD', 'en_asset_USD');
+    await go('/alerts', 'en_alerts');
+    await go('/wallet', 'en_wallet');
     await go('/more', 'en_more_top2');
     final sc2 = find.byType(Scrollable);
     await tester.drag(sc2.first, const Offset(0, -2500));

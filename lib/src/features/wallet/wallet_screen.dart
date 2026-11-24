@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/ui_lang.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -22,8 +23,8 @@ class WalletScreen extends ConsumerWidget {
     if (auth.isGuest) {
       return _LoginGate(
         icon: Icons.account_balance_wallet_outlined,
-        title: 'محفظتك محتاجة حساب',
-        reason: 'سجل الدخول عشان تحفظ محفظتك وتشوفها من أي جهاز',
+        title: tr('محفظتك محتاجة حساب', 'Your wallet needs an account'),
+        reason: tr('سجل الدخول عشان تحفظ محفظتك وتشوفها من أي جهاز', 'Sign in to save your wallet and see it on any device'),
         reasonKey: 'wallet',
       );
     }
@@ -75,14 +76,14 @@ class _LoginGate extends ConsumerWidget {
                     minimumSize: const Size(double.infinity, 44),
                   ),
                   onPressed: () => context.push('/login'),
-                  child: const Text('سجل الدخول'),
+                  child: Text(tr('سجل الدخول', 'Sign in')),
                 ),
                 TextButton(
                   onPressed: () {
                     ref.read(loginReminderDismissedProvider.notifier).dismiss(reasonKey);
                     context.go('/');
                   },
-                  child: Text('كمّل كضيف', style: TextStyle(color: p.muted)),
+                  child: Text(tr('كمّل كضيف', 'Continue as guest'), style: TextStyle(color: p.muted)),
                 ),
               ],
             ),

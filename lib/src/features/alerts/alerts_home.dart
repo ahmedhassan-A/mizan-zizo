@@ -1,4 +1,5 @@
 import 'package:mizan/src/core/clock.dart';
+import '../../core/ui_lang.dart';
 import 'package:decimal/decimal.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -57,7 +58,7 @@ class _AlertsHomeState extends ConsumerState<AlertsHome> {
                 const SizedBox(width: MizanSpacing.x2),
                 Expanded(
                   child: Text(
-                    'إشعارات الجهاز لسه مش موصولة — خدمة التوصيل لم تُجهز بعد. التنبيهات بتتحفظ وتتقيم جوه التطبيق دلوقتي',
+                    tr('إشعارات الجهاز لسه مش موصولة — خدمة التوصيل لم تُجهز بعد. التنبيهات بتتحفظ وتتقيم جوه التطبيق دلوقتي', 'Device notifications are not connected yet. Alerts are saved and evaluated inside the app for now.'),
                     style: TextStyle(color: p.muted, fontSize: MizanType.s12),
                   ),
                 ),
@@ -66,14 +67,14 @@ class _AlertsHomeState extends ConsumerState<AlertsHome> {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.all(MizanSpacing.x4),
+          padding: EdgeInsets.all(MizanSpacing.x4),
           child: Builder(builder: (context) {
             // خط كبير: نكدّس الصفوف بدل ضغط التبويبين حتى لا يُقصّ النص.
             final large = MediaQuery.textScalerOf(context).scale(14) / 14 > 1.3;
             final tabs = SegmentedButton<int>(
-              segments: const [
-                ButtonSegment(value: 0, label: Text('نشطة')),
-                ButtonSegment(value: 1, label: Text('اتفعلت')),
+              segments: [
+                ButtonSegment(value: 0, label: Text(tr('نشطة', 'Active'))),
+                ButtonSegment(value: 1, label: Text(tr('اتفعلت', 'Triggered'))),
               ],
               selected: {_tab},
               onSelectionChanged: (s) => setState(() => _tab = s.first),
@@ -82,7 +83,7 @@ class _AlertsHomeState extends ConsumerState<AlertsHome> {
               style: FilledButton.styleFrom(backgroundColor: p.gold, foregroundColor: p.onGold),
               onPressed: () => showAddAlertSheet(context),
               icon: const Icon(Icons.add, size: 18),
-              label: const Text('تنبيه جديد'),
+              label: Text(tr('تنبيه جديد', 'New alert')),
             );
             if (large) {
               return Column(
@@ -102,13 +103,13 @@ class _AlertsHomeState extends ConsumerState<AlertsHome> {
 }
 
 String _basisLabel(AlertBasis b) => switch (b) {
-      AlertBasis.raw => 'خام',
-      AlertBasis.buy => 'لو هتشتري',
-      AlertBasis.sell => 'لو هتبيع كسر',
+      AlertBasis.raw => tr('خام', 'Raw'),
+      AlertBasis.buy => tr('لو هتشتري', 'If you buy'),
+      AlertBasis.sell => tr('لو هتبيع كسر', 'If you sell as scrap'),
     };
 
 String _sinceText(DateTime? ts, MizanFormat format) {
-  if (ts == null) return 'لم يتفعل';
+  if (ts == null) return tr('لم يتفعل', 'Never triggered');
   return ageLabel(ts, mizanNow());
 }
 
@@ -123,7 +124,7 @@ class _ActiveTab extends ConsumerWidget {
     final format = ref.watch(formatProvider);
     return switch (rules) {
       AsyncData(:final value) when value.isEmpty => Center(
-          child: Text('مفيش تنبيهات لسه — اعمل أول تنبيه', style: TextStyle(color: p.muted))),
+          child: Text(tr('مفيش تنبيهات لسه — اعمل أول تنبيه', 'No alerts yet. Create your first one.'), style: TextStyle(color: p.muted))),
       AsyncData(:final value) => ListView.builder(
           padding: EdgeInsets.fromLTRB(MizanSpacing.x4, 0, MizanSpacing.x4, 120 + MediaQuery.paddingOf(context).bottom),
           itemCount: value.length,
@@ -133,10 +134,10 @@ class _ActiveTab extends ConsumerWidget {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Padding(
               padding: const EdgeInsets.all(MizanSpacing.x4),
-              child: Text('مقدرناش نحمّل التنبيهات دلوقتي.',
+              child: Text(tr('مقدرناش نحمّل التنبيهات دلوقتي.', 'Couldn\'t load alerts right now.'),
                   textAlign: TextAlign.center, style: TextStyle(color: context.palette.muted)),
             ),
-            TextButton(onPressed: () => ref.invalidate(alertRulesProvider), child: const Text('حاول تاني')),
+            TextButton(onPressed: () => ref.invalidate(alertRulesProvider), child: Text(tr('حاول تاني', 'Try again'))),
           ])),
       _ => const SkeletonBlocks(heights: [80, 80, 80]),
     };
@@ -154,9 +155,9 @@ class _RuleRow extends ConsumerWidget {
     final p = context.palette;
     final asset = kAssetByCode[rule.assetCode];
     final title = rule.kind == AlertKind.threshold
-        ? '${asset?.label ?? rule.assetCode} — لما ${rule.direction == AlertDirection.above ? 'يوصل فوق' : 'ينزل تحت'} '
+        ? '${asset?.label ?? rule.assetCode} — ${tr('لما', 'when it')} ${rule.direction == AlertDirection.above ? tr('يوصل فوق', 'goes above') : tr('ينزل تحت', 'drops below')} '
             '${format.egp(rule.thresholdEgp!)} (${_basisLabel(rule.basis)})'
-        : '${asset?.label ?? rule.assetCode} — لما يتحرك ${format.number(rule.changePct!, decimals: 1)}% (${_basisLabel(rule.basis)})';
+        : '${asset?.label ?? rule.assetCode} — ${tr('لما يتحرك', 'when it moves')} ${format.number(rule.changePct!, decimals: 1)}% (${_basisLabel(rule.basis)})';
     final created = rule.createdAt;
     return Card(
       margin: const EdgeInsets.only(bottom: MizanSpacing.x2),
@@ -173,10 +174,10 @@ class _RuleRow extends ConsumerWidget {
                 children: [
                   Text(title, style: TextStyle(color: p.text, fontSize: MizanType.s14)),
                   if (rule.kind == AlertKind.changePct)
-                    Text('مش بيتفعل لسه: مفيش إغلاق أمس متحقق منه',
+                    Text(tr('مش بيتفعل لسه: مفيش إغلاق أمس متحقق منه', 'Not active yet: no verified yesterday close'),
                         style: TextStyle(color: p.faint, fontSize: MizanType.s12)),
                   Text(
-                    '${created == null ? '' : 'اتعمل ${ageLabel(created, mizanNow())} · '}آخر تفعيل: ${_sinceText(rule.lastTriggeredAt, format)}',
+                    '${created == null ? '' : '${tr('اتعمل', 'Created')} ${ageLabel(created, mizanNow())} · '}${tr('آخر تفعيل', 'Last triggered')}: ${_sinceText(rule.lastTriggeredAt, format)}',
                     style: TextStyle(color: p.faint, fontSize: MizanType.s12),
                   ),
                 ],
@@ -190,7 +191,7 @@ class _RuleRow extends ConsumerWidget {
                   final messenger = ScaffoldMessenger.of(context);
                   final ok = await ref.read(alertRulesProvider.notifier).setActive(rule.id, v);
                   if (!ok) {
-                    messenger.showSnackBar(const SnackBar(content: Text('مقدرناش نحفظ التغيير، حاول تاني')));
+                    messenger.showSnackBar(SnackBar(content: Text(tr('مقدرناش نحفظ التغيير، حاول تاني', 'Couldn\'t save the change, try again'))));
                   }
                 },
               ),
@@ -204,21 +205,21 @@ class _RuleRow extends ConsumerWidget {
                 try {
                   removed = await notifier.remove(rule.id);
                 } catch (_) {
-                  messenger.showSnackBar(const SnackBar(content: Text('مقدرناش نمسح التنبيه، وهو لسه موجود. حاول تاني.')));
+                  messenger.showSnackBar(SnackBar(content: Text(tr('مقدرناش نمسح التنبيه، وهو لسه موجود. حاول تاني.', 'Couldn\'t delete the alert; it still exists. Try again.'))));
                   return;
                 }
                 if (removed == null || !context.mounted) return;
                 final gone = removed;
                 messenger.showSnackBar(SnackBar(
                   duration: const Duration(seconds: 6),
-                  content: const Text('اتمسح'),
+                  content: Text(tr('اتمسح', 'Deleted')),
                   action: SnackBarAction(
-                      label: 'تراجع',
+                      label: tr('تراجع', 'Undo'),
                       onPressed: () async {
                         try {
                           await notifier.restore(gone);
                         } catch (_) {
-                          messenger.showSnackBar(const SnackBar(content: Text('مقدرناش نرجّع التنبيه. حاول تاني.')));
+                          messenger.showSnackBar(SnackBar(content: Text(tr('مقدرناش نرجّع التنبيه. حاول تاني.', 'Couldn\'t restore the alert. Try again.'))));
                         }
                       }),
                 ));
@@ -250,7 +251,7 @@ class _RuleRow extends ConsumerWidget {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setS) => AlertDialog(
           scrollable: true,
-          title: Text(isPct ? 'تعديل نسبة الحركة' : 'تعديل الحد'),
+          title: Text(isPct ? tr('تعديل نسبة الحركة', 'Edit move percentage') : tr('تعديل الحد', 'Edit limit')),
           content: Form(
             key: key,
             child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -258,8 +259,8 @@ class _RuleRow extends ConsumerWidget {
                 controller: ctrl,
                 autofocus: true,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                decoration: InputDecoration(labelText: isPct ? 'نسبة الحركة % (حتى 50)' : 'الحد بالجنيه'),
-                validator: (v) => parse(v ?? '') == null ? (isPct ? 'النسبة مش مظبوطة' : 'الحد مش مظبوط') : null,
+                decoration: InputDecoration(labelText: isPct ? tr('نسبة الحركة % (حتى 50)', 'Move % (up to 50)') : tr('الحد بالجنيه', 'Limit in EGP')),
+                validator: (v) => parse(v ?? '') == null ? (isPct ? tr('النسبة مش مظبوطة', 'Invalid percentage') : tr('الحد مش مظبوط', 'Invalid limit')) : null,
               ),
               if (failure != null)
                 Padding(
@@ -270,7 +271,7 @@ class _RuleRow extends ConsumerWidget {
             ]),
           ),
           actions: [
-            TextButton(onPressed: busy ? null : () => Navigator.of(ctx).pop(), child: const Text('إلغاء')),
+            TextButton(onPressed: busy ? null : () => Navigator.of(ctx).pop(), child: Text(tr('إلغاء', 'Cancel'))),
             FilledButton(
               onPressed: busy
                   ? null
@@ -293,7 +294,7 @@ class _RuleRow extends ConsumerWidget {
                         if (!ctx.mounted) return;
                         setS(() {
                           busy = false;
-                          failure = 'مقدرناش نحفظ الحد الجديد. راجع الحد الحالي وحاول تاني.';
+                          failure = tr('مقدرناش نحفظ الحد الجديد. راجع الحد الحالي وحاول تاني.', 'Couldn\'t save the new limit. Check the current limit and try again.');
                         });
                         // مع الخط الكبير ولوحة المفاتيح قد تقع الرسالة خارج الجزء الظاهر: نمرّر إليها.
                         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -302,14 +303,14 @@ class _RuleRow extends ConsumerWidget {
                         });
                       }
                     },
-              child: const Text('حفظ'),
+              child: Text(tr('حفظ', 'Save')),
             ),
           ],
         ),
       ),
     );
     if (dupFound) {
-      messenger.showSnackBar(const SnackBar(content: Text('عندك تنبيه زيه شغال بالفعل')));
+      messenger.showSnackBar(SnackBar(content: Text(tr('عندك تنبيه زيه شغال بالفعل', 'You already have an identical active alert'))));
     }
   }
 }
@@ -327,7 +328,7 @@ class _FiredTab extends ConsumerWidget {
     final isDemo = ref.watch(freshBoardProvider).value?.stamp == SourceStamp.demo;
     return switch (events) {
       AsyncData(:final value) when value.isEmpty =>
-        Center(child: Text('لسه مفيش تنبيه اتفعل', style: TextStyle(color: p.muted))),
+        Center(child: Text(tr('لسه مفيش تنبيه اتفعل', 'No alert has triggered yet'), style: TextStyle(color: p.muted))),
       AsyncData(:final value) => ListView.builder(
           padding: EdgeInsets.fromLTRB(MizanSpacing.x4, 0, MizanSpacing.x4, 120 + MediaQuery.paddingOf(context).bottom),
           itemCount: value.length + 1 + (isDemo ? 1 : 0),
@@ -344,7 +345,7 @@ class _FiredTab extends ConsumerWidget {
                           ref.invalidate(alertEventsProvider);
                         }
                       : null,
-                  child: const Text('تعليم الكل كمقروء'),
+                  child: Text(tr('تعليم الكل كمقروء', 'Mark all as read')),
                 ),
               );
             }
@@ -352,7 +353,7 @@ class _FiredTab extends ConsumerWidget {
             if (isDemo && i == 0) {
               return Padding(
                 padding: const EdgeInsets.only(bottom: MizanSpacing.x2),
-                child: Text('الأحداث دي متقيّمة على أسعار تجريبية دلوقتي',
+                child: Text(tr('الأحداث دي متقيّمة على أسعار تجريبية دلوقتي', 'These events are evaluated on demo prices for now'),
                     style: TextStyle(color: p.faint, fontSize: MizanType.s12)),
               );
             }
@@ -365,12 +366,12 @@ class _FiredTab extends ConsumerWidget {
                 leading: e.read ? null : ExcludeSemantics(child: Icon(Icons.circle, size: 10, color: p.gold)),
                 title: Text(
                   rule == null
-                      ? 'تنبيه محذوف'
-                      : 'وصل ${asset?.label ?? rule.assetCode} لـ ${format.egp(e.priceEgp)} (${_basisLabel(rule.basis)})',
+                      ? tr('تنبيه محذوف', 'Deleted alert')
+                      : tr('وصل ${asset?.label ?? rule.assetCode} لـ ${format.egp(e.priceEgp)} (${_basisLabel(rule.basis)})', '${asset?.label ?? rule.assetCode} reached ${format.egp(e.priceEgp)} (${_basisLabel(rule.basis)})'),
                   style: TextStyle(color: p.text, fontSize: MizanType.s14),
                 ),
                 subtitle: Text(
-                  '${e.read ? '' : 'جديد · '}${ageLabel(e.firedAt, mizanNow())}',
+                  '${e.read ? '' : '${tr('جديد', 'New')} · '}${ageLabel(e.firedAt, mizanNow())}',
                   style: TextStyle(color: p.faint, fontSize: MizanType.s12),
                 ),
               ),
@@ -381,10 +382,10 @@ class _FiredTab extends ConsumerWidget {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Padding(
               padding: const EdgeInsets.all(MizanSpacing.x4),
-              child: Text('مقدرناش نحمّل سجل التنبيهات دلوقتي.',
+              child: Text(tr('مقدرناش نحمّل سجل التنبيهات دلوقتي.', 'Couldn\'t load the alert history right now.'),
                   textAlign: TextAlign.center, style: TextStyle(color: context.palette.muted)),
             ),
-            TextButton(onPressed: () => ref.invalidate(alertEventsProvider), child: const Text('حاول تاني')),
+            TextButton(onPressed: () => ref.invalidate(alertEventsProvider), child: Text(tr('حاول تاني', 'Try again'))),
           ])),
       _ => const SkeletonBlocks(heights: [72, 72, 72]),
     };
@@ -447,12 +448,12 @@ class _AddAlertSheetState extends ConsumerState<_AddAlertSheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('تنبيه جديد', style: TextStyle(color: p.text, fontSize: 18, fontWeight: FontWeight.w600)),
-              const SizedBox(height: MizanSpacing.x3),
+              Text(tr('تنبيه جديد', 'New alert'), style: TextStyle(color: p.text, fontSize: 18, fontWeight: FontWeight.w600)),
+              SizedBox(height: MizanSpacing.x3),
               SegmentedButton<AlertKind>(
-                segments: const [
-                  ButtonSegment(value: AlertKind.threshold, label: Text('عند سعر')),
-                  ButtonSegment(value: AlertKind.changePct, label: Text('عند حركة')),
+                segments: [
+                  ButtonSegment(value: AlertKind.threshold, label: Text(tr('عند سعر', 'At a price'))),
+                  ButtonSegment(value: AlertKind.changePct, label: Text(tr('عند حركة', 'On a move'))),
                 ],
                 selected: {_kind},
                 onSelectionChanged: (s) => setState(() => _kind = s.first),
@@ -460,7 +461,7 @@ class _AddAlertSheetState extends ConsumerState<_AddAlertSheet> {
               const SizedBox(height: MizanSpacing.x2),
               DropdownButtonFormField<String>(
                 initialValue: _asset,
-                decoration: const InputDecoration(labelText: 'الأصل'),
+                decoration: InputDecoration(labelText: tr('الأصل', 'Asset')),
                 items: [
                   for (final a in kAssets.where((a) => a.isMetal))
                     DropdownMenuItem(value: a.code, child: Text(a.label)),
@@ -473,16 +474,16 @@ class _AddAlertSheetState extends ConsumerState<_AddAlertSheet> {
                   children: [
                     Expanded(
                       child: _DirectionButton(
-                        label: 'لما يوصل فوق',
+                        label: tr('لما يوصل فوق', 'When it goes above'),
                         icon: Icons.arrow_upward,
                         selected: _direction == AlertDirection.above,
                         onTap: () => setState(() => _direction = AlertDirection.above),
                       ),
                     ),
-                    const SizedBox(width: MizanSpacing.x2),
+                    SizedBox(width: MizanSpacing.x2),
                     Expanded(
                       child: _DirectionButton(
-                        label: 'لما ينزل تحت',
+                        label: tr('لما ينزل تحت', 'When it drops below'),
                         icon: Icons.arrow_downward,
                         selected: _direction == AlertDirection.below,
                         onTap: () => setState(() => _direction = AlertDirection.below),
@@ -490,59 +491,59 @@ class _AddAlertSheetState extends ConsumerState<_AddAlertSheet> {
                     ),
                   ],
                 ),
-                const SizedBox(height: MizanSpacing.x2),
+                SizedBox(height: MizanSpacing.x2),
                 TextFormField(
                   controller: _threshold,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  keyboardType: TextInputType.numberWithOptions(decimal: true),
                   decoration: InputDecoration(
-                    labelText: 'الحد بالجنيه',
+                    labelText: tr('الحد بالجنيه', 'Limit in EGP'),
                     helperText: current == null
                         ? null
-                        : 'السعر دلوقتي: ${format.egp(current)}${board?.stamp == SourceStamp.demo ? ' (تجريبي)' : ''}',
+                        : '${tr('السعر دلوقتي', 'Price now')}: ${format.egp(current)}${board?.stamp == SourceStamp.demo ? tr(' (تجريبي)', ' (demo)') : ''}',
                   ),
                   validator: (v) =>
-                      parseGreaterThanZero(v ?? '', maxScale: 2) == null ? 'الحد مش مظبوط' : null,
+                      parseGreaterThanZero(v ?? '', maxScale: 2) == null ? tr('الحد مش مظبوط', 'Invalid limit') : null,
                 ),
               ] else ...[
                 TextFormField(
                   controller: _pct,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(
-                    labelText: 'نسبة الحركة % (حتى 50)',
+                  keyboardType: TextInputType.numberWithOptions(decimal: true),
+                  decoration: InputDecoration(
+                    labelText: tr('نسبة الحركة % (حتى 50)', 'Move % (up to 50)'),
                     helperMaxLines: 4,
-                    helperText: 'تنبيه الحركة بيقارن بإغلاق أمس بتوقيت القاهرة. النسخة دي لسه مفيهاش إغلاق أمس متحقق منه، فالتنبيه ده هيتحفظ لكن مش هيتفعل غير لما الإغلاق يتوفر.',
+                    helperText: tr('تنبيه الحركة بيقارن بإغلاق أمس بتوقيت القاهرة. النسخة دي لسه مفيهاش إغلاق أمس متحقق منه، فالتنبيه ده هيتحفظ لكن مش هيتفعل غير لما الإغلاق يتوفر.', 'Move alerts compare with yesterday\'s close (Cairo time). This version has no verified yesterday close yet, so the alert is saved but will not fire until the close is available.'),
                   ),
                   validator: (v) =>
                       parseGreaterThanZero(v ?? '', max: Decimal.fromInt(50), maxScale: 2) == null
-                          ? 'النسبة مش مظبوطة'
+                          ? tr('النسبة مش مظبوطة', 'Invalid percentage')
                           : null,
                 ),
               ],
-              const SizedBox(height: MizanSpacing.x2),
+              SizedBox(height: MizanSpacing.x2),
               DropdownButtonFormField<AlertBasis>(
                 initialValue: _basis,
-                decoration: const InputDecoration(
-                  labelText: 'الأساس',
-                  helperText: 'خام = سعر الجرام الصافي؛ الباقي بعد قواعد البيع والشراء',
+                decoration: InputDecoration(
+                  labelText: tr('الأساس', 'Basis'),
+                  helperText: tr('خام = سعر الجرام الصافي؛ الباقي بعد قواعد البيع والشراء', 'Raw = pure gram price; the others apply buy/sell rules'),
                 ),
-                items: const [
-                  DropdownMenuItem(value: AlertBasis.raw, child: Text('خام')),
-                  DropdownMenuItem(value: AlertBasis.buy, child: Text('لو هتشتري')),
-                  DropdownMenuItem(value: AlertBasis.sell, child: Text('لو هتبيع كسر')),
+                items: [
+                  DropdownMenuItem(value: AlertBasis.raw, child: Text(tr('خام', 'Raw'))),
+                  DropdownMenuItem(value: AlertBasis.buy, child: Text(tr('لو هتشتري', 'If you buy'))),
+                  DropdownMenuItem(value: AlertBasis.sell, child: Text(tr('لو هتبيع كسر', 'If you sell as scrap'))),
                 ],
                 onChanged: (v) => setState(() => _basis = v ?? AlertBasis.raw),
               ),
               TextButton(
                 onPressed: () => setState(() => _advanced = !_advanced),
-                child: Text(_advanced ? 'اخفِ المتقدم' : 'خيارات متقدمة'),
+                child: Text(_advanced ? tr('اخفِ المتقدم', 'Hide advanced') : tr('خيارات متقدمة', 'Advanced options')),
               ),
               if (_advanced)
                 SegmentedButton<int>(
-                  segments: const [
-                    ButtonSegment(value: 15, label: Text('15د')),
-                    ButtonSegment(value: 30, label: Text('30د')),
-                    ButtonSegment(value: 60, label: Text('60د')),
-                    ButtonSegment(value: 1440, label: Text('يوم')),
+                  segments: [
+                    ButtonSegment(value: 15, label: Text(tr('15د', '15m'))),
+                    ButtonSegment(value: 30, label: Text(tr('30د', '30m'))),
+                    ButtonSegment(value: 60, label: Text(tr('60د', '60m'))),
+                    ButtonSegment(value: 1440, label: Text(tr('يوم', 'Day'))),
                   ],
                   selected: {_cooldown},
                   onSelectionChanged: (s) => setState(() => _cooldown = s.first),
@@ -556,7 +557,7 @@ class _AddAlertSheetState extends ConsumerState<_AddAlertSheet> {
                   minimumSize: const Size(0, 44),
                 ),
                 onPressed: _saving ? null : () => _save(tradeable),
-                child: Text(_saving ? 'بيتم الحفظ...' : 'احفظ التنبيه'),
+                child: Text(_saving ? tr('بيتم الحفظ...', 'Saving...') : tr('احفظ التنبيه', 'Save alert')),
               ),
             ],
           ),
@@ -570,7 +571,7 @@ class _AddAlertSheetState extends ConsumerState<_AddAlertSheet> {
     // التنبيه على سعر قديم فخ (7.5 أخطاء الشاشة).
     if (!tradeable) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('الأسعار واقفة دلوقتي، جرب بعد شوية')));
+          .showSnackBar(SnackBar(content: Text(tr('الأسعار واقفة دلوقتي، جرب بعد شوية', 'Prices are stale right now, try again shortly'))));
       return;
     }
     setState(() {
@@ -592,7 +593,7 @@ class _AddAlertSheetState extends ConsumerState<_AddAlertSheet> {
       if (!mounted) return;
       if (dup != null) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('عندك تنبيه زيه شغال بالفعل')));
+            .showSnackBar(SnackBar(content: Text(tr('عندك تنبيه زيه شغال بالفعل', 'You already have an identical active alert'))));
         setState(() => _saving = false);
         return;
       }
@@ -600,7 +601,7 @@ class _AddAlertSheetState extends ConsumerState<_AddAlertSheet> {
     } on AlertLimitReached {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('وصلت للحد الأقصى ٢٠٠ تنبيه. امسح تنبيهات قديمة قبل ما تضيف جديد')));
+            SnackBar(content: Text(tr('وصلت للحد الأقصى ٢٠٠ تنبيه. امسح تنبيهات قديمة قبل ما تضيف جديد', 'You reached the 200 alert limit. Delete old alerts before adding new ones'))));
       }
     } catch (_) {
       // لا نجاح معروض ولا إغلاق: المدخلات باقية والزر يعود (الكتابة المحلية فشلت).

@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/ui_lang.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -31,11 +32,11 @@ class AlertsScreen extends ConsumerWidget {
                 children: [
                   Icon(Icons.notifications_outlined, size: 48, color: p.gold),
                   const SizedBox(height: MizanSpacing.x3),
-                  Text('التنبيهات محتاجة حساب',
+                  Text(tr('التنبيهات محتاجة حساب', 'Alerts need an account'),
                       style: TextStyle(
                           color: p.text, fontSize: MizanType.s20, fontWeight: FontWeight.w600)),
                   const SizedBox(height: MizanSpacing.x2),
-                  Text('سجل الدخول عشان تحفظ تنبيهاتك وتديرها من أي جهاز',
+                  Text(tr('سجل الدخول عشان تحفظ تنبيهاتك وتديرها من أي جهاز', 'Sign in to save and manage your alerts on any device'),
                       textAlign: TextAlign.center,
                       style: TextStyle(color: p.muted, fontSize: MizanType.s14, height: 1.6)),
                   const SizedBox(height: MizanSpacing.x4),
@@ -46,14 +47,14 @@ class AlertsScreen extends ConsumerWidget {
                       minimumSize: const Size(double.infinity, 44),
                     ),
                     onPressed: () => context.push('/login'),
-                    child: const Text('سجل الدخول'),
+                    child: Text(tr('سجل الدخول', 'Sign in')),
                   ),
                   TextButton(
                     onPressed: () {
                       ref.read(loginReminderDismissedProvider.notifier).dismiss('alerts');
                       context.go('/');
                     },
-                    child: Text('كمّل كضيف', style: TextStyle(color: p.muted)),
+                    child: Text(tr('كمّل كضيف', 'Continue as guest'), style: TextStyle(color: p.muted)),
                   ),
                 ],
               ),
