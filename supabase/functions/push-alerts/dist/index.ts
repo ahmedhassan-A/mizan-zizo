@@ -251,7 +251,7 @@ async function evaluate() {
     .eq("active", true).eq("kind", "threshold").limit(1000);
   if (rules.error) return json({ ok: false, error: "db_read" }, 500);
   const now = Date.now();
-  let fired = 0, sent = 0, dropped = 0;
+  let fired = 0, sent = 0, dropped = 0, reverted = 0;
   for (const r of rules.data as Rule[]) {
     const thr = r.threshold_egp === null ? null : parse(String(r.threshold_egp));
     if (!evaluateRule(r, spot, now, thr).fire) continue;
@@ -264,14 +264,24 @@ async function evaluate() {
       .eq("id", r.id).eq("owner_id", r.owner_id).or(`last_triggered_at.is.null,last_triggered_at.lte.${cutoff}`).select("id");
     if (claim.error || !claim.data?.length) continue;
     fired++;
+    let okCount = 0, failed = 0;
     for (const d of ok) {
-      const s = await fcmSend(alertMessage(d.token, r.owner_id, r.id, r.asset_code));
-      if (s.ok) sent++;
+      let s;
+      try { s = await fcmSend(alertMessage(d.token, r.owner_id, r.id, r.asset_code)); } catch (_) { failed++; continue; }
+      if (s.ok) { sent++; okCount++; }
       else if (s.unregistered) { await c.from("device_tokens").delete().eq("token", d.token); dropped++; }
+      else failed++;
+    }
+    // Nothing was delivered and at least one send failed for a transient/other reason: give the claim back so the next run retries.
+    // (Only exact-match revert: if a client or another run already moved last_triggered_at, leave it.)
+    if (okCount === 0 && failed > 0) {
+      const back = await c.from("alerts").update({ last_triggered_at: r.last_triggered_at })
+        .eq("id", r.id).eq("owner_id", r.owner_id).eq("last_triggered_at", new Date(now).toISOString());
+      reverted += back.error ? 0 : 1;
     }
   }
   await c.rpc("device_purge_stale");
-  return json({ ok: true, fired, sent, dropped });
+  return json({ ok: true, fired, sent, dropped, reverted });
 }
 
 Deno.serve(async (req) => {
