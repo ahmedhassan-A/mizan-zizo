@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../l10n/app_localizations.dart';
+import '../../../l10n/strings_ext.dart';
 import '../../core/assets/catalog.dart';
 import '../../core/format/numfmt.dart';
 import '../../data/lock_state.dart';
@@ -38,12 +38,12 @@ class MoreScreen extends ConsumerWidget {
         const SizedBox(height: MizanSpacing.x3),
         _Section(
           key: const Key('language-section'),
-          title: AppStrings.of(context).langSection,
+          title: context.t.langSection,
           children: [
             for (final (lang, label) in [
-              (MizanLanguage.ar, AppStrings.of(context).langArabic),
-              (MizanLanguage.en, AppStrings.of(context).langEnglish),
-              (MizanLanguage.system, AppStrings.of(context).langSystem),
+              (MizanLanguage.ar, context.t.langArabic),
+              (MizanLanguage.en, context.t.langEnglish),
+              (MizanLanguage.system, context.t.langSystem),
             ])
               ListTile(
                 key: Key('language-${lang.name}'),

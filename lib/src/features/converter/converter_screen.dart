@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/assets/catalog.dart';
-import '../../../l10n/app_localizations.dart';
+import '../../../l10n/strings_ext.dart';
 import '../../data/pricing_service.dart';
 import '../../data/settings.dart';
 import '../../pricing/models.dart';
@@ -57,7 +57,7 @@ class _ConverterScreenState extends ConsumerState<ConverterScreen> {
 
   @override
   Widget build(BuildContext context) {
-    t = AppStrings.of(context);
+    t = context.t;
     final p = context.palette;
     final format = ref.watch(formatProvider);
     final board = ref.watch(freshBoardProvider);

@@ -1,7 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../l10n/app_localizations.dart';
+import '../../l10n/strings_ext.dart';
 import '../theme/app_theme.dart';
 import '../theme/tokens.dart';
 
@@ -18,7 +18,7 @@ class MizanDrawer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final t = AppStrings.of(context);
+    final t = context.t;
     void tab(int i) {
       Navigator.of(context).pop();
       onTab(i);

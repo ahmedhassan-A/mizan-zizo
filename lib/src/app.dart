@@ -30,7 +30,7 @@ import 'features/zakat/zakat_screen.dart';
 import 'features/more/sync_conflicts_screen.dart';
 import 'features/auth/reset_password_screen.dart';
 import 'nav/wave_nav.dart';
-import '../l10n/app_localizations.dart';
+import '../l10n/strings_ext.dart';
 import 'nav/mizan_drawer.dart';
 import 'features/converter/converter_screen.dart';
 import 'theme/app_theme.dart';
@@ -201,7 +201,7 @@ class _Shell extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.palette;
-    final t = AppStrings.of(context);
+    final t = context.t;
     final titles = [t.tabHome, t.tabPrices, t.tabWallet, t.tabAlerts, t.tabMore];
     final ltr = Directionality.of(context) == TextDirection.ltr;
     return Directionality(

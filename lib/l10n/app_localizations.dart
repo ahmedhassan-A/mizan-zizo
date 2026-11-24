@@ -11,14 +11,14 @@ import 'app_localizations_en.dart';
 // ignore_for_file: type=lint
 
 /// Callers can lookup localized strings with an instance of AppStrings
-/// returned by `AppStrings.of(context)`.
+/// returned by `context.t`.
 ///
 /// Applications need to include `AppStrings.delegate()` in their app's
 /// `localizationDelegates` list, and the locales they support in the app's
 /// `supportedLocales` list. For example:
 ///
 /// ```dart
-/// import 'l10n/app_localizations.dart';
+/// import 'strings_ext.dart';
 ///
 /// return MaterialApp(
 ///   localizationsDelegates: AppStrings.localizationsDelegates,
