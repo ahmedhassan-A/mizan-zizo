@@ -1,4 +1,5 @@
 import 'package:mizan/src/core/clock.dart';
+import '../../../l10n/strings_ext.dart';
 import 'package:decimal/decimal.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -64,10 +65,10 @@ class StampBadge extends StatelessWidget {
   final DateTime? fxAsOf;
   final VoidCallback? onTap;
 
-  String get _label => switch (stamp) {
-        SourceStamp.global => 'السوق العالمي',
-        SourceStamp.local => 'سوق محلي',
-        SourceStamp.demo => 'بيانات تجريبية',
+  String _label(BuildContext context) => switch (stamp) {
+        SourceStamp.global => context.t.stampGlobal,
+        SourceStamp.local => context.t.stampLocal,
+        SourceStamp.demo => context.t.stampDemo,
       };
 
   @override
@@ -86,7 +87,7 @@ class StampBadge extends StatelessWidget {
             color: p.faint,
           ),
           const SizedBox(width: 4),
-          Text(_label, style: TextStyle(color: p.faint, fontSize: MizanType.s12)),
+          Text(_label(context), style: TextStyle(color: p.faint, fontSize: MizanType.s12)),
           if (showStale) ...[
             const SizedBox(width: 6),
             Container(
@@ -96,7 +97,7 @@ class StampBadge extends StatelessWidget {
                 borderRadius: BorderRadius.circular(MizanRadii.pill),
               ),
               child: Text(
-                stale == StaleLevel.outdated ? 'غير محدّث' : 'متأخر',
+                stale == StaleLevel.outdated ? context.t.staleOutdated : context.t.staleLate,
                 style: TextStyle(color: p.warn, fontSize: MizanType.s12),
               ),
             ),
@@ -111,7 +112,7 @@ class StampBadge extends StatelessWidget {
           if (fxAsOf != null && stamp == SourceStamp.global) ...[
             const SizedBox(width: 6),
             Text(
-              '· سعر الصرف مرجعي يومي بتاريخ ${fxAsOf!.year}/${fxAsOf!.month.toString().padLeft(2, '0')}/${fxAsOf!.day.toString().padLeft(2, '0')}',
+              context.t.fxDaily('${fxAsOf!.year}/${fxAsOf!.month.toString().padLeft(2, '0')}/${fxAsOf!.day.toString().padLeft(2, '0')}'),
               style: TextStyle(color: p.faint, fontSize: MizanType.s12),
             ),
           ],
@@ -127,18 +128,18 @@ Future<void> showStampSheet(BuildContext context,
   final p = context.palette;
   final what = switch (stamp) {
     SourceStamp.global =>
-      'السعر مشتق من سعر الذهب والفضة العالمي بالدولار للأوقية مضروبًا في سعر الدولار/الجنيه المرجعي. ده مش سعر محل بعينه، وأسعار الصاغة المحلية ممكن تختلف، فكل أرقام البيع والشراء تقديرية.',
-    SourceStamp.local => 'سعر سوق محلي تقديري، ومش مأخوذ من مصدر مرخص رسميًّا.',
-    SourceStamp.demo => 'بيانات تجريبية للتجربة بس، مش أسعار حقيقية ولا تصلح لقرار شراء أو بيع.',
+      context.t.whatGlobal,
+    SourceStamp.local => context.t.whatLocal,
+    SourceStamp.demo => context.t.whatDemo,
   };
-  final fresh = capturedAt == null ? null : 'آخر تحديث: ${ageLabel(capturedAt, mizanNow())}.';
+  final fresh = capturedAt == null ? null : context.t.lastUpdate(ageLabel(capturedAt, mizanNow()));
   final staleLine = (stale == null || stale == StaleLevel.fresh)
       ? null
       : (stale == StaleLevel.outdated
-          ? 'السعر قديم ومش محدّث، فالأرقام المبنية عليه مخفية أو معطلة لحد ما يتحدث.'
-          : 'السعر متأخر عن آخر تحديث، خد بالك.');
+          ? context.t.staleOutdatedLine
+          : context.t.staleLateLine);
   final fx = (fxAsOf != null && stamp == SourceStamp.global)
-      ? 'سعر الصرف مرجعي يومي، مش لحظي.'
+      ? context.t.fxDailyLine
       : null;
   return showModalBottomSheet<void>(
     context: context,
@@ -151,7 +152,7 @@ Future<void> showStampSheet(BuildContext context,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text('مصدر السعر', style: TextStyle(color: p.text, fontSize: 18, fontWeight: FontWeight.w600)),
+            Text(context.t.priceSource, style: TextStyle(color: p.text, fontSize: 18, fontWeight: FontWeight.w600)),
             const SizedBox(height: MizanSpacing.x3),
             for (final line in [what, ?fresh, ?staleLine, ?fx])
               Padding(
@@ -247,7 +248,7 @@ class EstimatedTag extends StatelessWidget {
         border: Border.all(color: p.hairline),
         borderRadius: BorderRadius.circular(MizanRadii.pill),
       ),
-      child: Text('تقديري', style: TextStyle(color: p.faint, fontSize: 11)),
+      child: Text(context.t.estimatedTag, style: TextStyle(color: p.faint, fontSize: 11)),
     );
   }
 }

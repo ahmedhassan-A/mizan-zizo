@@ -29,6 +29,7 @@ import 'features/wallet/wallet_screen.dart';
 import 'features/zakat/zakat_screen.dart';
 import 'features/more/sync_conflicts_screen.dart';
 import 'features/auth/reset_password_screen.dart';
+import 'core/ui_lang.dart';
 import 'nav/wave_nav.dart';
 import '../l10n/strings_ext.dart';
 import 'nav/mizan_drawer.dart';
@@ -94,6 +95,11 @@ class _MizanAppState extends ConsumerState<MizanApp> with WidgetsBindingObserver
     ref.listen(passwordRecoveryProvider, (_, next) {
       if (next is AsyncData) router.go('/reset-password');
     });
+    UiLang.english = switch (settings.language) {
+      MizanLanguage.ar => false,
+      MizanLanguage.en => true,
+      MizanLanguage.system => WidgetsBinding.instance.platformDispatcher.locale.languageCode == 'en',
+    };
     return MaterialApp.router(
       title: 'ميزان',
       debugShowCheckedModeBanner: false,
@@ -120,7 +126,10 @@ class _MizanAppState extends ConsumerState<MizanApp> with WidgetsBindingObserver
         canPop: !locked,
         child: Stack(
           children: [
-            ContentWidth(child: child ?? const SizedBox.shrink()),
+            KeyedSubtree(
+              key: ValueKey(UiLang.english),
+              child: ContentWidth(child: child ?? const SizedBox.shrink()),
+            ),
             if (locked)
               const Positioned.fill(
                 // لا استعادة محلية ولا مسح بلا إعادة مصادقة موثقة (19.5) —

@@ -31,5 +31,188 @@
   "langSection": "اللغة",
   "langArabic": "العربية",
   "langEnglish": "English",
-  "langSystem": "تابع النظام"
+  "langSystem": "تابع النظام",
+  "retry": "حاول تاني",
+  "priceLoadError": "حصلت مشكلة في تحميل الأسعار",
+  "homeGreeting": "صباح الفل، ده سعر الذهب دلوقتي",
+  "heroLabel": "ذهب عيار 21 : بيع الكسر",
+  "tradeLines": "{buy} لو هتشتري · {sell} لو هتبيع كسر",
+  "@tradeLines": {
+    "placeholders": {
+      "buy": {
+        "type": "String"
+      },
+      "sell": {
+        "type": "String"
+      }
+    }
+  },
+  "ifYouBuy": "{v} لو هتشتري",
+  "@ifYouBuy": {
+    "placeholders": {
+      "v": {
+        "type": "String"
+      }
+    }
+  },
+  "ifYouSellScrap": "{v} لو هتبيع كسر",
+  "@ifYouSellScrap": {
+    "placeholders": {
+      "v": {
+        "type": "String"
+      }
+    }
+  },
+  "qaAddGold": "أضف ذهب",
+  "qaAlert": "تنبيه",
+  "qaZakat": "الزكاة",
+  "qaCompare": "قارن",
+  "newAlerts": "{n, plural, =1{عندك تنبيه واحد جديد} other{عندك {n} تنبيهات جديدة}}",
+  "@newAlerts": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "stampGlobal": "السوق العالمي",
+  "stampLocal": "سوق محلي",
+  "stampDemo": "بيانات تجريبية",
+  "staleOutdated": "غير محدّث",
+  "staleLate": "متأخر",
+  "fxDaily": "· سعر الصرف مرجعي يومي بتاريخ {date}",
+  "@fxDaily": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "estimatedTag": "تقديري",
+  "loadingLabel": "بيحمّل",
+  "priceSource": "مصدر السعر",
+  "whatGlobal": "السعر مشتق من سعر الذهب والفضة العالمي بالدولار للأوقية مضروبًا في سعر الدولار/الجنيه المرجعي. ده مش سعر محل بعينه، وأسعار الصاغة المحلية ممكن تختلف، فكل أرقام البيع والشراء تقديرية.",
+  "whatLocal": "سعر سوق محلي تقديري، ومش مأخوذ من مصدر مرخص رسميًّا.",
+  "whatDemo": "بيانات تجريبية للتجربة بس، مش أسعار حقيقية ولا تصلح لقرار شراء أو بيع.",
+  "lastUpdate": "آخر تحديث: {age}.",
+  "@lastUpdate": {
+    "placeholders": {
+      "age": {
+        "type": "String"
+      }
+    }
+  },
+  "staleOutdatedLine": "السعر قديم ومش محدّث، فالأرقام المبنية عليه مخفية أو معطلة لحد ما يتحدث.",
+  "staleLateLine": "السعر متأخر عن آخر تحديث، خد بالك.",
+  "fxDailyLine": "سعر الصرف مرجعي يومي، مش لحظي.",
+  "pricesSegGold": "ذهب",
+  "pricesSegSilver": "فضة",
+  "pricesSegCurrencies": "عملات",
+  "searchByName": "ابحث بالاسم...",
+  "shareAsImage": "شارك السعر كصورة",
+  "errorShort": "خطأ",
+  "assetNotFound": "الأصل ده مش موجود",
+  "globalUsdLine": "\\${v} عالميًّا",
+  "@globalUsdLine": {
+    "placeholders": {
+      "v": {
+        "type": "String"
+      }
+    }
+  },
+  "equivGram": "سعر الجرام المعادل: {v}",
+  "@equivGram": {
+    "placeholders": {
+      "v": {
+        "type": "String"
+      }
+    }
+  },
+  "makeAlert": "اعمل تنبيه",
+  "alertsMetalsOnly": "التنبيهات متاحة للذهب والفضة بس.",
+  "offlineBanner": "انت مش متصل — بنعرض آخر قيم محفوظة",
+  "yourWallet": "محفظتك",
+  "basisDemo": "بيانات تجريبية",
+  "basisLocal": "مبني على سعر محلي مغذّى",
+  "basisGlobal": "مبني على السعر العالمي المشتق، مش عرض صايغ",
+  "pcSemNoPrice": "محفظتك، لا يوجد سعر صالح لقطعك الآن، افتح المحفظة",
+  "pcSemValue": "محفظتك، القيمة التقديرية {v}، افتح المحفظة. {basis}",
+  "@pcSemValue": {
+    "placeholders": {
+      "v": {
+        "type": "String"
+      },
+      "basis": {
+        "type": "String"
+      }
+    }
+  },
+  "pcHint": "تنبيه: فيه {n} {n, plural, =1{بيع} other{مبيعات}} مش محسوبة في الدفتر، فأوزان الأكياس والإجماليات ممكن تكون مش دقيقة",
+  "@pcHint": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "pcSomeStale": "بعض الأسعار متأخرة، القيمة قد تكون قديمة",
+  "pcNoValidPrice": "مفيش سعر صالح لقطعك دلوقتي، فمفيش إجمالي",
+  "pcUnresolvedOne": "فيه بيع مش محسوب في الدفتر، فأوزان الأكياس والإجماليات هنا ممكن تكون مش دقيقة. راجعه من المحفظة.",
+  "pcUnresolvedMany": "فيه {n} مبيعات مش محسوبة في الدفتر، فأوزان الأكياس والإجماليات هنا ممكن تكون مش دقيقة. راجعها من المحفظة.",
+  "@pcUnresolvedMany": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "pcPiecesCount": "عدد القطع: {n}",
+  "@pcPiecesCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "pcExcluded": "مستثنى {n} قطعة بلا سعر صالح",
+  "@pcExcluded": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "themeDark": "غامق",
+  "themeLight": "فاتح",
+  "themeSystem": "تابع النظام",
+  "secAppearance": "المظهر",
+  "secNumerals": "الأرقام",
+  "numWestern": "غربية 123",
+  "numArabic": "عربية ١٢٣",
+  "secFavorites": "المفضلة في الرئيسية",
+  "secAccount": "الحساب",
+  "secBackup": "النسخ الاحتياطي",
+  "secNotifications": "الإشعارات",
+  "secLegal": "القانونية",
+  "secAbout": "عن التطبيق",
+  "aboutVersion": "نسخة تطوير 0.1 — الأسعار الحالية بيانات تجريبية موسومة",
+  "secLockPrivacy": "القفل والخصوصية",
+  "lockApp": "قفل التطبيق",
+  "lockOn": "مفعّل — حماية عرض محلية مش تشفير",
+  "lockOff": "خامل — الرقم السري بيتحفظ مشتقًا مش نصًا صريحًا",
+  "lockTimeout": "مهلة القفل",
+  "hideSensitive": "إخفاء الأرقام الحساسة",
+  "hideSensitiveSub": "يستبدل المبالغ بنقاط في المحفظة والزكاة لحد ما تطفيها",
+  "weeklySummary": "ملخص أسبوعي في المحفظة",
+  "weeklySummarySub": "بطاقة جوه التطبيق بس، مفيش إشعارات. مطفية لحد ما تفعّلها",
+  "setPin": "عيّن رقم سري",
+  "pinNoRecovery": "لو نسيت الرقم السري مفيش استعادة محلية — هتحتاج تعيد تسجيل الدخول وضبط القفل من الأول",
+  "pinLabel": "الرقم السري (4 أرقام على الأقل)",
+  "pinConfirm": "أكد الرقم السري",
+  "pinTooShort": "الرقم السري 4 أرقام على الأقل",
+  "pinMismatch": "الرقمان مش متطابقين",
+  "enableLock": "فعّل القفل",
+  "favKarats": "العيارات والمعادن",
+  "favCurrencies": "العملات",
+  "favNote": "بتتحكم في اللي يظهر في بطاقة الرئيسية بس. الأسعار كلها بالجنيه المصري."
 }

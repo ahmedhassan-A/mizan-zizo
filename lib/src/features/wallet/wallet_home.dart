@@ -107,7 +107,7 @@ class _WalletBodyState extends ConsumerState<_WalletBody> {
     if (byAsset.isEmpty || sum == Decimal.zero) return const SizedBox.shrink();
     final shares = [
       for (final e in byAsset.entries)
-        (kAssetByCode[e.key]?.nameAr ?? e.key,
+        (kAssetByCode[e.key]?.label ?? e.key,
          (e.value / sum).toDecimal(scaleOnInfinitePrecision: 28)),
     ]..sort((a, b) => b.$2.compareTo(a.$2));
     return WalletDonut(shares: shares, format: format);
@@ -382,7 +382,7 @@ class _HoldingRow extends ConsumerWidget {
           final info = Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(asset?.nameAr ?? bag.assetCode, style: TextStyle(color: p.text, fontSize: MizanType.s14)),
+              Text(asset?.label ?? bag.assetCode, style: TextStyle(color: p.text, fontSize: MizanType.s14)),
               Text(
                 '${format.number(bag.weightGrams, decimals: 2)} جم · اشتريتها بـ ${format.egp(bag.paidEgpPerGram)} للجرام',
                 style: TextStyle(color: p.faint, fontSize: MizanType.s12),
@@ -443,7 +443,7 @@ class _HoldingRow extends ConsumerWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(asset?.nameAr ?? bag.assetCode,
+              Text(asset?.label ?? bag.assetCode,
                   style: TextStyle(color: p.text, fontSize: 18, fontWeight: FontWeight.w600)),
               const SizedBox(height: MizanSpacing.x3),
               _detailRow(p, 'الوزن', '${format.number(bag.weightGrams, decimals: 2)} جم'),
@@ -628,7 +628,7 @@ class _AddBagSheetState extends ConsumerState<_AddBagSheet> {
                 initialValue: _asset,
                 decoration: const InputDecoration(labelText: 'نوع القطعة'),
                 items: [
-                  for (final a in walletAssets) DropdownMenuItem(value: a.code, child: Text(a.nameAr)),
+                  for (final a in walletAssets) DropdownMenuItem(value: a.code, child: Text(a.label)),
                 ],
                 onChanged: (v) => setState(() => _asset = v ?? _asset),
                 validator: (v) => v == null ? 'اختار نوع القطعة' : null,

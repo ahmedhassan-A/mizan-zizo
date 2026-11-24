@@ -100,7 +100,7 @@ class PriceShareCard extends StatelessWidget {
                     const EstimatedTag(),
                   ]),
                   const Spacer(),
-                  Text(quote.asset.nameAr, style: TextStyle(color: p.muted, fontSize: MizanType.s16)),
+                  Text(quote.asset.label, style: TextStyle(color: p.muted, fontSize: MizanType.s16)),
                   const SizedBox(height: MizanSpacing.x2),
                   if (!hide)
                     Text(format.egp(priceShareHeadline(quote)!, decimals: quote.sellEgp != null ? 0 : quote.asset.displayDecimals),

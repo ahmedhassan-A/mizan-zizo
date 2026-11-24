@@ -71,14 +71,14 @@ const _egpFields = {
 String bagLabel(String? id, Map<String, Bag> bags, MizanFormat fmt) {
   final b = id == null ? null : bags[id];
   if (b == null) return 'كيس غير موجود حاليًا';
-  final name = kAssetByCode[b.assetCode]?.nameAr ?? b.assetCode;
+  final name = kAssetByCode[b.assetCode]?.label ?? b.assetCode;
   return '$name، ${fmt.number(b.weightGrams)} جم';
 }
 
 String _show(String key, Object? v, Map<String, Bag> bags, MizanFormat fmt) {
   if (v == null) return '—';
   if (v is bool) return v ? 'نعم' : 'لا';
-  if (key == 'asset_code') return kAssetByCode['$v']?.nameAr ?? '$v';
+  if (key == 'asset_code') return kAssetByCode['$v']?.label ?? '$v';
   if (key == 'bag_id') return bagLabel('$v', bags, fmt);
   if (key == 'metal') return switch ('$v') { 'gold' => 'ذهب', 'silver' => 'فضة', _ => '$v' };
   final t = '$v';
@@ -161,7 +161,7 @@ class SyncConflictsScreen extends ConsumerWidget {
     final l = c.local!;
     final grams = Decimal.tryParse('${l['sold_grams']}');
     final gross = Decimal.tryParse('${l['gross_egp']}');
-    final asset = kAssetByCode['${l['asset_code']}']?.nameAr ?? '${l['asset_code']}';
+    final asset = kAssetByCode['${l['asset_code']}']?.label ?? '${l['asset_code']}';
     final date = '${l['sold_at']}'.length >= 10 ? '${l['sold_at']}'.substring(0, 10) : '${l['sold_at']}';
     return '$asset: ${grams == null ? '—' : fmt.number(grams)} جم، إجمالي ${gross == null ? '—' : fmt.egpExact(gross)}، بتاريخ $date (نفس البيانات اللي سجلتها، من غير تغيير).';
   }

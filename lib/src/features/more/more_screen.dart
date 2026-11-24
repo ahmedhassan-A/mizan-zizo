@@ -28,11 +28,11 @@ class MoreScreen extends ConsumerWidget {
       padding: const EdgeInsets.all(MizanSpacing.x4).copyWith(bottom: 120),
       children: [
         _Section(
-          title: 'الأدوات',
+          title: context.t.drawerTools,
           children: [
-            _tile(context, Icons.calculate_outlined, 'حاسبة الزكاة', () => context.push('/zakat')),
-            _tile(context, Icons.diamond_outlined, 'حاسبة المشغولات', () => context.push('/jewelry')),
-            _tile(context, Icons.compare_arrows, 'قارن بين تاريخين', () => context.push('/compare')),
+            _tile(context, Icons.calculate_outlined, context.t.zakatCalc, () => context.push('/zakat')),
+            _tile(context, Icons.diamond_outlined, context.t.jewelryCalc, () => context.push('/jewelry')),
+            _tile(context, Icons.compare_arrows, context.t.compareDates, () => context.push('/compare')),
           ],
         ),
         const SizedBox(height: MizanSpacing.x3),
@@ -55,12 +55,12 @@ class MoreScreen extends ConsumerWidget {
         ),
         const SizedBox(height: MizanSpacing.x3),
         _Section(
-          title: 'المظهر',
+          title: context.t.secAppearance,
           children: [
             for (final (mode, label) in [
-              (MizanThemeMode.dark, 'غامق'),
-              (MizanThemeMode.light, 'فاتح'),
-              (MizanThemeMode.system, 'تابع النظام'),
+              (MizanThemeMode.dark, context.t.themeDark),
+              (MizanThemeMode.light, context.t.themeLight),
+              (MizanThemeMode.system, context.t.themeSystem),
             ])
               ListTile(
                 title: Text(label, style: TextStyle(color: p.text)),
@@ -73,11 +73,11 @@ class MoreScreen extends ConsumerWidget {
         ),
         const SizedBox(height: MizanSpacing.x3),
         _Section(
-          title: 'الأرقام',
+          title: context.t.secNumerals,
           children: [
             for (final (n, label) in [
-              (MizanNumerals.latn, 'غربية 123'),
-              (MizanNumerals.arab, 'عربية ١٢٣'),
+              (MizanNumerals.latn, context.t.numWestern),
+              (MizanNumerals.arab, context.t.numArabic),
             ])
               ListTile(
                 title: Text(label, style: TextStyle(color: p.text)),
@@ -87,14 +87,14 @@ class MoreScreen extends ConsumerWidget {
           ],
         ),
         const SizedBox(height: MizanSpacing.x3),
-        const _Section(title: 'المفضلة في الرئيسية', children: [FavoriteAssetsPanel()]),
+        _Section(title: context.t.secFavorites, children: const [FavoriteAssetsPanel()]),
         const SizedBox(height: MizanSpacing.x3),
-        const _Section(title: 'الحساب', children: [AccountPanel()]),
+        _Section(title: context.t.secAccount, children: const [AccountPanel()]),
         const SizedBox(height: MizanSpacing.x3),
-        const _Section(title: 'النسخ الاحتياطي', children: [BackupPanel()]),
+        _Section(title: context.t.secBackup, children: const [BackupPanel()]),
         if (ref.watch(pushGatewayProvider) != null) ...[
           const SizedBox(height: MizanSpacing.x3),
-          const _Section(title: 'الإشعارات', children: [PushPanel()]),
+          _Section(title: context.t.secNotifications, children: const [PushPanel()]),
         ],
         const SizedBox(height: MizanSpacing.x3),
         const _LockSection(),
@@ -102,24 +102,24 @@ class MoreScreen extends ConsumerWidget {
           ListTile(
             key: const Key('admin-entry'),
             leading: Icon(Icons.admin_panel_settings_outlined, color: context.palette.gold, size: 20),
-            title: Text('لوحة المالك', style: TextStyle(color: context.palette.text)),
+            title: Text(context.t.ownerPanel, style: TextStyle(color: context.palette.text)),
             onTap: () => context.push('/admin'),
           ),
         const SizedBox(height: MizanSpacing.x3),
         _Section(
-          title: 'القانونية',
+          title: context.t.secLegal,
           children: [
-            _tile(context, Icons.privacy_tip_outlined, 'سياسة الخصوصية', () => context.push('/legal/privacy')),
-            _tile(context, Icons.description_outlined, 'شروط الاستخدام', () => context.push('/legal/terms')),
+            _tile(context, Icons.privacy_tip_outlined, context.t.privacyPolicy, () => context.push('/legal/privacy')),
+            _tile(context, Icons.description_outlined, context.t.terms, () => context.push('/legal/terms')),
           ],
         ),
         const SizedBox(height: MizanSpacing.x3),
         _Section(
-          title: 'عن التطبيق',
+          title: context.t.secAbout,
           children: [
             ListTile(
-              title: Text('ميزان', style: TextStyle(color: p.text)),
-              subtitle: Text('نسخة تطوير 0.1 — الأسعار الحالية بيانات تجريبية موسومة',
+              title: Text(context.t.drawerBrand, style: TextStyle(color: p.text)),
+              subtitle: Text(context.t.aboutVersion,
                   style: TextStyle(color: p.faint, fontSize: MizanType.s12)),
             ),
           ],
@@ -176,7 +176,7 @@ class _LockSection extends ConsumerWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('عيّن رقم سري', style: TextStyle(color: p.text, fontSize: MizanType.s16, fontWeight: FontWeight.w600)),
+              Text(context.t.setPin, style: TextStyle(color: p.text, fontSize: MizanType.s16, fontWeight: FontWeight.w600)),
               const SizedBox(height: MizanSpacing.x2),
               // تحذير واضح وقت التفعيل (19.5): لو نسيت الرقم، القفل بيتعاد ضبطه بالكامل.
               Row(
@@ -185,7 +185,7 @@ class _LockSection extends ConsumerWidget {
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      'لو نسيت الرقم السري مفيش استعادة محلية — هتحتاج تعيد تسجيل الدخول وضبط القفل من الأول',
+                      context.t.pinNoRecovery,
                       style: TextStyle(color: p.down, fontSize: MizanType.s12),
                     ),
                   ),
@@ -198,7 +198,7 @@ class _LockSection extends ConsumerWidget {
                 obscureText: true,
                 maxLength: 8,
                 textDirection: TextDirection.ltr,
-                decoration: const InputDecoration(counterText: '', labelText: 'الرقم السري (4 أرقام على الأقل)'),
+                decoration: InputDecoration(counterText: '', labelText: context.t.pinLabel),
               ),
               TextField(
                 controller: second,
@@ -206,7 +206,7 @@ class _LockSection extends ConsumerWidget {
                 obscureText: true,
                 maxLength: 8,
                 textDirection: TextDirection.ltr,
-                decoration: InputDecoration(counterText: '', labelText: 'أكد الرقم السري', errorText: error),
+                decoration: InputDecoration(counterText: '', labelText: context.t.pinConfirm, errorText: error),
               ),
               const SizedBox(height: MizanSpacing.x3),
               SizedBox(
@@ -216,16 +216,16 @@ class _LockSection extends ConsumerWidget {
                     final a = first.text.trim();
                     final b = second.text.trim();
                     if (a.length < 4) {
-                      setSheetState(() => error = 'الرقم السري 4 أرقام على الأقل');
+                      setSheetState(() => error = context.t.pinTooShort);
                       return;
                     }
                     if (a != b) {
-                      setSheetState(() => error = 'الرقمان مش متطابقين');
+                      setSheetState(() => error = context.t.pinMismatch);
                       return;
                     }
                     Navigator.of(sheetContext).pop(a);
                   },
-                  child: const Text('فعّل القفل'),
+                  child: Text(context.t.enableLock),
                 ),
               ),
             ],
@@ -242,12 +242,12 @@ class _LockSection extends ConsumerWidget {
     final lock = ref.watch(lockProvider);
     final settings = ref.watch(settingsProvider);
     return _Section(
-      title: 'القفل والخصوصية',
+      title: context.t.secLockPrivacy,
       children: [
         SwitchListTile(
-          title: Text('قفل التطبيق', style: TextStyle(color: p.text)),
+          title: Text(context.t.lockApp, style: TextStyle(color: p.text)),
           subtitle: Text(
-            lock.enabled ? 'مفعّل — حماية عرض محلية مش تشفير' : 'خامل — الرقم السري بيتحفظ مشتقًا مش نصًا صريحًا',
+            lock.enabled ? context.t.lockOn : context.t.lockOff,
             style: TextStyle(color: p.faint, fontSize: MizanType.s12),
           ),
           value: lock.enabled,
@@ -260,14 +260,14 @@ class _LockSection extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('مهلة القفل', style: TextStyle(color: p.text)),
+                Text(context.t.lockTimeout, style: TextStyle(color: p.text)),
                 const SizedBox(height: MizanSpacing.x2),
                 SizedBox(
                   width: double.infinity,
                   child: SegmentedButton<LockTimeout>(
                     segments: [
                       for (final t in LockTimeout.values)
-                        ButtonSegment(value: t, label: Text(t.labelAr, style: const TextStyle(fontSize: MizanType.s12))),
+                        ButtonSegment(value: t, label: Text(t.label, style: const TextStyle(fontSize: MizanType.s12))),
                     ],
                     selected: {lock.timeout},
                     onSelectionChanged: (s) => ref.read(lockProvider.notifier).setTimeout(s.first),
@@ -277,15 +277,15 @@ class _LockSection extends ConsumerWidget {
             ),
           ),
         SwitchListTile(
-          title: Text('إخفاء الأرقام الحساسة', style: TextStyle(color: p.text)),
-          subtitle: Text('يستبدل المبالغ بنقاط في المحفظة والزكاة لحد ما تطفيها',
+          title: Text(context.t.hideSensitive, style: TextStyle(color: p.text)),
+          subtitle: Text(context.t.hideSensitiveSub,
               style: TextStyle(color: p.faint, fontSize: MizanType.s12)),
           value: settings.hideAmounts,
           onChanged: (v) => ref.read(settingsProvider.notifier).setHideAmounts(v),
         ),
         SwitchListTile(
-          title: Text('ملخص أسبوعي في المحفظة', style: TextStyle(color: p.text)),
-          subtitle: Text('بطاقة جوه التطبيق بس، مفيش إشعارات. مطفية لحد ما تفعّلها',
+          title: Text(context.t.weeklySummary, style: TextStyle(color: p.text)),
+          subtitle: Text(context.t.weeklySummarySub,
               style: TextStyle(color: p.faint, fontSize: MizanType.s12)),
           value: settings.weeklySummary,
           onChanged: (v) => ref.read(settingsProvider.notifier).setWeeklySummary(v),
@@ -339,7 +339,7 @@ class FavoriteAssetsPanel extends ConsumerWidget {
           for (final a in kAssets.where(test))
             FilterChip(
               key: Key('fav-${a.code}'),
-              label: Text(a.nameAr),
+              label: Text(a.label),
               selected: settings.homeAssets.contains(a.code),
               selectedColor: p.gold.withValues(alpha: 0.18),
               checkmarkColor: p.gold,
@@ -358,15 +358,15 @@ class FavoriteAssetsPanel extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsets.all(MizanSpacing.x4),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('العيارات والمعادن', style: TextStyle(color: p.faint, fontSize: MizanType.s12)),
+        Text(context.t.favKarats, style: TextStyle(color: p.faint, fontSize: MizanType.s12)),
         const SizedBox(height: MizanSpacing.x2),
         _chips(context, ref, settings, (a) => a.kind != AssetKind.currency),
         const SizedBox(height: MizanSpacing.x3),
-        Text('العملات', style: TextStyle(color: p.faint, fontSize: MizanType.s12)),
+        Text(context.t.favCurrencies, style: TextStyle(color: p.faint, fontSize: MizanType.s12)),
         const SizedBox(height: MizanSpacing.x2),
         _chips(context, ref, settings, (a) => a.kind == AssetKind.currency),
         const SizedBox(height: MizanSpacing.x3),
-        Text('بتتحكم في اللي يظهر في بطاقة الرئيسية بس. الأسعار كلها بالجنيه المصري.',
+        Text(context.t.favNote,
             style: TextStyle(color: p.faint, fontSize: MizanType.s12)),
       ]),
     );

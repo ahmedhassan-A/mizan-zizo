@@ -1,3 +1,4 @@
+import '../core/ui_lang.dart';
 import 'dart:convert';
 import 'dart:math';
 
@@ -25,6 +26,14 @@ extension LockTimeoutX on LockTimeout {
         LockTimeout.immediate => 'فورًا عند الإغلاق',
         LockTimeout.fiveMinutes => 'بعد 5 دقائق',
       };
+
+  /// تسمية بلغة الواجهة الحالية.
+  String get label => UiLang.english
+      ? switch (this) {
+          LockTimeout.immediate => 'Immediately on close',
+          LockTimeout.fiveMinutes => 'After 5 minutes',
+        }
+      : labelAr;
 }
 
 class LockState {

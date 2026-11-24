@@ -138,6 +138,14 @@ void main() {
     await tester.pumpAndSettle();
     await shot('en_converter');
     await go('/prices', 'en_prices');
+    await tester.tap(find.text('Currencies'));
+    await tester.pumpAndSettle();
+    await shot('en_prices_currencies');
+    await go('/prices/USD', 'en_asset_USD');
+    await go('/more', 'en_more_top2');
+    final sc2 = find.byType(Scrollable);
+    await tester.drag(sc2.first, const Offset(0, -2500));
+    await shot('en_more_bottom');
 
   });
 }

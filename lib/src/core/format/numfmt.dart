@@ -1,5 +1,7 @@
 import 'package:mizan/src/core/clock.dart';
 import 'package:decimal/decimal.dart';
+
+import '../ui_lang.dart';
 import 'package:intl/intl.dart' as intl;
 
 /// شكل الأرقام الذي يختاره المستخدم — الفصل 5.5.
@@ -35,7 +37,8 @@ class MizanFormat {
   }
 
   /// مبلغ بالجنيه: «3,657 ج» — الأرقام تعزل LTR في الواجهة عبر الثيم.
-  String egp(Decimal value, {int decimals = 0}) => '${number(value, decimals: decimals)} ج';
+  String egp(Decimal value, {int decimals = 0}) =>
+      UiLang.english ? 'EGP ${number(value, decimals: decimals)}' : '${number(value, decimals: decimals)} ج';
 
   /// مبلغ محسوب بلا تقريب صامت: الصحيح بلا كسر، وغير الصحيح بخانتين (تقارير الزكاة).
   String egpExact(Decimal value) => egp(value, decimals: value == value.floor() ? 0 : 2);
@@ -78,12 +81,13 @@ class MizanFormat {
 /// قِدم طابع مصدر: انحراف حتى [kMaxClockSkew] يُعرض «الآن»، وما بعده «وقت المصدر غير صالح» لا «الآن».
 String ageLabel(DateTime captured, DateTime now) {
   final age = now.difference(captured);
-  if (age < -kMaxClockSkew) return 'وقت المصدر غير صالح';
+  if (age < -kMaxClockSkew) return UiLang.english ? 'Invalid source time' : 'وقت المصدر غير صالح';
   return stalenessText(age);
 }
 
 /// نص القِدم (9.9): «الآن»، دقائق، ساعات، ثم أيام. الاستدعاء المباشر يعامل السالب كـ«الآن»؛ استعمل ageLabel لطوابع المصادر.
 String stalenessText(Duration age) {
+  if (UiLang.english) return _stalenessEn(age);
   final m = age.inMinutes;
   if (m < 1) return 'الآن';
   if (m == 1) return 'منذ دقيقة';
@@ -100,4 +104,14 @@ String stalenessText(Duration age) {
   if (d == 2) return 'منذ يومين';
   if (d < 11) return 'منذ $d أيام';
   return 'منذ $d يومًا';
+}
+
+String _stalenessEn(Duration age) {
+  final m = age.inMinutes;
+  if (m < 1) return 'Just now';
+  if (m < 60) return m == 1 ? '1 minute ago' : '$m minutes ago';
+  final h = age.inHours;
+  if (h < 24) return h == 1 ? '1 hour ago' : '$h hours ago';
+  final d = age.inDays;
+  return d == 1 ? '1 day ago' : '$d days ago';
 }

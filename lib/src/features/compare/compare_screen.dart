@@ -209,7 +209,7 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
                         decoration: const InputDecoration(labelText: 'نوع الأصل'),
                         items: [
                           for (final a in kAssets)
-                            DropdownMenuItem(value: a.code, child: Text(a.nameAr)),
+                            DropdownMenuItem(value: a.code, child: Text(a.label)),
                         ],
                         onChanged: (v) => setState(() {
                           _assetCode = v!;

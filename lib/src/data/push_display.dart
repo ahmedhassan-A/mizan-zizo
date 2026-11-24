@@ -39,7 +39,7 @@ AlertNotice? decideAlertNotice(Map<String, String> data, String? signedInUid) {
   final rule = data['rule'] ?? '';
   if (asset == null || rule.isEmpty || rule.length > 64) return null;
   return AlertNotice(
-    title: 'تنبيه سعر: ${asset.nameAr}',
+    title: 'تنبيه سعر: ${asset.label}',
     body: 'السعر وصل للحد اللي حددته. افتح ميزان لتشوف السعر الحالي.',
     payload: 'alert:${asset.code}',
     id: rule.hashCode & 0x7fffffff,

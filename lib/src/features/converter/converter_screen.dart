@@ -53,7 +53,7 @@ class _ConverterScreenState extends ConsumerState<ConverterScreen> {
 
   late AppStrings t;
 
-  String _name(String c) => c == kConverterEgp ? t.currencyEgp : kAssets.firstWhere((a) => a.code == c).nameAr;
+  String _name(String c) => c == kConverterEgp ? t.currencyEgp : kAssets.firstWhere((a) => a.code == c).label;
 
   @override
   Widget build(BuildContext context) {

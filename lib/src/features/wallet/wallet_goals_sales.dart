@@ -89,7 +89,7 @@ class _GoalCard extends ConsumerWidget {
     final p = context.palette;
     final progress = _goalEngine.progress(targetGrams: goal.targetGrams, currentGrams: currentGrams);
     final pct = progress.progressPct.toDouble();
-    final assetName = goal.assetCode == null ? null : kAssetByCode[goal.assetCode!]?.nameAr;
+    final assetName = goal.assetCode == null ? null : kAssetByCode[goal.assetCode!]?.label;
     final title = goal.name.isNotEmpty
         ? goal.name
         : assetName != null
@@ -224,7 +224,7 @@ class _GoalSheetState extends ConsumerState<_GoalSheet> {
                 if (_choice == _legacySilver)
                   const DropdownMenuItem(value: _legacySilver, child: Text('كل الفضة بوزن صافي (هدف قديم)')),
                 for (final a in kAssets)
-                  DropdownMenuItem(value: a.code, child: Text(a.nameAr)),
+                  DropdownMenuItem(value: a.code, child: Text(a.label)),
               ],
               onChanged: (v) => setState(() => _choice = v!),
               decoration: InputDecoration(
@@ -386,7 +386,7 @@ class _SaleRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('${asset?.nameAr ?? sale.assetCode} · ${format.number(sale.soldGrams, decimals: 2)} جم',
+                Text('${asset?.label ?? sale.assetCode} · ${format.number(sale.soldGrams, decimals: 2)} جم',
                     style: TextStyle(color: p.text, fontSize: MizanType.s14)),
                 Text(date, style: TextStyle(color: p.faint, fontSize: MizanType.s12)),
               ],
@@ -458,7 +458,7 @@ class _SaleSheetState extends ConsumerState<_SaleSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('سجّل بيع — ${asset?.nameAr ?? widget.bag.assetCode}',
+            Text('سجّل بيع — ${asset?.label ?? widget.bag.assetCode}',
                 style: TextStyle(color: p.text, fontSize: 18, fontWeight: FontWeight.w600)),
             const SizedBox(height: 4),
             Text('معاك ${format.number(widget.bag.weightGrams, decimals: 2)} جم',

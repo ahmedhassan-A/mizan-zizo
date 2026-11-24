@@ -11,14 +11,14 @@ import 'app_localizations_en.dart';
 // ignore_for_file: type=lint
 
 /// Callers can lookup localized strings with an instance of AppStrings
-/// returned by `context.t`.
+/// returned by `AppStrings.of(context)`.
 ///
 /// Applications need to include `AppStrings.delegate()` in their app's
 /// `localizationDelegates` list, and the locales they support in the app's
 /// `supportedLocales` list. For example:
 ///
 /// ```dart
-/// import 'strings_ext.dart';
+/// import 'l10n/app_localizations.dart';
 ///
 /// return MaterialApp(
 ///   localizationsDelegates: AppStrings.localizationsDelegates,
@@ -289,6 +289,522 @@ abstract class AppStrings {
   /// In ar, this message translates to:
   /// **'تابع النظام'**
   String get langSystem;
+
+  /// No description provided for @retry.
+  ///
+  /// In ar, this message translates to:
+  /// **'حاول تاني'**
+  String get retry;
+
+  /// No description provided for @priceLoadError.
+  ///
+  /// In ar, this message translates to:
+  /// **'حصلت مشكلة في تحميل الأسعار'**
+  String get priceLoadError;
+
+  /// No description provided for @homeGreeting.
+  ///
+  /// In ar, this message translates to:
+  /// **'صباح الفل، ده سعر الذهب دلوقتي'**
+  String get homeGreeting;
+
+  /// No description provided for @heroLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'ذهب عيار 21 : بيع الكسر'**
+  String get heroLabel;
+
+  /// No description provided for @tradeLines.
+  ///
+  /// In ar, this message translates to:
+  /// **'{buy} لو هتشتري · {sell} لو هتبيع كسر'**
+  String tradeLines(String buy, String sell);
+
+  /// No description provided for @ifYouBuy.
+  ///
+  /// In ar, this message translates to:
+  /// **'{v} لو هتشتري'**
+  String ifYouBuy(String v);
+
+  /// No description provided for @ifYouSellScrap.
+  ///
+  /// In ar, this message translates to:
+  /// **'{v} لو هتبيع كسر'**
+  String ifYouSellScrap(String v);
+
+  /// No description provided for @qaAddGold.
+  ///
+  /// In ar, this message translates to:
+  /// **'أضف ذهب'**
+  String get qaAddGold;
+
+  /// No description provided for @qaAlert.
+  ///
+  /// In ar, this message translates to:
+  /// **'تنبيه'**
+  String get qaAlert;
+
+  /// No description provided for @qaZakat.
+  ///
+  /// In ar, this message translates to:
+  /// **'الزكاة'**
+  String get qaZakat;
+
+  /// No description provided for @qaCompare.
+  ///
+  /// In ar, this message translates to:
+  /// **'قارن'**
+  String get qaCompare;
+
+  /// No description provided for @newAlerts.
+  ///
+  /// In ar, this message translates to:
+  /// **'{n, plural, =1{عندك تنبيه واحد جديد} other{عندك {n} تنبيهات جديدة}}'**
+  String newAlerts(int n);
+
+  /// No description provided for @stampGlobal.
+  ///
+  /// In ar, this message translates to:
+  /// **'السوق العالمي'**
+  String get stampGlobal;
+
+  /// No description provided for @stampLocal.
+  ///
+  /// In ar, this message translates to:
+  /// **'سوق محلي'**
+  String get stampLocal;
+
+  /// No description provided for @stampDemo.
+  ///
+  /// In ar, this message translates to:
+  /// **'بيانات تجريبية'**
+  String get stampDemo;
+
+  /// No description provided for @staleOutdated.
+  ///
+  /// In ar, this message translates to:
+  /// **'غير محدّث'**
+  String get staleOutdated;
+
+  /// No description provided for @staleLate.
+  ///
+  /// In ar, this message translates to:
+  /// **'متأخر'**
+  String get staleLate;
+
+  /// No description provided for @fxDaily.
+  ///
+  /// In ar, this message translates to:
+  /// **'· سعر الصرف مرجعي يومي بتاريخ {date}'**
+  String fxDaily(String date);
+
+  /// No description provided for @estimatedTag.
+  ///
+  /// In ar, this message translates to:
+  /// **'تقديري'**
+  String get estimatedTag;
+
+  /// No description provided for @loadingLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'بيحمّل'**
+  String get loadingLabel;
+
+  /// No description provided for @priceSource.
+  ///
+  /// In ar, this message translates to:
+  /// **'مصدر السعر'**
+  String get priceSource;
+
+  /// No description provided for @whatGlobal.
+  ///
+  /// In ar, this message translates to:
+  /// **'السعر مشتق من سعر الذهب والفضة العالمي بالدولار للأوقية مضروبًا في سعر الدولار/الجنيه المرجعي. ده مش سعر محل بعينه، وأسعار الصاغة المحلية ممكن تختلف، فكل أرقام البيع والشراء تقديرية.'**
+  String get whatGlobal;
+
+  /// No description provided for @whatLocal.
+  ///
+  /// In ar, this message translates to:
+  /// **'سعر سوق محلي تقديري، ومش مأخوذ من مصدر مرخص رسميًّا.'**
+  String get whatLocal;
+
+  /// No description provided for @whatDemo.
+  ///
+  /// In ar, this message translates to:
+  /// **'بيانات تجريبية للتجربة بس، مش أسعار حقيقية ولا تصلح لقرار شراء أو بيع.'**
+  String get whatDemo;
+
+  /// No description provided for @lastUpdate.
+  ///
+  /// In ar, this message translates to:
+  /// **'آخر تحديث: {age}.'**
+  String lastUpdate(String age);
+
+  /// No description provided for @staleOutdatedLine.
+  ///
+  /// In ar, this message translates to:
+  /// **'السعر قديم ومش محدّث، فالأرقام المبنية عليه مخفية أو معطلة لحد ما يتحدث.'**
+  String get staleOutdatedLine;
+
+  /// No description provided for @staleLateLine.
+  ///
+  /// In ar, this message translates to:
+  /// **'السعر متأخر عن آخر تحديث، خد بالك.'**
+  String get staleLateLine;
+
+  /// No description provided for @fxDailyLine.
+  ///
+  /// In ar, this message translates to:
+  /// **'سعر الصرف مرجعي يومي، مش لحظي.'**
+  String get fxDailyLine;
+
+  /// No description provided for @pricesSegGold.
+  ///
+  /// In ar, this message translates to:
+  /// **'ذهب'**
+  String get pricesSegGold;
+
+  /// No description provided for @pricesSegSilver.
+  ///
+  /// In ar, this message translates to:
+  /// **'فضة'**
+  String get pricesSegSilver;
+
+  /// No description provided for @pricesSegCurrencies.
+  ///
+  /// In ar, this message translates to:
+  /// **'عملات'**
+  String get pricesSegCurrencies;
+
+  /// No description provided for @searchByName.
+  ///
+  /// In ar, this message translates to:
+  /// **'ابحث بالاسم...'**
+  String get searchByName;
+
+  /// No description provided for @shareAsImage.
+  ///
+  /// In ar, this message translates to:
+  /// **'شارك السعر كصورة'**
+  String get shareAsImage;
+
+  /// No description provided for @errorShort.
+  ///
+  /// In ar, this message translates to:
+  /// **'خطأ'**
+  String get errorShort;
+
+  /// No description provided for @assetNotFound.
+  ///
+  /// In ar, this message translates to:
+  /// **'الأصل ده مش موجود'**
+  String get assetNotFound;
+
+  /// No description provided for @globalUsdLine.
+  ///
+  /// In ar, this message translates to:
+  /// **'\\\${v} عالميًّا'**
+  String globalUsdLine(String v);
+
+  /// No description provided for @equivGram.
+  ///
+  /// In ar, this message translates to:
+  /// **'سعر الجرام المعادل: {v}'**
+  String equivGram(String v);
+
+  /// No description provided for @makeAlert.
+  ///
+  /// In ar, this message translates to:
+  /// **'اعمل تنبيه'**
+  String get makeAlert;
+
+  /// No description provided for @alertsMetalsOnly.
+  ///
+  /// In ar, this message translates to:
+  /// **'التنبيهات متاحة للذهب والفضة بس.'**
+  String get alertsMetalsOnly;
+
+  /// No description provided for @offlineBanner.
+  ///
+  /// In ar, this message translates to:
+  /// **'انت مش متصل — بنعرض آخر قيم محفوظة'**
+  String get offlineBanner;
+
+  /// No description provided for @yourWallet.
+  ///
+  /// In ar, this message translates to:
+  /// **'محفظتك'**
+  String get yourWallet;
+
+  /// No description provided for @basisDemo.
+  ///
+  /// In ar, this message translates to:
+  /// **'بيانات تجريبية'**
+  String get basisDemo;
+
+  /// No description provided for @basisLocal.
+  ///
+  /// In ar, this message translates to:
+  /// **'مبني على سعر محلي مغذّى'**
+  String get basisLocal;
+
+  /// No description provided for @basisGlobal.
+  ///
+  /// In ar, this message translates to:
+  /// **'مبني على السعر العالمي المشتق، مش عرض صايغ'**
+  String get basisGlobal;
+
+  /// No description provided for @pcSemNoPrice.
+  ///
+  /// In ar, this message translates to:
+  /// **'محفظتك، لا يوجد سعر صالح لقطعك الآن، افتح المحفظة'**
+  String get pcSemNoPrice;
+
+  /// No description provided for @pcSemValue.
+  ///
+  /// In ar, this message translates to:
+  /// **'محفظتك، القيمة التقديرية {v}، افتح المحفظة. {basis}'**
+  String pcSemValue(String v, String basis);
+
+  /// No description provided for @pcHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'تنبيه: فيه {n} {n, plural, =1{بيع} other{مبيعات}} مش محسوبة في الدفتر، فأوزان الأكياس والإجماليات ممكن تكون مش دقيقة'**
+  String pcHint(int n);
+
+  /// No description provided for @pcSomeStale.
+  ///
+  /// In ar, this message translates to:
+  /// **'بعض الأسعار متأخرة، القيمة قد تكون قديمة'**
+  String get pcSomeStale;
+
+  /// No description provided for @pcNoValidPrice.
+  ///
+  /// In ar, this message translates to:
+  /// **'مفيش سعر صالح لقطعك دلوقتي، فمفيش إجمالي'**
+  String get pcNoValidPrice;
+
+  /// No description provided for @pcUnresolvedOne.
+  ///
+  /// In ar, this message translates to:
+  /// **'فيه بيع مش محسوب في الدفتر، فأوزان الأكياس والإجماليات هنا ممكن تكون مش دقيقة. راجعه من المحفظة.'**
+  String get pcUnresolvedOne;
+
+  /// No description provided for @pcUnresolvedMany.
+  ///
+  /// In ar, this message translates to:
+  /// **'فيه {n} مبيعات مش محسوبة في الدفتر، فأوزان الأكياس والإجماليات هنا ممكن تكون مش دقيقة. راجعها من المحفظة.'**
+  String pcUnresolvedMany(int n);
+
+  /// No description provided for @pcPiecesCount.
+  ///
+  /// In ar, this message translates to:
+  /// **'عدد القطع: {n}'**
+  String pcPiecesCount(int n);
+
+  /// No description provided for @pcExcluded.
+  ///
+  /// In ar, this message translates to:
+  /// **'مستثنى {n} قطعة بلا سعر صالح'**
+  String pcExcluded(int n);
+
+  /// No description provided for @themeDark.
+  ///
+  /// In ar, this message translates to:
+  /// **'غامق'**
+  String get themeDark;
+
+  /// No description provided for @themeLight.
+  ///
+  /// In ar, this message translates to:
+  /// **'فاتح'**
+  String get themeLight;
+
+  /// No description provided for @themeSystem.
+  ///
+  /// In ar, this message translates to:
+  /// **'تابع النظام'**
+  String get themeSystem;
+
+  /// No description provided for @secAppearance.
+  ///
+  /// In ar, this message translates to:
+  /// **'المظهر'**
+  String get secAppearance;
+
+  /// No description provided for @secNumerals.
+  ///
+  /// In ar, this message translates to:
+  /// **'الأرقام'**
+  String get secNumerals;
+
+  /// No description provided for @numWestern.
+  ///
+  /// In ar, this message translates to:
+  /// **'غربية 123'**
+  String get numWestern;
+
+  /// No description provided for @numArabic.
+  ///
+  /// In ar, this message translates to:
+  /// **'عربية ١٢٣'**
+  String get numArabic;
+
+  /// No description provided for @secFavorites.
+  ///
+  /// In ar, this message translates to:
+  /// **'المفضلة في الرئيسية'**
+  String get secFavorites;
+
+  /// No description provided for @secAccount.
+  ///
+  /// In ar, this message translates to:
+  /// **'الحساب'**
+  String get secAccount;
+
+  /// No description provided for @secBackup.
+  ///
+  /// In ar, this message translates to:
+  /// **'النسخ الاحتياطي'**
+  String get secBackup;
+
+  /// No description provided for @secNotifications.
+  ///
+  /// In ar, this message translates to:
+  /// **'الإشعارات'**
+  String get secNotifications;
+
+  /// No description provided for @secLegal.
+  ///
+  /// In ar, this message translates to:
+  /// **'القانونية'**
+  String get secLegal;
+
+  /// No description provided for @secAbout.
+  ///
+  /// In ar, this message translates to:
+  /// **'عن التطبيق'**
+  String get secAbout;
+
+  /// No description provided for @aboutVersion.
+  ///
+  /// In ar, this message translates to:
+  /// **'نسخة تطوير 0.1 — الأسعار الحالية بيانات تجريبية موسومة'**
+  String get aboutVersion;
+
+  /// No description provided for @secLockPrivacy.
+  ///
+  /// In ar, this message translates to:
+  /// **'القفل والخصوصية'**
+  String get secLockPrivacy;
+
+  /// No description provided for @lockApp.
+  ///
+  /// In ar, this message translates to:
+  /// **'قفل التطبيق'**
+  String get lockApp;
+
+  /// No description provided for @lockOn.
+  ///
+  /// In ar, this message translates to:
+  /// **'مفعّل — حماية عرض محلية مش تشفير'**
+  String get lockOn;
+
+  /// No description provided for @lockOff.
+  ///
+  /// In ar, this message translates to:
+  /// **'خامل — الرقم السري بيتحفظ مشتقًا مش نصًا صريحًا'**
+  String get lockOff;
+
+  /// No description provided for @lockTimeout.
+  ///
+  /// In ar, this message translates to:
+  /// **'مهلة القفل'**
+  String get lockTimeout;
+
+  /// No description provided for @hideSensitive.
+  ///
+  /// In ar, this message translates to:
+  /// **'إخفاء الأرقام الحساسة'**
+  String get hideSensitive;
+
+  /// No description provided for @hideSensitiveSub.
+  ///
+  /// In ar, this message translates to:
+  /// **'يستبدل المبالغ بنقاط في المحفظة والزكاة لحد ما تطفيها'**
+  String get hideSensitiveSub;
+
+  /// No description provided for @weeklySummary.
+  ///
+  /// In ar, this message translates to:
+  /// **'ملخص أسبوعي في المحفظة'**
+  String get weeklySummary;
+
+  /// No description provided for @weeklySummarySub.
+  ///
+  /// In ar, this message translates to:
+  /// **'بطاقة جوه التطبيق بس، مفيش إشعارات. مطفية لحد ما تفعّلها'**
+  String get weeklySummarySub;
+
+  /// No description provided for @setPin.
+  ///
+  /// In ar, this message translates to:
+  /// **'عيّن رقم سري'**
+  String get setPin;
+
+  /// No description provided for @pinNoRecovery.
+  ///
+  /// In ar, this message translates to:
+  /// **'لو نسيت الرقم السري مفيش استعادة محلية — هتحتاج تعيد تسجيل الدخول وضبط القفل من الأول'**
+  String get pinNoRecovery;
+
+  /// No description provided for @pinLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'الرقم السري (4 أرقام على الأقل)'**
+  String get pinLabel;
+
+  /// No description provided for @pinConfirm.
+  ///
+  /// In ar, this message translates to:
+  /// **'أكد الرقم السري'**
+  String get pinConfirm;
+
+  /// No description provided for @pinTooShort.
+  ///
+  /// In ar, this message translates to:
+  /// **'الرقم السري 4 أرقام على الأقل'**
+  String get pinTooShort;
+
+  /// No description provided for @pinMismatch.
+  ///
+  /// In ar, this message translates to:
+  /// **'الرقمان مش متطابقين'**
+  String get pinMismatch;
+
+  /// No description provided for @enableLock.
+  ///
+  /// In ar, this message translates to:
+  /// **'فعّل القفل'**
+  String get enableLock;
+
+  /// No description provided for @favKarats.
+  ///
+  /// In ar, this message translates to:
+  /// **'العيارات والمعادن'**
+  String get favKarats;
+
+  /// No description provided for @favCurrencies.
+  ///
+  /// In ar, this message translates to:
+  /// **'العملات'**
+  String get favCurrencies;
+
+  /// No description provided for @favNote.
+  ///
+  /// In ar, this message translates to:
+  /// **'بتتحكم في اللي يظهر في بطاقة الرئيسية بس. الأسعار كلها بالجنيه المصري.'**
+  String get favNote;
 }
 
 class _AppStringsDelegate extends LocalizationsDelegate<AppStrings> {

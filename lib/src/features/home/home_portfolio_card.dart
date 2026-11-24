@@ -1,4 +1,5 @@
 import 'package:decimal/decimal.dart';
+import '../../../l10n/strings_ext.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -48,10 +49,10 @@ class HomePortfolioCard extends ConsumerWidget {
     }
     // الأساس يُذكر صراحة: السعر العالمي المشتق ليس عرض صايغ محلي.
     final basis = stamps.contains(SourceStamp.demo)
-        ? 'بيانات تجريبية'
+        ? context.t.basisDemo
         : stamps.contains(SourceStamp.local)
-            ? 'مبني على سعر محلي مغذّى'
-            : 'مبني على السعر العالمي المشتق، مش عرض صايغ';
+            ? context.t.basisLocal
+            : context.t.basisGlobal;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: MizanSpacing.x4),
@@ -59,9 +60,9 @@ class HomePortfolioCard extends ConsumerWidget {
         button: true,
         onTap: () => context.go('/wallet'),
         label: priced == 0
-            ? 'محفظتك، لا يوجد سعر صالح لقطعك الآن، افتح المحفظة'
-            : 'محفظتك، القيمة التقديرية ${format.egpExact(total)}، افتح المحفظة. $basis',
-        hint: unresolvedSales > 0 ? 'تنبيه: فيه $unresolvedSales ${unresolvedSales == 1 ? 'بيع' : 'مبيعات'} مش محسوبة في الدفتر، فأوزان الأكياس والإجماليات ممكن تكون مش دقيقة' : null,
+            ? context.t.pcSemNoPrice
+            : context.t.pcSemValue(format.egpExact(total), basis),
+        hint: unresolvedSales > 0 ? context.t.pcHint(unresolvedSales) : null,
         child: ExcludeSemantics(
           child: DecoratedBox(
             decoration: BoxDecoration(
@@ -84,7 +85,7 @@ class HomePortfolioCard extends ConsumerWidget {
                       children: [
                         Row(
                           children: [
-                            Text('محفظتك', style: TextStyle(color: p.muted, fontSize: MizanType.s14)),
+                            Text(context.t.yourWallet, style: TextStyle(color: p.muted, fontSize: MizanType.s14)),
                             const SizedBox(width: MizanSpacing.x2),
                             const EstimatedTag(),
                           ],
@@ -108,26 +109,26 @@ class HomePortfolioCard extends ConsumerWidget {
                           if (anyStale)
                             Padding(
                               padding: const EdgeInsets.only(top: MizanSpacing.x1),
-                              child: Text('بعض الأسعار متأخرة، القيمة قد تكون قديمة',
+                              child: Text(context.t.pcSomeStale,
                                   style: TextStyle(color: p.faint, fontSize: MizanType.s12)),
                             ),
                         ] else
-                          Text('مفيش سعر صالح لقطعك دلوقتي، فمفيش إجمالي',
+                          Text(context.t.pcNoValidPrice,
                               style: TextStyle(color: p.text, fontSize: MizanType.s14)),
                         if (unresolvedSales > 0)
                           Padding(
                             padding: const EdgeInsets.only(top: MizanSpacing.x1),
                             child: Text(
                               unresolvedSales == 1
-                                  ? 'فيه بيع مش محسوب في الدفتر، فأوزان الأكياس والإجماليات هنا ممكن تكون مش دقيقة. راجعه من المحفظة.'
-                                  : 'فيه $unresolvedSales مبيعات مش محسوبة في الدفتر، فأوزان الأكياس والإجماليات هنا ممكن تكون مش دقيقة. راجعها من المحفظة.',
+                                  ? context.t.pcUnresolvedOne
+                                  : context.t.pcUnresolvedMany(unresolvedSales),
                               style: TextStyle(color: p.gold, fontSize: MizanType.s12, height: 1.5),
                             ),
                           ),
                         if (unpriced > 0)
                           Padding(
                             padding: const EdgeInsets.only(top: MizanSpacing.x1),
-                            child: Text(priced == 0 ? 'عدد القطع: $unpriced' : 'مستثنى $unpriced قطعة بلا سعر صالح',
+                            child: Text(priced == 0 ? context.t.pcPiecesCount(unpriced) : context.t.pcExcluded(unpriced),
                                 style: TextStyle(color: p.faint, fontSize: MizanType.s12)),
                           ),
                       ],

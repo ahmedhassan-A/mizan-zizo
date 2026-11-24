@@ -112,7 +112,7 @@ class AdminStatusScreen extends ConsumerWidget {
           row('الأصول الحديثة', '${b.quotes.values.where((q) => q.stale == StaleLevel.fresh).length} من ${b.quotes.length}'),
           for (final e in b.quotes.entries)
             if (e.value.stale != StaleLevel.fresh)
-              row(kAssets.where((a) => a.code == e.key).map((a) => a.nameAr).firstOrNull ?? e.key,
+              row(kAssets.where((a) => a.code == e.key).map((a) => a.label).firstOrNull ?? e.key,
                   '${_level(e.value.stale)} · ${_age(e.value.capturedAt, now)}',
                   color: p.down),
         ],

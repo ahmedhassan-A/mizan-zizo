@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../l10n/strings_ext.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/assets/catalog.dart';
@@ -27,11 +28,11 @@ class AssetScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         backgroundColor: p.bg.withValues(alpha: 0.9),
-        title: Text(kAssetByCode[code]?.nameAr ?? code),
+        title: Text(kAssetByCode[code]?.label ?? code),
         actions: [
           if (board.value?[code] != null && priceShareHeadline(board.value![code]!) != null)
             IconButton(
-              tooltip: 'شارك السعر كصورة',
+              tooltip: context.t.shareAsImage,
               icon: const Icon(Icons.share_outlined),
               onPressed: () => showPriceShareSheet(context, board.value![code]!),
             ),
@@ -39,17 +40,17 @@ class AssetScreen extends ConsumerWidget {
       ),
       body: board.when(
         loading: () => const SkeletonBlocks(heights: [32, 80, 56, 140]),
-        error: (e, _) => Center(child: Text('خطأ', style: TextStyle(color: p.muted))),
+        error: (e, _) => Center(child: Text(context.t.errorShort, style: TextStyle(color: p.muted))),
         data: (b) {
           final q = b[code];
           if (q == null) {
-            return Center(child: Text('الأصل ده مش موجود', style: TextStyle(color: p.muted)));
+            return Center(child: Text(context.t.assetNotFound, style: TextStyle(color: p.muted)));
           }
           final big = q.rawEgpPerGram ?? q.rawEgp;
           return ListView(
             padding: const EdgeInsets.all(MizanSpacing.x4),
             children: [
-              Text(q.asset.nameAr,
+              Text(q.asset.label,
                   style: TextStyle(
                       color: p.text, fontSize: MizanType.s20, fontWeight: FontWeight.w600)),
               const SizedBox(height: MizanSpacing.x2),
@@ -66,11 +67,11 @@ class AssetScreen extends ConsumerWidget {
               ),
               ChangeBadge(changePct: q.changePct, format: format),
               if (q.globalUsd != null)
-                Text('\$${format.number(q.globalUsd!, decimals: 2)} عالميًّا',
+                Text(context.t.globalUsdLine(format.number(q.globalUsd!, decimals: 2)),
                     textDirection: TextDirection.ltr,
                     style: TextStyle(color: p.muted, fontSize: MizanType.s14)),
               if (q.equivalentGramPrice != null)
-                Text('سعر الجرام المعادل: ${format.egp(q.equivalentGramPrice!)}',
+                Text(context.t.equivGram(format.egp(q.equivalentGramPrice!)),
                     style: TextStyle(color: p.faint, fontSize: MizanType.s12)),
               if (!q.hidesTradeLines && q.buyEgp != null) ...[
                 const SizedBox(height: MizanSpacing.x2),
@@ -78,7 +79,7 @@ class AssetScreen extends ConsumerWidget {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   spacing: 6,
                   children: [
-                    Text('${format.egp(q.buyEgp!)} لو هتشتري',
+                    Text(context.t.ifYouBuy(format.egp(q.buyEgp!)),
                         style: TextStyle(color: p.muted, fontSize: MizanType.s14)),
                     const EstimatedTag(),
                   ],
@@ -87,7 +88,7 @@ class AssetScreen extends ConsumerWidget {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   spacing: 6,
                   children: [
-                    Text('${format.egp(q.sellEgp!)} لو هتبيع كسر',
+                    Text(context.t.ifYouSellScrap(format.egp(q.sellEgp!)),
                         style: TextStyle(color: p.muted, fontSize: MizanType.s14)),
                     const EstimatedTag(),
                   ],
@@ -108,10 +109,10 @@ class AssetScreen extends ConsumerWidget {
                   ),
                   onPressed: () => showAddAlertSheet(context, presetAsset: code),
                   icon: const Icon(Icons.notifications_outlined, size: 20),
-                  label: const Text('اعمل تنبيه'),
+                  label: Text(context.t.makeAlert),
                 )
               else
-                Text('التنبيهات متاحة للذهب والفضة بس.',
+                Text(context.t.alertsMetalsOnly,
                     style: TextStyle(color: p.muted, fontSize: MizanType.s12)),
             ],
           );

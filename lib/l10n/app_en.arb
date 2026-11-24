@@ -31,5 +31,188 @@
   "langSection": "Language",
   "langArabic": "العربية",
   "langEnglish": "English",
-  "langSystem": "Follow system"
+  "langSystem": "Follow system",
+  "retry": "Try again",
+  "priceLoadError": "Could not load prices",
+  "homeGreeting": "Good morning, this is the gold price now",
+  "heroLabel": "Gold 21k: scrap sell price",
+  "tradeLines": "{buy} if you buy · {sell} if you sell scrap",
+  "@tradeLines": {
+    "placeholders": {
+      "buy": {
+        "type": "String"
+      },
+      "sell": {
+        "type": "String"
+      }
+    }
+  },
+  "ifYouBuy": "{v} if you buy",
+  "@ifYouBuy": {
+    "placeholders": {
+      "v": {
+        "type": "String"
+      }
+    }
+  },
+  "ifYouSellScrap": "{v} if you sell scrap",
+  "@ifYouSellScrap": {
+    "placeholders": {
+      "v": {
+        "type": "String"
+      }
+    }
+  },
+  "qaAddGold": "Add gold",
+  "qaAlert": "Alert",
+  "qaZakat": "Zakat",
+  "qaCompare": "Compare",
+  "newAlerts": "{n, plural, =1{You have 1 new alert} other{You have {n} new alerts}}",
+  "@newAlerts": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "stampGlobal": "Global market",
+  "stampLocal": "Local market",
+  "stampDemo": "Demo data",
+  "staleOutdated": "Outdated",
+  "staleLate": "Delayed",
+  "fxDaily": "· Reference daily FX rate dated {date}",
+  "@fxDaily": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "estimatedTag": "Estimated",
+  "loadingLabel": "Loading",
+  "priceSource": "Price source",
+  "whatGlobal": "The price is derived from the global gold and silver price in US dollars per ounce, multiplied by the reference USD/EGP rate. It is not any specific shop's price and local jewellers' prices may differ, so all buy and sell figures are estimates.",
+  "whatLocal": "An estimated local market price, not taken from an officially licensed source.",
+  "whatDemo": "Demo data for trying the app only. These are not real prices and are not suitable for a buy or sell decision.",
+  "lastUpdate": "Last updated: {age}.",
+  "@lastUpdate": {
+    "placeholders": {
+      "age": {
+        "type": "String"
+      }
+    }
+  },
+  "staleOutdatedLine": "The price is old and not updated, so figures built on it are hidden or disabled until it updates.",
+  "staleLateLine": "The price is behind its last update, be careful.",
+  "fxDailyLine": "The exchange rate is a daily reference, not real time.",
+  "pricesSegGold": "Gold",
+  "pricesSegSilver": "Silver",
+  "pricesSegCurrencies": "Currencies",
+  "searchByName": "Search by name...",
+  "shareAsImage": "Share the price as an image",
+  "errorShort": "Error",
+  "assetNotFound": "This asset does not exist",
+  "globalUsdLine": "\\${v} globally",
+  "@globalUsdLine": {
+    "placeholders": {
+      "v": {
+        "type": "String"
+      }
+    }
+  },
+  "equivGram": "Equivalent price per gram: {v}",
+  "@equivGram": {
+    "placeholders": {
+      "v": {
+        "type": "String"
+      }
+    }
+  },
+  "makeAlert": "Create alert",
+  "alertsMetalsOnly": "Alerts are available for gold and silver only.",
+  "offlineBanner": "You are offline. Showing the last saved values.",
+  "yourWallet": "Your wallet",
+  "basisDemo": "Demo data",
+  "basisLocal": "Based on a fed local price",
+  "basisGlobal": "Based on the derived global price, not a jeweller's offer",
+  "pcSemNoPrice": "Your wallet. No valid price for your pieces right now. Open the wallet.",
+  "pcSemValue": "Your wallet. Estimated value {v}. Open the wallet. {basis}",
+  "@pcSemValue": {
+    "placeholders": {
+      "v": {
+        "type": "String"
+      },
+      "basis": {
+        "type": "String"
+      }
+    }
+  },
+  "pcHint": "Note: {n} {n, plural, =1{sale is} other{sales are}} not counted in the ledger, so bag weights and totals may be inaccurate",
+  "@pcHint": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "pcSomeStale": "Some prices are late, the value may be out of date",
+  "pcNoValidPrice": "No valid price for your pieces right now, so there is no total",
+  "pcUnresolvedOne": "One sale is not counted in the ledger, so bag weights and totals here may be inaccurate. Review it in the wallet.",
+  "pcUnresolvedMany": "{n} sales are not counted in the ledger, so bag weights and totals here may be inaccurate. Review them in the wallet.",
+  "@pcUnresolvedMany": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "pcPiecesCount": "Pieces: {n}",
+  "@pcPiecesCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "pcExcluded": "{n} pieces excluded for lack of a valid price",
+  "@pcExcluded": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "themeDark": "Dark",
+  "themeLight": "Light",
+  "themeSystem": "Follow system",
+  "secAppearance": "Appearance",
+  "secNumerals": "Numerals",
+  "numWestern": "Western 123",
+  "numArabic": "Arabic ١٢٣",
+  "secFavorites": "Favourites on Home",
+  "secAccount": "Account",
+  "secBackup": "Backup",
+  "secNotifications": "Notifications",
+  "secLegal": "Legal",
+  "secAbout": "About",
+  "aboutVersion": "Development build 0.1. Current prices are labelled demo data.",
+  "secLockPrivacy": "Lock and privacy",
+  "lockApp": "App lock",
+  "lockOn": "On. Local display protection, not encryption",
+  "lockOff": "Off. The PIN is stored as a derived value, not as plain text",
+  "lockTimeout": "Lock timeout",
+  "hideSensitive": "Hide sensitive numbers",
+  "hideSensitiveSub": "Replaces amounts with dots in the wallet and zakat until you turn it off",
+  "weeklySummary": "Weekly summary in the wallet",
+  "weeklySummarySub": "An in-app card only, no notifications. Off until you turn it on",
+  "setPin": "Set a PIN",
+  "pinNoRecovery": "If you forget the PIN there is no local recovery. You will need to sign in again and set up the lock from the start",
+  "pinLabel": "PIN (at least 4 digits)",
+  "pinConfirm": "Confirm the PIN",
+  "pinTooShort": "The PIN must be at least 4 digits",
+  "pinMismatch": "The two PINs do not match",
+  "enableLock": "Turn on lock",
+  "favKarats": "Karats and metals",
+  "favCurrencies": "Currencies",
+  "favNote": "This only controls what shows in the Home card. All prices are in Egyptian pounds."
 }

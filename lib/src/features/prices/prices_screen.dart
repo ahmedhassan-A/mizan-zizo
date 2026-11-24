@@ -1,4 +1,5 @@
 import 'package:mizan/src/core/clock.dart';
+import '../../../l10n/strings_ext.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -43,13 +44,13 @@ class _PricesScreenState extends ConsumerState<PricesScreen> {
       error: (e, _) => Center(
         child: TextButton(
           onPressed: () => ref.invalidate(priceBoardProvider),
-          child: const Text('حاول تاني'),
+          child: Text(context.t.retry),
         ),
       ),
       data: (b) {
         final assets = kAssets
             .where(_inSegment)
-            .where((a) => _query.isEmpty || a.nameAr.contains(_query))
+            .where((a) => _query.isEmpty || a.label.contains(_query))
             .toList();
         final hero = _segment == 0 ? b['GOLD_21'] : null;
         return RefreshIndicator(
@@ -60,7 +61,7 @@ class _PricesScreenState extends ConsumerState<PricesScreen> {
             SegmentedButton<int>(
               segments: [
                 for (var i = 0; i < _segments.length; i++)
-                  ButtonSegment(value: i, label: Text(_segments[i])),
+                  ButtonSegment(value: i, label: Text([context.t.pricesSegGold, context.t.pricesSegSilver, context.t.pricesSegCurrencies][i])),
               ],
               selected: {_segment},
               onSelectionChanged: (s) => setState(() => _segment = s.first),
@@ -75,7 +76,7 @@ class _PricesScreenState extends ConsumerState<PricesScreen> {
             TextField(
               textDirection: TextDirection.rtl,
               decoration: InputDecoration(
-                hintText: 'ابحث بالاسم...',
+                hintText: context.t.searchByName,
                 hintStyle: TextStyle(color: p.faint),
                 prefixIcon: Icon(Icons.search, color: p.faint),
                 filled: true,
@@ -106,7 +107,7 @@ class _PricesScreenState extends ConsumerState<PricesScreen> {
             Card(
               child: ListTile(
                 leading: Icon(Icons.calculate_outlined, color: p.gold),
-                title: Text('حاسبة المشغولات', style: TextStyle(color: p.text)),
+                title: Text(context.t.jewelryCalc, style: TextStyle(color: p.text)),
                 trailing: Icon(Icons.chevron_left, color: p.faint),
                 onTap: () => context.push('/jewelry'),
               ),
@@ -136,7 +137,7 @@ class _PricesHero extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: Text('ذهب عيار 21 : بيع الكسر',
+                  child: Text(context.t.heroLabel,
                       style: TextStyle(color: p.muted, fontSize: MizanType.s14)),
                 ),
                 const EstimatedTag(),
@@ -158,7 +159,7 @@ class _PricesHero extends StatelessWidget {
             if (!quote.hidesTradeLines) ...[
               const SizedBox(height: MizanSpacing.x2),
               Text(
-                '${format.egp(quote.buyEgp!)} لو هتشتري · ${format.egp(quote.sellEgp!)} لو هتبيع كسر',
+                context.t.tradeLines(format.egp(quote.buyEgp!), format.egp(quote.sellEgp!)),
                 style: TextStyle(color: p.muted, fontSize: MizanType.s12),
               ),
             ],
@@ -192,7 +193,7 @@ class _AssetRow extends StatelessWidget {
           final name = Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(asset.nameAr, style: TextStyle(color: p.text, fontSize: MizanType.s14)),
+              Text(asset.label, style: TextStyle(color: p.text, fontSize: MizanType.s14)),
               if (quote != null)
                 Text(ageLabel(quote!.capturedAt, mizanNow()),
                     style: TextStyle(color: p.faint, fontSize: MizanType.s12)),

@@ -1,4 +1,5 @@
 import 'package:mizan/src/core/clock.dart';
+import '../../../l10n/strings_ext.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -30,10 +31,10 @@ class HomeScreen extends ConsumerWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text('حصلت مشكلة في تحميل الأسعار', style: TextStyle(color: p.muted)),
+            Text(context.t.priceLoadError, style: TextStyle(color: p.muted)),
             TextButton(
               onPressed: () => ref.invalidate(priceBoardProvider),
-              child: const Text('حاول تاني'),
+              child: Text(context.t.retry),
             ),
           ],
         ),
@@ -47,7 +48,7 @@ class HomeScreen extends ConsumerWidget {
          child: ListView(
           padding: const EdgeInsets.all(MizanSpacing.x4).copyWith(bottom: 120),
           children: [
-            Text('صباح الفل، ده سعر الذهب دلوقتي',
+            Text(context.t.homeGreeting,
                 style: TextStyle(color: p.muted, fontSize: MizanType.s14)),
             const SizedBox(height: MizanSpacing.x3),
             if (hero != null) _HeroCard(quote: hero, format: format),
@@ -100,7 +101,7 @@ class _HeroCard extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: Text('ذهب عيار 21 : بيع الكسر',
+                  child: Text(context.t.heroLabel,
                       style: TextStyle(color: p.muted, fontSize: MizanType.s14)),
                 ),
                 const EstimatedTag(),
@@ -124,7 +125,7 @@ class _HeroCard extends StatelessWidget {
             if (!quote.hidesTradeLines) ...[
               const SizedBox(height: MizanSpacing.x2),
               Text(
-                '${format.egp(quote.buyEgp!)} لو هتشتري · ${format.egp(quote.sellEgp!)} لو هتبيع كسر',
+                context.t.tradeLines(format.egp(quote.buyEgp!), format.egp(quote.sellEgp!)),
                 style: TextStyle(color: p.muted, fontSize: MizanType.s12),
               ),
             ],
@@ -166,7 +167,7 @@ class _HomeAssetRow extends StatelessWidget {
               final name = Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(quote.asset.nameAr, style: TextStyle(color: p.text)),
+                      Text(quote.asset.label, style: TextStyle(color: p.text)),
                       Text(
                         ageLabel(quote.capturedAt, mizanNow()),
                         style: TextStyle(color: p.faint, fontSize: MizanType.s12),
@@ -251,11 +252,11 @@ class _QuickActions extends StatelessWidget {
     return Wrap(
       alignment: WrapAlignment.spaceBetween,
       runSpacing: MizanSpacing.x2,
-      children: const [
-        _QuickAction(icon: Icons.add, label: 'أضف ذهب', route: '/wallet', primary: true),
-        _QuickAction(icon: Icons.notifications_outlined, label: 'تنبيه', route: '/alerts'),
-        _QuickAction(icon: Icons.volunteer_activism_outlined, label: 'الزكاة', route: '/zakat'),
-        _QuickAction(icon: Icons.compare_arrows, label: 'قارن', route: '/compare'),
+      children: [
+        _QuickAction(icon: Icons.add, label: context.t.qaAddGold, route: '/wallet', primary: true),
+        _QuickAction(icon: Icons.notifications_outlined, label: context.t.qaAlert, route: '/alerts'),
+        _QuickAction(icon: Icons.volunteer_activism_outlined, label: context.t.qaZakat, route: '/zakat'),
+        _QuickAction(icon: Icons.compare_arrows, label: context.t.qaCompare, route: '/compare'),
       ],
     );
   }
@@ -335,7 +336,7 @@ class _UnreadAlertsRow extends ConsumerWidget {
                   Icon(Icons.circle, size: 10, color: p.gold),
                   const SizedBox(width: MizanSpacing.x3),
                   Expanded(
-                    child: Text(n == 1 ? 'عندك تنبيه واحد جديد' : 'عندك $n تنبيهات جديدة',
+                    child: Text(context.t.newAlerts(n),
                         style: TextStyle(color: p.text, fontSize: MizanType.s14)),
                   ),
                   Icon(Icons.chevron_left, color: p.muted),

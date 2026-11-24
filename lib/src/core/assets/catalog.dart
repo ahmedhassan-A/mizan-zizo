@@ -1,5 +1,7 @@
 import 'package:decimal/decimal.dart';
 
+import '../ui_lang.dart';
+
 /// كتالوج الأصول الخمسة عشر — الفصل 9.1.
 /// الكتالوج ثابت في الكود، والرموز معرفات دائمة؛ لا أصل سادس عشر إلا بقرار مالك.
 enum AssetKind { goldGram, silverGram, goldPiece, currency }
@@ -34,7 +36,28 @@ class AssetDef {
   final int? pieceKarat;
 
   bool get isMetal => kind != AssetKind.currency;
+
+  /// اسم العرض بلغة الواجهة الحالية. الرمز [code] هو المعرّف الدائم، لا الاسم.
+  String get label => UiLang.english ? (kAssetNamesEn[code] ?? nameAr) : nameAr;
 }
+
+const kAssetNamesEn = <String, String>{
+  'GOLD_24': 'Gold 24k',
+  'GOLD_21': 'Gold 21k',
+  'GOLD_18': 'Gold 18k',
+  'GOLD_14': 'Gold 14k',
+  'GOLD_POUND': 'Gold pound',
+  'GOLD_OUNCE': 'Gold ounce',
+  'SILVER_999': 'Silver 999',
+  'SILVER_925': 'Silver 925',
+  'SILVER_800': 'Silver 800',
+  'USD': 'US dollar',
+  'EUR': 'Euro',
+  'SAR': 'Saudi riyal',
+  'GBP': 'British pound',
+  'AED': 'UAE dirham',
+  'KWD': 'Kuwaiti dinar',
+};
 
 const kAssets = <AssetDef>[
   AssetDef(code: 'GOLD_24', nameAr: 'ذهب عيار 24', kind: AssetKind.goldGram, displayDecimals: 0, karat: 24),

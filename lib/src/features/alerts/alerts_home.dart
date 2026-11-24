@@ -154,9 +154,9 @@ class _RuleRow extends ConsumerWidget {
     final p = context.palette;
     final asset = kAssetByCode[rule.assetCode];
     final title = rule.kind == AlertKind.threshold
-        ? '${asset?.nameAr ?? rule.assetCode} — لما ${rule.direction == AlertDirection.above ? 'يوصل فوق' : 'ينزل تحت'} '
+        ? '${asset?.label ?? rule.assetCode} — لما ${rule.direction == AlertDirection.above ? 'يوصل فوق' : 'ينزل تحت'} '
             '${format.egp(rule.thresholdEgp!)} (${_basisLabel(rule.basis)})'
-        : '${asset?.nameAr ?? rule.assetCode} — لما يتحرك ${format.number(rule.changePct!, decimals: 1)}% (${_basisLabel(rule.basis)})';
+        : '${asset?.label ?? rule.assetCode} — لما يتحرك ${format.number(rule.changePct!, decimals: 1)}% (${_basisLabel(rule.basis)})';
     final created = rule.createdAt;
     return Card(
       margin: const EdgeInsets.only(bottom: MizanSpacing.x2),
@@ -366,7 +366,7 @@ class _FiredTab extends ConsumerWidget {
                 title: Text(
                   rule == null
                       ? 'تنبيه محذوف'
-                      : 'وصل ${asset?.nameAr ?? rule.assetCode} لـ ${format.egp(e.priceEgp)} (${_basisLabel(rule.basis)})',
+                      : 'وصل ${asset?.label ?? rule.assetCode} لـ ${format.egp(e.priceEgp)} (${_basisLabel(rule.basis)})',
                   style: TextStyle(color: p.text, fontSize: MizanType.s14),
                 ),
                 subtitle: Text(
@@ -463,7 +463,7 @@ class _AddAlertSheetState extends ConsumerState<_AddAlertSheet> {
                 decoration: const InputDecoration(labelText: 'الأصل'),
                 items: [
                   for (final a in kAssets.where((a) => a.isMetal))
-                    DropdownMenuItem(value: a.code, child: Text(a.nameAr)),
+                    DropdownMenuItem(value: a.code, child: Text(a.label)),
                 ],
                 onChanged: (v) => setState(() => _asset = v ?? _asset),
               ),
