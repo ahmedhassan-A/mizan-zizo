@@ -1,7 +1,11 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mizan/src/data/backup_crypto.dart';
+import 'package:mizan/src/data/backup_service.dart' show BackupFormatException;
 import 'package:mizan/src/data/drive_backup.dart';
+
+const _pw = 'كلمة-سر-قوية-1';
 
 class _FakeAuth implements DriveAuthGateway {
   _FakeAuth({this.token = 'tok', this.interactiveToken});
@@ -49,13 +53,13 @@ DriveBackupService _svc(_FakeFiles files, _FakeAuth auth, {DateTime? now}) =>
 void main() {
   test('الاسم بوقت الجهاز الحقيقي بالصيغة الثابتة، بلا تاريخ مفبرك', () {
     final s = _svc(_FakeFiles(), _FakeAuth(), now: DateTime(2026, 3, 4, 5, 6, 7));
-    expect(s.backupName(), 'mizan-backup-20260304-050607.json');
+    expect(s.backupName(), 'mizan-backup-20260304-050607.mzbk');
   });
 
   test('بلا حساب/إلغاء: فشل صادق ولا استدعاء شبكة', () async {
     final files = _FakeFiles();
     final auth = _FakeAuth(token: null, interactiveToken: null);
-    final r = await _svc(files, auth).uploadBackup('{"v":3}');
+    final r = await _svc(files, auth).uploadBackup('{"v":3}', passphrase: _pw);
     expect(r.ok, isFalse);
     expect(r.message, contains('تسجيل دخول Google'));
     expect(files.files, isEmpty, reason: 'لا ملف أُنشئ بلا تخويل');
@@ -63,17 +67,19 @@ void main() {
 
   test('رفع ناجح: UTF-8 عربي سليم البايتات واسم بصيغة النسخة', () async {
     final files = _FakeFiles();
-    final r = await _svc(files, _FakeAuth()).uploadBackup('{"ع":"ذهب"}');
+    final r = await _svc(files, _FakeAuth()).uploadBackup('{"ع":"ذهب"}', passphrase: _pw);
     expect(r.ok, isTrue);
     final stored = files.files.values.single;
-    expect(stored.$1, 'mizan-backup-20261123-234507.json');
-    expect(utf8.decode(stored.$2), '{"ع":"ذهب"}', reason: 'العربي يُرفع UTF-8 لا UTF-16');
+    expect(stored.$1, 'mizan-backup-20261123-234507.mzbk');
+    expect(isEncryptedBackupBytes(stored.$2), isTrue, reason: 'لا نص صريح على Drive');
+    expect(utf8.decode(stored.$2, allowMalformed: true), isNot(contains('ذهب')));
+    expect(await decryptBackupBytes(stored.$2, _pw), utf8.encode('{"ع":"ذهب"}'));
     expect(r.info!.sizeBytes, stored.$2.length);
   });
 
   test('فشل الرفع: رسالة صادقة، النسخة المحلية لا يُدَّعى فقدها', () async {
     final files = _FakeFiles()..failUpload = true;
-    final r = await _svc(files, _FakeAuth()).uploadBackup('x');
+    final r = await _svc(files, _FakeAuth()).uploadBackup('x', passphrase: _pw);
     expect(r.ok, isFalse);
     expect(r.message, contains('النسخة المحلية سليمة'));
   });
@@ -82,7 +88,7 @@ void main() {
     final files = _FakeFiles();
     final svc = _svc(files, _FakeAuth());
     for (var i = 0; i < 7; i++) {
-      final r = await svc.uploadBackup('v$i');
+      final r = await svc.uploadBackup('v$i', passphrase: _pw);
       expect(r.ok, isTrue);
     }
     expect(files.files.length, 7,
@@ -96,8 +102,8 @@ void main() {
     expect(await svcAnon.listBackups(), isEmpty);
 
     final svc = _svc(files, _FakeAuth());
-    await svc.uploadBackup('a');
-    await svc.uploadBackup('b');
+    await svc.uploadBackup('a', passphrase: _pw);
+    await svc.uploadBackup('b', passphrase: _pw);
     final list = await svc.listBackups();
     expect(list.length, 2);
     expect(list.first.createdAt.isAfter(list.last.createdAt), isTrue);
@@ -110,9 +116,21 @@ void main() {
       throwsA(predicate((e) => e is DriveBackupException && e.message.contains('تسجيل دخول'))),
     );
     final svc = _svc(files, _FakeAuth());
-    final r = await svc.uploadBackup('{"أ":1}');
+    final r = await svc.uploadBackup('{"أ":1}', passphrase: _pw);
     final bytes = await svc.downloadBackup(r.info!.id);
-    expect(utf8.decode(bytes), '{"أ":1}');
+    expect(bytes, files.files[r.info!.id]!.$2, reason: 'البايتات كما رُفعت');
+    expect(await svc.downloadBackupText(r.info!.id, passphrase: _pw), '{"أ":1}');
+    await expectLater(svc.downloadBackupText(r.info!.id, passphrase: 'غلط-غلط-غلط-1'),
+        throwsA(isA<BackupFormatException>()));
+  });
+
+  test('كلمة سر قصيرة: لا تشفير ولا تخويل ولا رفع', () async {
+    final files = _FakeFiles();
+    final auth = _FakeAuth();
+    final r = await _svc(files, auth).uploadBackup('x', passphrase: 'قصير');
+    expect(r.ok, isFalse);
+    expect(files.files, isEmpty);
+    expect(auth.interactiveCalls, 0);
   });
 
   test('مفتاح التشغيل مطفأ: لا كتابة سحابية قبل ثلاثية الأمان', () {

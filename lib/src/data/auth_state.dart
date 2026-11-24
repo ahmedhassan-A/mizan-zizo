@@ -21,6 +21,13 @@ class AuthState {
 /// البوابة الفعلية؛ null لو سوبا بيز مش مهيأ (بناء بدون dart-define).
 final authGatewayProvider = Provider<AuthGateway?>((ref) => null);
 
+/// حذف الحساب؛ null لو غير متاح في البناء (لا زر حذف بلا مسار فعلي).
+/// مفتاح إظهار «حذف الحساب»: مطفأ حتى تُطبَّق دالة 0007 على الخادم الحي بموافقة المالك.
+/// بلا الدالة الزر كان سيفشل؛ فلا يظهر.
+final accountDeletionEnabledProvider = Provider<bool>((ref) => false);
+
+final accountDeleterProvider = Provider<AccountDeleter?>((ref) => null);
+
 class AuthController extends Notifier<AuthState> {
   @override
   AuthState build() {
@@ -56,6 +63,15 @@ class AuthController extends Notifier<AuthState> {
 
   Future<void> signOut() async {
     await _g.signOut();
+    state = const AuthState();
+  }
+
+  /// حذف نهائي للحساب على الخادم. عند الفشل يرمي ويبقى المستخدم داخلًا بلا تغيير
+  /// (لا نفترض أن الحذف تم). عند النجاح يرجع الضيف.
+  Future<void> deleteAccount() async {
+    final d = ref.read(accountDeleterProvider);
+    if (d == null) throw const AuthFailure('حذف الحساب مش متاح في النسخة دي');
+    await d.deleteMyAccount();
     state = const AuthState();
   }
 

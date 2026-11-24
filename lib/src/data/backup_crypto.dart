@@ -23,6 +23,8 @@ import 'backup_service.dart' show BackupFormatException;
 
 const List<int> kBackupEncryptedMagic = [0x4D, 0x5A, 0x42, 0x4B]; // 'MZBK'
 const int kBackupCryptoVersion = 1;
+/// الحد الأدنى لكلمة سر النسخة (الملف المحلي وDrive).
+const int kMinBackupPassphraseLength = 8;
 const int _kdfArgon2id = 1;
 
 /// حدود قبول معاملات KDF الواردة في ملف: تُفحص **قبل** أي اشتقاق حتى لا يستنزف ملف معادٍ الذاكرة أو الزمن.

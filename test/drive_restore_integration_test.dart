@@ -99,16 +99,16 @@ void main() {
     final files = _FakeFiles();
     final svc = DriveBackupService(gatewayFor: (_) => files, auth: _FakeAuth(), now: () => now);
 
-    final up = await svc.uploadBackup(text);
+    final up = await svc.uploadBackup(text, passphrase: 'كلمة-سر-قوية-1');
     expect(up.ok, isTrue);
     expect((await svc.listBackups()).single.id, up.info!.id,
         reason: 'النسخة المرفوعة ظاهرة في القائمة — لا رفع صامت');
 
     // البايتات النازلة من البوابة هي مدخل الاسترجاع، لا النص المحلي.
-    final downloaded = await svc.downloadBackup(up.info!.id);
-    expect(utf8.decode(downloaded), text, reason: 'دورة البايتات عبر البوابة سليمة');
+    final downloaded = await svc.downloadBackupText(up.info!.id, passphrase: 'كلمة-سر-قوية-1');
+    expect(downloaded, text, reason: 'دورة البايتات المشفّرة عبر البوابة سليمة');
 
-    final file = decodeBackup(utf8.decode(downloaded));
+    final file = decodeBackup(downloaded);
     final pf2 = PortfolioDb.openAt(':memory:');
     try {
       applyRestore(pf2, file.snapshot, RestoreMode.replace);
@@ -125,7 +125,7 @@ void main() {
     final text = encodeBackup(readSnapshot(pf), now: now);
     final files = _FakeFiles();
     final svc = DriveBackupService(gatewayFor: (_) => files, auth: _FakeAuth(), now: () => now);
-    final up = await svc.uploadBackup(text);
+    final up = await svc.uploadBackup(text, passphrase: 'كلمة-سر-قوية-1');
     expect(up.ok, isTrue);
 
     // تلف عرضي: اقتطاع نهاية الملف المخزَّن كأن التنزيل انقطع.
@@ -133,10 +133,9 @@ void main() {
     final good = files.files[id]!;
     files.files[id] = (good.$1, good.$2.sublist(0, good.$2.length - 20), good.$3);
 
-    final truncated = await svc.downloadBackup(id);
-    expect(() => decodeBackup(utf8.decode(truncated, allowMalformed: true)),
+    await expectLater(svc.downloadBackupText(id, passphrase: 'كلمة-سر-قوية-1'),
         throwsA(isA<BackupFormatException>()),
-        reason: 'البصمة تكشف النسخة الناقصة قبل أي كتابة');
+        reason: 'التشفير المصادَق يكشف النسخة الناقصة قبل أي كتابة');
     final snap = readSnapshot(pf);
     expect(snap.bags.length + snap.goals.length + snap.sales.length, 4,
         reason: 'البيانات المحلية لم تُمسّ — لا استرجاع جزئي');

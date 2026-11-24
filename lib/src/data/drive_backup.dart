@@ -5,10 +5,10 @@ import 'package:googleapis/drive/v3.dart' as drive;
 import 'package:http/http.dart' as http;
 
 import '../core/clock.dart';
+import 'backup_crypto.dart';
 
 /// مفتاح تشغيل ميزة النسخ على Drive. يبقى false حتى تكتمل ثلاثتها معًا:
-/// (1) تهيئة OAuth الحقيقية في Google Cloud (وضع Testing خاص)، (2) التحقق من
-/// كشف البيانات: ملف النسخة غير مشفر اليوم وقرار التشفير محجوز للمالك،
+/// (1) تهيئة OAuth الحقيقية في Google Cloud (وضع Testing خاص)، (2) التشفير: مربوط بكلمة سر المستخدم (اعتماد المالك 24 نوفمبر 16:11) في الخدمة،
 /// (3) سلامة الاسترجاع مثبتة على الملف النازل من Drive نفسه لا ملف محلي فقط.
 /// لا كتابة سحابية حقيقية طالما هو false — لا واجهة تفعيل ولا استدعاء.
 const kDriveBackupEnabled = false;
@@ -84,12 +84,22 @@ class DriveBackupService {
   /// اسم النسخة بوقت الجهاز الحقيقي — لا تاريخ مفبرك.
   String backupName() {
     final n = _now();
-    return 'mizan-backup-${n.year}${_two(n.month)}${_two(n.day)}-${_two(n.hour)}${_two(n.minute)}${_two(n.second)}.json';
+    return 'mizan-backup-${n.year}${_two(n.month)}${_two(n.day)}-${_two(n.hour)}${_two(n.minute)}${_two(n.second)}.mzbk';
   }
 
-  /// يرفع نص نسخة (من encodeBackup) كملف جديد. لا حذف ولا تنظيف تلقائي:
-  /// النسخ القديمة تبقى كما هي حتى يقرر المالك سياسة احتفاظ صراحةً.
-  Future<DriveBackupResult> uploadBackup(String backupText) async {
+  /// يشفّر نص النسخة بكلمة سر المستخدم ثم يرفعها كملف جديد. لا يُرفع نص صريح
+  /// أبدًا: بلا كلمة سر صالحة لا يحدث رفع ولا اتصال شبكة. لا حذف ولا تنظيف
+  /// تلقائي: النسخ القديمة تبقى كما هي حتى يقرر المالك سياسة احتفاظ صراحةً.
+  Future<DriveBackupResult> uploadBackup(String backupText, {required String passphrase}) async {
+    if (passphrase.length < kMinBackupPassphraseLength) {
+      return DriveBackupResult(ok: false, message: 'كلمة السر لازم تكون $kMinBackupPassphraseLength حروف أو أرقام على الأقل.');
+    }
+    final List<int> encrypted;
+    try {
+      encrypted = await encryptBackupBytes(utf8.encode(backupText), passphrase);
+    } catch (_) {
+      return const DriveBackupResult(ok: false, message: 'التشفير مكملش، ومفيش حاجة اترفعت.');
+    }
     final token = await _auth.requestToken();
     if (token == null) {
       return const DriveBackupResult(
@@ -97,8 +107,8 @@ class DriveBackupService {
     }
     final g = _gatewayFor(token);
     try {
-      final created = await g.upload(backupName(), utf8.encode(backupText));
-      return DriveBackupResult(ok: true, message: 'اترفعت نسخة على Drive باسم ${created.name}', info: created);
+      final created = await g.upload(backupName(), encrypted);
+      return DriveBackupResult(ok: true, message: 'اترفعت نسخة مشفّرة على Drive باسم ${created.name}', info: created);
     } catch (_) {
       return const DriveBackupResult(ok: false, message: 'الرفع على Drive مكملش. النسخة المحلية سليمة، حاول تاني.');
     }
@@ -120,6 +130,15 @@ class DriveBackupService {
       throw const DriveBackupException('الاسترجاع من Drive محتاج تسجيل دخول Google أولًا.');
     }
     return _gatewayFor(token).download(id);
+  }
+
+  /// ينزّل نسخة ويفك تشفيرها بكلمة السر. كلمة غلط أو ملف تالف يرمي
+  /// [BackupFormatException] ولا يُرجع نصًّا جزئيًّا؛ النص يمر بعدها على
+  /// decodeBackup (كل شيء أو لا شيء). نسخة Drive القديمة غير المشفرة لا تُقبل
+  /// بلا كلمة سر لأن الرفع لا ينتجها.
+  Future<String> downloadBackupText(String id, {required String passphrase}) async {
+    final bytes = await downloadBackup(id);
+    return backupTextFromPickedBytes(bytes, passphrase: passphrase);
   }
 }
 
@@ -173,7 +192,7 @@ class GoogleDriveFilesGateway implements DriveFilesGateway {
     final meta = drive.File()
       ..name = name
       ..parents = [_spaces]
-      ..mimeType = 'application/json';
+      ..mimeType = 'application/octet-stream';
     final media = drive.Media(Stream.value(bytes), bytes.length);
     final f = await _api.files.create(meta, uploadMedia: media, $fields: 'id,name,createdTime,size');
     return DriveBackupInfo(

@@ -41,7 +41,14 @@ abstract class AuthGateway {
   Future<AuthIdentity> updatePassword(String newPassword);
 }
 
-class SupabaseAuthGateway implements AuthGateway {
+/// حذف الحساب نهائيًّا من الخادم: حساب المستخدم الحالي فقط (لا معرّف يُمرَّر).
+/// يعتمد على دالة قاعدة البيانات `delete_my_account` (مسودة 0007، غير مطبقة بعد)
+/// — لا مفتاح خدمة في التطبيق.
+abstract class AccountDeleter {
+  Future<void> deleteMyAccount();
+}
+
+class SupabaseAuthGateway implements AuthGateway, AccountDeleter {
   SupabaseAuthGateway(this._client);
   final SupabaseClient _client;
 
@@ -81,6 +88,19 @@ class SupabaseAuthGateway implements AuthGateway {
 
   @override
   Future<void> signOut() => _client.auth.signOut();
+
+  @override
+  Future<void> deleteMyAccount() async {
+    try {
+      await _client.rpc('delete_my_account');
+    } on PostgrestException catch (e) {
+      throw AuthFailure(e.message, code: e.code);
+    }
+    // الحساب اتمسح من الخادم؛ ننهي الجلسة المحلية (قد يفشل لأن الجلسة ماتت، وده سليم).
+    try {
+      await _client.auth.signOut(scope: SignOutScope.local);
+    } catch (_) {}
+  }
 
   @override
   Future<void> sendPasswordReset(String email) async {

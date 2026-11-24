@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/auth_gateway.dart' show AuthFailure;
 import '../../data/auth_state.dart';
 import '../../data/sync_providers.dart';
 import '../../theme/app_theme.dart';
@@ -31,6 +32,28 @@ class AccountPanel extends ConsumerWidget {
       if (context.mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(const SnackBar(content: Text('الخروج ماكملش. جرّب تاني.')));
+      }
+    }
+  }
+
+  Future<void> _deleteAccount(BuildContext context, WidgetRef ref) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (_) => const DeleteAccountDialog(),
+    );
+    if (ok != true) return;
+    try {
+      await ref.read(authProvider.notifier).deleteAccount();
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('اتمسح حسابك وبياناته من السيرفر. البيانات اللي على الجهاز ده فضلت زي ما هي.')));
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(e is AuthFailure
+                ? 'الحذف ماكملش: ${e.message}. حسابك لسه زي ما هو.'
+                : 'الحذف ماكملش. حسابك لسه زي ما هو، جرّب تاني.')));
       }
     }
   }
@@ -86,6 +109,67 @@ class AccountPanel extends ConsumerWidget {
           leading: Icon(Icons.logout, color: p.gold, size: 20),
           title: Text('تسجيل الخروج', style: TextStyle(color: p.text)),
           onTap: () => _signOut(context, ref),
+        ),
+        if (ref.watch(accountDeletionEnabledProvider) && ref.watch(accountDeleterProvider) != null)
+          ListTile(
+            key: const Key('delete-account-entry'),
+            leading: Icon(Icons.delete_forever_outlined, color: p.down, size: 20),
+            title: Text('حذف الحساب نهائيًا', style: TextStyle(color: p.down)),
+            onTap: () => _deleteAccount(context, ref),
+          ),
+      ],
+    );
+  }
+}
+
+/// تأكيد حذف الحساب: لازم المستخدم يكتب كلمة التأكيد بنفسه؛ الزر مقفول قبلها.
+class DeleteAccountDialog extends StatefulWidget {
+  const DeleteAccountDialog({super.key});
+
+  static const confirmWord = 'احذف';
+
+  @override
+  State<DeleteAccountDialog> createState() => _DeleteAccountDialogState();
+}
+
+class _DeleteAccountDialogState extends State<DeleteAccountDialog> {
+  final _c = TextEditingController();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final ready = _c.text.trim() == DeleteAccountDialog.confirmWord;
+    return AlertDialog(
+      title: const Text('حذف الحساب نهائيًا'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+                'هيتمسح حسابك وكل بياناتك المزامنة من السيرفر (المحفظة والمبيعات والأهداف والتنبيهات وسجل الزكاة) وماينفعش نرجعها. النسخ الاحتياطية اللي حفظتها بنفسك مش بتتمسح، والبيانات اللي على الجهاز ده بتفضل.'),
+            const SizedBox(height: MizanSpacing.x3),
+            Text('اكتب «${DeleteAccountDialog.confirmWord}» للتأكيد', style: TextStyle(color: p.faint)),
+            TextField(
+              key: const Key('delete-confirm-field'),
+              controller: _c,
+              onChanged: (_) => setState(() {}),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('إلغاء')),
+        TextButton(
+          key: const Key('delete-confirm-button'),
+          onPressed: ready ? () => Navigator.pop(context, true) : null,
+          child: Text('احذف حسابي', style: TextStyle(color: ready ? p.down : p.faint)),
         ),
       ],
     );

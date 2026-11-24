@@ -33,6 +33,7 @@ Future<void> main() async {
       priceHistoryRecorderProvider.overrideWithValue(history),
       priceHistoryProvider.overrideWithValue(history),
       authGatewayProvider.overrideWithValue(gateway),
+      accountDeleterProvider.overrideWithValue(gateway is AccountDeleter ? gateway as AccountDeleter : null),
       remoteStoreProvider.overrideWithValue(remote),
       spotProviderProvider.overrideWithValue(
           LiveWithCacheProvider(live: LiveSpotProvider(), cache: PrefsSpotCache())),

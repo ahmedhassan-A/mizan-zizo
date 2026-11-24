@@ -33,7 +33,6 @@ String _countsLine(Map<String, int> m) {
 
 
 /// الحد الأدنى لعبارة سر النسخة: يمنع الأقصر من أن تكون نية طيبة بلا حماية فعلية.
-const kMinBackupPassphraseLength = 8;
 
 /// عبارة سر جديدة بتأكيد: ترجع النص أو null عند الإلغاء. لا تُخزَّن ولا تُسجَّل.
 class _NewPassphraseDialog extends StatefulWidget {

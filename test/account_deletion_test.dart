@@ -1,0 +1,100 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:mizan/src/data/auth_gateway.dart';
+import 'package:mizan/src/data/auth_state.dart';
+import 'package:mizan/src/features/more/account_panel.dart';
+import 'package:mizan/src/theme/app_theme.dart';
+
+class _Gw implements AuthGateway, AccountDeleter {
+  AuthIdentity? _cur = const AuthIdentity(userId: 'uid-1', email: 'a@example.invalid');
+  final _c = StreamController<AuthIdentity?>.broadcast();
+  bool failDelete = false;
+  int deleteCalls = 0;
+  @override
+  AuthIdentity? get current => _cur;
+  @override
+  Stream<AuthIdentity?> get changes => _c.stream;
+  @override
+  Future<AuthIdentity> signIn(String e, String p) async => throw UnimplementedError();
+  @override
+  Future<SignUpOutcome> signUp(String e, String p) async => throw UnimplementedError();
+  @override
+  Future<void> signOut() async {}
+  @override
+  Future<void> sendPasswordReset(String email) async {}
+  @override
+  Stream<void> get passwordRecovery => const Stream.empty();
+  @override
+  Future<AuthIdentity> updatePassword(String p) async => throw UnimplementedError();
+  @override
+  Future<void> deleteMyAccount() async {
+    deleteCalls++;
+    if (failDelete) throw const AuthFailure('network');
+    _cur = null;
+  }
+}
+
+Widget _host(_Gw gw, {required bool enabled}) => ProviderScope(
+      overrides: [
+        authGatewayProvider.overrideWithValue(gw),
+        accountDeleterProvider.overrideWithValue(gw),
+        accountDeletionEnabledProvider.overrideWithValue(enabled),
+      ],
+      child: MaterialApp(
+        theme: MizanTheme.dark(),
+        home: Directionality(textDirection: TextDirection.rtl, child: const Scaffold(body: SingleChildScrollView(child: AccountPanel()))),
+      ),
+    );
+
+void main() {
+  testWidgets('المفتاح مطفأ: لا زر حذف', (t) async {
+    await t.pumpWidget(_host(_Gw(), enabled: false));
+    expect(find.byKey(const Key('delete-account-entry')), findsNothing);
+  });
+
+  testWidgets('زر الحذف مقفول حتى كتابة كلمة التأكيد، والإلغاء لا يستدعي شيئًا', (t) async {
+    final gw = _Gw();
+    await t.pumpWidget(_host(gw, enabled: true));
+    await t.tap(find.byKey(const Key('delete-account-entry')));
+    await t.pumpAndSettle();
+    TextButton btn() => t.widget<TextButton>(find.byKey(const Key('delete-confirm-button')));
+    expect(btn().onPressed, isNull);
+    await t.enterText(find.byKey(const Key('delete-confirm-field')), 'احذ');
+    await t.pump();
+    expect(btn().onPressed, isNull);
+    await t.tap(find.text('إلغاء'));
+    await t.pumpAndSettle();
+    expect(gw.deleteCalls, 0);
+  });
+
+  testWidgets('فشل الحذف: رسالة صادقة والمستخدم يبقى داخلًا', (t) async {
+    final gw = _Gw()..failDelete = true;
+    await t.pumpWidget(_host(gw, enabled: true));
+    await t.tap(find.byKey(const Key('delete-account-entry')));
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const Key('delete-confirm-field')), 'احذف');
+    await t.pump();
+    await t.tap(find.byKey(const Key('delete-confirm-button')));
+    await t.pumpAndSettle();
+    expect(gw.deleteCalls, 1);
+    expect(find.textContaining('حسابك لسه زي ما هو'), findsOneWidget);
+    expect(find.byKey(const Key('delete-account-entry')), findsOneWidget, reason: 'لسه داخل');
+  });
+
+  testWidgets('نجاح الحذف: يرجع ضيفًا ورسالة صادقة', (t) async {
+    final gw = _Gw();
+    await t.pumpWidget(_host(gw, enabled: true));
+    await t.tap(find.byKey(const Key('delete-account-entry')));
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const Key('delete-confirm-field')), 'احذف');
+    await t.pump();
+    await t.tap(find.byKey(const Key('delete-confirm-button')));
+    await t.pumpAndSettle();
+    expect(gw.deleteCalls, 1);
+    expect(find.byKey(const Key('delete-account-entry')), findsNothing);
+    expect(find.text('تسجيل الدخول'), findsOneWidget);
+  });
+}

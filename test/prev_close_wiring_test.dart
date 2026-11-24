@@ -68,4 +68,31 @@ void main() {
     db2.upsertRule(AlertRule(id: 'raw', assetCode: 'GOLD_21', kind: AlertKind.changePct, changePct: Decimal.parse('3')));
     expect(AlertEvaluator(db2).evaluateAll(board, now: now), isEmpty, reason: 'غياب الإغلاق = لا إطلاق');
   });
+
+  test('أساس الشراء: التحجيم يغيّر النتيجة فعلًا (عتبة بين التحجيم وعدمه)', () {
+    final h = LocalPriceHistory.openAt(':memory:');
+    h.record(derive(spot(yesterday, '2500')), now: yesterday);
+    final prev = h.previousCloseMap(now: now);
+    final board = PriceDeriver(PricingConfig(buyPremiumPct: Decimal.parse('2')))
+        .derive(spot(now, '2600'), prevCloseEgp: prev, now: now);
+    final q = board['GOLD_21']!;
+    final raw = q.rawEgpPerGram!;
+    final buy = q.buyEgp!;
+    final p = prev['GOLD_21']!;
+    double pct(Decimal a, Decimal b) => ((a / b).toDecimal(scaleOnInfinitePrecision: 20).toDouble() - 1) * 100;
+    final scaled = pct(raw, p); // ما يقيسه المقيِّم بعد التحجيم
+    final unscaled = pct(buy, p); // ما كان سيقيسه لو قورن الشراء بإغلاق خام
+    expect((scaled - unscaled).abs(), greaterThan(0.3), reason: 'يجب أن تفرّق العتبة بين الحالتين');
+    final threshold = (scaled + unscaled) / 2;
+    final db = AlertsDb.openAt(':memory:');
+    addTearDown(db.close);
+    db.upsertRule(AlertRule(
+        id: 'buy',
+        assetCode: 'GOLD_21',
+        kind: AlertKind.changePct,
+        changePct: Decimal.parse(threshold.toStringAsFixed(3)),
+        basis: AlertBasis.buy));
+    final fired = AlertEvaluator(db).evaluateAll(board, now: now, prevCloseRawEgp: prev).isNotEmpty;
+    expect(fired, scaled > threshold, reason: 'الإطلاق يتبع النسبة المحجّمة لا المقارنة الخام');
+  });
 }
