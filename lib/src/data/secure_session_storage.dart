@@ -6,18 +6,32 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 /// - جلسة قديمة في SharedPreferences تُنقل مرة واحدة ثم تُحذف من هناك (لا تسجيل خروج للمستخدم).
 /// - لو التخزين الآمن فشل في القراءة: لا جلسة (تسجيل خروج هادئ)، لا انهيار.
 /// - لو فشلت الكتابة أثناء النقل: تبقى النسخة القديمة ولا تُحذف (لا فقد جلسة).
+/// - فشل كتابة جلسة مُدوَّرة: تبقى الجلسة الحالية في الذاكرة فقط، ونحذف النسخة القديمة (توكن مُدوَّر وغير صالح)؛ الإطلاق التالي بلا جلسة.
+/// - فشل حذف الجلسة عند الخروج: علامة خروج دائمة في SharedPreferences تمنع إرجاع أي جلسة وتُعاد محاولة الحذف عند التشغيل.
 /// لا يدّعي هذا الصنف تشفير النسخ الاحتياطية للجهاز؛ ذلك يخص إعدادات النظام.
+/// نفس صيغة مفتاح supabase_flutter الافتراضي، لتطابق مفتاح الجلسة القديمة عند الترحيل.
+String supabaseSessionKey(String url) => 'sb-${Uri.parse(url).host.split(".").first}-auth-token';
+
 class SecureSessionStorage extends LocalStorage {
   SecureSessionStorage({required this.persistSessionKey, FlutterSecureStorage? secure})
       : _secure = secure ?? const FlutterSecureStorage();
 
   final String persistSessionKey;
   final FlutterSecureStorage _secure;
-  String? _legacyFallback;
+  String? _memory; // جلسة لم تُحفظ بنجاح (قديمة لم تُنقل، أو مُدوَّرة فشلت كتابتها)
+  String get _signoutKey => '$persistSessionKey.signout_pending';
 
   @override
   Future<void> initialize() async {
     final prefs = await SharedPreferences.getInstance();
+    if (prefs.getBool(_signoutKey) ?? false) {
+      await prefs.remove(persistSessionKey);
+      try {
+        await _secure.delete(key: persistSessionKey);
+        await prefs.remove(_signoutKey);
+      } catch (_) {}
+      return;
+    }
     final legacy = prefs.getString(persistSessionKey);
     if (legacy == null) return;
     try {
@@ -25,16 +39,19 @@ class SecureSessionStorage extends LocalStorage {
       if (existing == null) await _secure.write(key: persistSessionKey, value: legacy);
       await prefs.remove(persistSessionKey);
     } catch (_) {
-      _legacyFallback = legacy; // النقل فشل: نخدم القديم ولا نحذفه.
+      _memory = legacy; // النقل فشل: نخدم القديم ولا نحذفه.
     }
   }
+
+  Future<bool> _signoutPending() async => (await SharedPreferences.getInstance()).getBool(_signoutKey) ?? false;
 
   @override
   Future<bool> hasAccessToken() async => (await accessToken()) != null;
 
   @override
   Future<String?> accessToken() async {
-    if (_legacyFallback != null) return _legacyFallback;
+    if (await _signoutPending()) return null;
+    if (_memory != null) return _memory;
     try {
       return await _secure.read(key: persistSessionKey);
     } catch (_) {
@@ -44,17 +61,28 @@ class SecureSessionStorage extends LocalStorage {
 
   @override
   Future<void> persistSession(String persistSessionString) async {
-    _legacyFallback = null;
-    await _secure.write(key: persistSessionKey, value: persistSessionString);
+    final prefs = await SharedPreferences.getInstance();
+    try {
+      await _secure.write(key: persistSessionKey, value: persistSessionString);
+      _memory = null;
+      await prefs.remove(_signoutKey);
+    } catch (_) {
+      // الجلسة المُدوَّرة تبقى في الذاكرة فقط؛ النسخة القديمة (توكن مُدوَّر) تُحذف حتى لا تبقى نصاً صريحاً.
+      _memory = persistSessionString;
+    }
+    await prefs.remove(persistSessionKey);
   }
 
   @override
   Future<void> removePersistedSession() async {
-    _legacyFallback = null;
-    try {
-      await _secure.delete(key: persistSessionKey);
-    } catch (_) {}
+    _memory = null;
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(persistSessionKey);
+    try {
+      await _secure.delete(key: persistSessionKey);
+      await prefs.remove(_signoutKey);
+    } catch (_) {
+      await prefs.setBool(_signoutKey, true);
+    }
   }
 }

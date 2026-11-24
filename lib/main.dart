@@ -33,7 +33,7 @@ Future<void> main() async {
       publishableKey: kSupabasePublishableKey,
       authOptions: FlutterAuthClientOptions(
         localStorage: SecureSessionStorage(
-          persistSessionKey: 'sb-${Uri.parse(kSupabaseUrl).host.split(".").first}-auth-token',
+          persistSessionKey: supabaseSessionKey(kSupabaseUrl),
         ),
       ),
     );
