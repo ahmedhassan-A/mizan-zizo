@@ -1,9 +1,10 @@
 -- 0021 F14 hardening (reviewer finding F14): size and count caps on sync_push, an empty-column update guard,
--- a per-user tombstone cap and a size cap on zakat report_json.
+-- and a size cap on zakat report_json (raw text length, not compressed storage size).
 -- Additive and replaceable: sync_push keeps its signature and semantics for normal calls (a normal client push is far below the caps).
--- Rollback: re-apply the sync_push definition from 0003; drop trigger sync_tombstones_cap on public.sync_tombstones;
---           drop function public.cap_tombstones_per_user(); alter table public.zakat_records drop constraint if exists zakat_report_json_size.
--- NOT applied to any project yet; apply to dev first and re-run the sync tests.
+-- Rollback: re-apply the sync_push definition from 0003; alter table public.zakat_records drop constraint if exists zakat_report_json_size.
+-- HELD: not applied to any project, not tested against a database; do not deploy until source-reviewed.
+-- The client chunks pushes at 200 ops keeping sale+bag together (lib/src/data/sync_engine.dart), so the 500 cap is a server backstop.
+-- The SQL size checks run after the request body is parsed; they are not request-body DoS protection (that is the platform's limit).
 
 create or replace function public.sync_push(changes jsonb) returns jsonb
 language plpgsql set search_path = '' as $$
@@ -16,11 +17,11 @@ begin
   if uid is null then raise exception 'not authenticated' using errcode = '28000'; end if;
   if jsonb_typeof(changes) <> 'array' then raise exception 'changes must be an array'; end if;
   -- F14 caps: bounded work and payload per call (client batches larger pushes).
-  if jsonb_array_length(changes) > 500 then raise exception 'too many changes (max 500)' using errcode = '54000'; end if;
-  if octet_length(changes::text) > 1048576 then raise exception 'changes payload too large (max 1 MB)' using errcode = '54000'; end if;
+  if jsonb_array_length(changes) > 500 then raise exception 'sync_cap_changes: too many changes (max 500 per push)' using errcode = '54000'; end if;
+  if octet_length(changes::text) > 8388608 then raise exception 'sync_cap_payload: changes payload too large (max 8 MB)' using errcode = '54000'; end if;
   begin
     for c in select * from jsonb_array_elements(changes) loop
-      if octet_length(c::text) > 32768 then raise exception 'single change too large (max 32 KB)' using errcode = '54000'; end if;
+      if octet_length(c::text) > 131072 then raise exception 'sync_cap_change: single change too large (max 128 KB)' using errcode = '54000'; end if;
       t := c->>'tbl'; op := c->>'op'; rid := c->>'id'; base := nullif(c->>'base_rev', '')::bigint; r := c->'row';
       if t is null or t not in ('bags','goals','alerts','sales','zakat_records') then raise exception 'bad table'; end if;
       if rid is null or rid = '' then raise exception 'bad id'; end if;
@@ -78,20 +79,9 @@ end $$;
 revoke all on function public.sync_push(jsonb) from public, anon;
 grant execute on function public.sync_push(jsonb) to authenticated;
 
--- Tombstones: bounded per owner so deleting cannot grow storage without limit (20000 is far above real use).
-create or replace function public.cap_tombstones_per_user() returns trigger
-language plpgsql set search_path = '' as $$
-begin
-  if (select count(*) from public.sync_tombstones where owner_id = new.owner_id) >= 20000 then
-    raise exception 'tombstone limit reached' using errcode = '54000';
-  end if;
-  return new;
-end $$;
-revoke all on function public.cap_tombstones_per_user() from public, anon, authenticated;
-drop trigger if exists sync_tombstones_cap on public.sync_tombstones;
-create trigger sync_tombstones_cap before insert on public.sync_tombstones
-  for each row execute function public.cap_tombstones_per_user();
+-- Tombstones: NO cap and NO pruning here. A cap would block lifetime deletes and an ON CONFLICT on an existing tombstone;
+-- pruning is unsafe until the stale-client / full-resync boundary is proven. Tracked as open (F14 residual).
 
--- Zakat report JSON: new and updated rows capped at 64 KB. NOT VALID so existing rows are not scanned or rejected.
+-- Zakat report JSON: new and updated rows capped at 64 KB of raw JSON text (well under the 128 KB per-change cap). NOT VALID so existing rows are not scanned or rejected.
 alter table public.zakat_records drop constraint if exists zakat_report_json_size;
-alter table public.zakat_records add constraint zakat_report_json_size check (pg_column_size(report_json) <= 65536) not valid;
+alter table public.zakat_records add constraint zakat_report_json_size check (octet_length(report_json::text) <= 65536) not valid;

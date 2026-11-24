@@ -170,6 +170,50 @@ class SyncReport {
   bool get ok => failures.isEmpty;
 }
 
+/// أقصى عدد عمليات في دفعة واحدة عند الخادم (تحت سقف الخادم 500).
+const int kMaxChangesPerPush = 200;
+
+/// يقسّم الدفعة المرتبة إلى أجزاء ≤ [max] بلا فصل وحدة ذرّية: البيع وكيسه (نفس bag_id) يبقيان معًا،
+/// وكذا كل المبيعات المعلّقة على الكيس نفسه. الترتيب الأصلي (كتابة ثم حذف) محفوظ داخل وبين الأجزاء.
+/// تعيد null لو وحدة واحدة أكبر من [hardMax] (500: سقف الخادم) فلا يمكن رفعها ذرّيًا.
+List<List<_Planned>>? planPushChunks(List<_Planned> batch, {int max = kMaxChangesPerPush, int hardMax = 500}) {
+  // وحدة = مجموعة عمليات تجمعها بيع + كيسه؛ المفتاح: معرف الكيس.
+  String? unitOf(_Planned p) {
+    if (p.op.kind == PushOpKind.delete) return null;
+    if (p.op.table == 'bags') return 'bag:${p.op.id}';
+    if (p.op.table == 'sales') {
+      final b = p.op.row?['bag_id'];
+      return b == null ? null : 'bag:$b';
+    }
+    return null;
+  }
+
+  final sizes = <String, int>{};
+  for (final p in batch) {
+    final u = unitOf(p);
+    if (u != null) sizes[u] = (sizes[u] ?? 0) + 1;
+  }
+  for (final e in sizes.entries) {
+    if (e.value > hardMax) return null;
+  }
+  final chunks = <List<_Planned>>[];
+  var cur = <_Planned>[];
+  final done = <_Planned>{};
+  for (final p in batch) {
+    if (done.contains(p)) continue;
+    final u = unitOf(p);
+    final members = (u == null || (sizes[u] ?? 1) == 1) ? [p] : [for (final q in batch) if (unitOf(q) == u) q];
+    if (cur.isNotEmpty && cur.length + members.length > max) {
+      chunks.add(cur);
+      cur = <_Planned>[];
+    }
+    cur.addAll(members);
+    done.addAll(members);
+  }
+  if (cur.isNotEmpty) chunks.add(cur);
+  return chunks;
+}
+
 class _Planned {
   _Planned(this.op, this.content);
   final PushOp op;
@@ -214,8 +258,10 @@ class _Reconciler {
 /// - المبيعات وسجلات الزكاة لقطات: تُدرج مرة ولا تُعدَّل في أي اتجاه.
 /// - «local» (الضيف) مرفوض: لا يُرسل شيء قبل تسجيل الدخول.
 class SyncEngine {
-  SyncEngine({required Database db, required this.ownerId, required RemoteStore remote})
+  final int _chunkSize;
+  SyncEngine({required Database db, required this.ownerId, required RemoteStore remote, int pushChunkSize = kMaxChangesPerPush})
       : _db = db,
+        _chunkSize = pushChunkSize,
         // ignore: prefer_initializing_formals
         _remote = remote {
     if (!ownerId.startsWith('u:')) {
@@ -444,7 +490,9 @@ class SyncEngine {
     return true;
   }
 
-  SyncEngine._forRestore(this._db, this.ownerId) : _remote = _NoRemote();
+  SyncEngine._forRestore(this._db, this.ownerId)
+      : _remote = _NoRemote(),
+        _chunkSize = kMaxChangesPerPush;
 
   // ---- تحويل الصفوف ----
 
@@ -613,20 +661,37 @@ class SyncEngine {
         ..sort((a, b) => order[b.op.table]!.compareTo(order[a.op.table]!));
       final batch = [...writes, ...dels];
 
-      final PushResult res;
-      try {
-        res = await _remote.push([for (final p in batch) p.op]);
-      } catch (e) {
-        final capHit = '$e'.contains('54000') || '$e'.contains('alerts_cap') || '$e'.contains('alert limit') || '$e'.contains('too many alerts');
-        rep.failures.add(capHit
-            ? 'المزامنة اتوقفت لأن عدد التنبيهات عدّى الحد الأقصى (٢٠٠). امسح تنبيهات زيادة ثم حاول تاني بنفسك؛ مفيش إعادة محاولة تلقائية وبياناتك على الجهاز سليمة'
-            : 'الرفع لم يكتمل (لم يُثبَّت شيء في الخادم أو لم نعرف): $e');
+      // دفع مجزّأ: كل جزء ذرّي في الخادم، والأجزاء المثبتة تُسجَّل محليًّا فورًا. لو تعارض جزء أو انقطع،
+      // الأجزاء السابقة ثابتة (المطابقة التالية تتعامل معها كمزامنة سابقة) والباقي يُعاد تخطيطه بعد جلب جديد.
+      final chunks = planPushChunks(batch, max: _chunkSize);
+      if (chunks == null) {
+        rep.failures.add('عملية مرتبطة واحدة (بيع وكيسه) أكبر من الحد المسموح للرفع ($kMaxChangesPerPush عملية)؛ لم يُرفع شيء. '
+            'راجع المبيعات المعلّقة على هذا الكيس.');
         return rep;
       }
-      if (res.ok) {
-        _commitPush(batch, res, rep);
-        return rep;
+      var conflicted = false;
+      for (final chunk in chunks) {
+        final PushResult res;
+        try {
+          res = await _remote.push([for (final p in chunk) p.op]);
+        } catch (e) {
+          final msg = '$e';
+          final alertsCap = msg.contains('alerts_cap') || msg.contains('alert limit') || msg.contains('too many alerts');
+          final syncCap = msg.contains('sync_cap_');
+          rep.failures.add(alertsCap
+              ? 'المزامنة اتوقفت لأن عدد التنبيهات عدّى الحد الأقصى (٢٠٠). امسح تنبيهات زيادة ثم حاول تاني.'
+              : syncCap
+                  ? 'الخادم رفض حجم حزمة الرفع (حد الحجم). الأجزاء السابقة ثبتت؛ لم يُثبَّت هذا الجزء ($msg)'
+                  : 'الرفع لم يكتمل (لم يُثبَّت شيء في الخادم أو لم نعرف): $e');
+          return rep;
+        }
+        if (!res.ok) {
+          conflicted = true;
+          break;
+        }
+        _commitPush(chunk, res, rep);
       }
+      if (!conflicted) return rep;
       // تعارض: الخادم لم يطبق شيئًا؛ نجلب من جديد ونحسم ونعيد.
     }
     rep.failures.add('تعارض متكرر مع الخادم؛ ستُعاد المحاولة في المزامنة التالية');

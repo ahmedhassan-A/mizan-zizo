@@ -19,6 +19,13 @@ class FakeRemote implements RemoteStore {
   bool snapshotIncomplete = false;
   int pushes = 0;
 
+  /// كل حزمة دُفعت (للتحقق من التجزئة وبقاء الوحدة الذرّية معًا).
+  final List<List<PushOp>> pushLog = [];
+
+  /// يرمي هذا الخطأ عند الحزمة رقم N (يبدأ من 1) قبل تطبيقها.
+  int? throwOnPush;
+  String throwMessage = 'boom';
+
   static const _money = {
     'weight_grams', 'paid_egp_per_gram', 'making_paid_egp', 'target_grams', 'threshold_egp', 'change_pct',
     'sold_grams', 'gross_egp', 'fees_egp', 'cost_basis_egp', 'realized_profit_egp',
@@ -68,6 +75,8 @@ class FakeRemote implements RemoteStore {
   Future<PushResult> push(List<PushOp> ops) async {
     if (failPush) throw Exception('offline');
     pushes++;
+    pushLog.add(List.of(ops));
+    if (throwOnPush == pushes) throw Exception(throwMessage);
     // نطبّق على نسخة ثم نثبّت كلها أو لا شيء.
     final d = {for (final t in names) t: Map<String, Map<String, Object?>>.of(data[t]!)};
     final tb = {for (final t in names) t: Map<String, int>.of(tombs[t]!)};
