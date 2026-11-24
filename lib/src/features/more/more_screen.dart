@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../l10n/app_localizations.dart';
 import '../../core/assets/catalog.dart';
 import '../../core/format/numfmt.dart';
 import '../../data/lock_state.dart';
@@ -32,6 +33,24 @@ class MoreScreen extends ConsumerWidget {
             _tile(context, Icons.calculate_outlined, 'حاسبة الزكاة', () => context.push('/zakat')),
             _tile(context, Icons.diamond_outlined, 'حاسبة المشغولات', () => context.push('/jewelry')),
             _tile(context, Icons.compare_arrows, 'قارن بين تاريخين', () => context.push('/compare')),
+          ],
+        ),
+        const SizedBox(height: MizanSpacing.x3),
+        _Section(
+          key: const Key('language-section'),
+          title: AppStrings.of(context).langSection,
+          children: [
+            for (final (lang, label) in [
+              (MizanLanguage.ar, AppStrings.of(context).langArabic),
+              (MizanLanguage.en, AppStrings.of(context).langEnglish),
+              (MizanLanguage.system, AppStrings.of(context).langSystem),
+            ])
+              ListTile(
+                key: Key('language-${lang.name}'),
+                title: Text(label, style: TextStyle(color: p.text)),
+                trailing: settings.language == lang ? Icon(Icons.check, color: p.gold) : null,
+                onTap: () => ref.read(settingsProvider.notifier).setLanguage(lang),
+              ),
           ],
         ),
         const SizedBox(height: MizanSpacing.x3),
@@ -277,7 +296,7 @@ class _LockSection extends ConsumerWidget {
 }
 
 class _Section extends StatelessWidget {
-  const _Section({required this.title, required this.children});
+  const _Section({super.key, required this.title, required this.children});
 
   final String title;
   final List<Widget> children;

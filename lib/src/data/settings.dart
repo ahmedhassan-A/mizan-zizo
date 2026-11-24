@@ -11,10 +11,14 @@ const kDefaultHomeAssets = <String>['GOLD_24', 'GOLD_18', 'GOLD_POUND', 'SILVER_
 /// إعدادات الجهاز المحلية: المظهر وشكل الأرقام (19.1: للضيف محليًا على الجهاز فقط).
 enum MizanThemeMode { dark, light, system }
 
+/// لغة الواجهة: العربية افتراضيًّا (RTL)، أو الإنجليزية (LTR)، أو تتبع النظام (عربي/إنجليزي فقط).
+enum MizanLanguage { ar, en, system }
+
 class SettingsState {
   const SettingsState({
     this.themeMode = MizanThemeMode.dark,
     this.numerals = MizanNumerals.latn,
+    this.language = MizanLanguage.ar,
     this.hideAmounts = false,
     this.weeklySummary = false,
     this.homeAssets = kDefaultHomeAssets,
@@ -22,6 +26,7 @@ class SettingsState {
 
   final MizanThemeMode themeMode;
   final MizanNumerals numerals;
+  final MizanLanguage language;
 
   /// إخفاء الأرقام الحساسة (19.5): وضع «إخفاء سريع» مستقل يستبدل المبالغ بنقاط.
   final bool hideAmounts;
@@ -35,12 +40,14 @@ class SettingsState {
   SettingsState copyWith(
           {MizanThemeMode? themeMode,
           MizanNumerals? numerals,
+          MizanLanguage? language,
           bool? hideAmounts,
           bool? weeklySummary,
           List<String>? homeAssets}) =>
       SettingsState(
         themeMode: themeMode ?? this.themeMode,
         numerals: numerals ?? this.numerals,
+        language: language ?? this.language,
         hideAmounts: hideAmounts ?? this.hideAmounts,
         weeklySummary: weeklySummary ?? this.weeklySummary,
         homeAssets: homeAssets ?? this.homeAssets,
@@ -50,6 +57,7 @@ class SettingsState {
 class SettingsController extends Notifier<SettingsState> {
   static const _kTheme = 'settings.theme';
   static const _kNumerals = 'settings.numerals';
+  static const _kLanguage = 'settings.language';
   static const _kHideAmounts = 'settings.hideAmounts';
   static const _kWeekly = 'settings.weeklySummary';
   static const _kHomeAssets = 'settings.homeAssets';
@@ -67,6 +75,7 @@ class SettingsController extends Notifier<SettingsState> {
     state = SettingsState(
       themeMode: MizanThemeMode.values.asNameMap()[t] ?? MizanThemeMode.dark,
       numerals: n == 'arab' ? MizanNumerals.arab : MizanNumerals.latn,
+      language: MizanLanguage.values.asNameMap()[prefs.getString(_kLanguage)] ?? MizanLanguage.ar,
       hideAmounts: prefs.getBool(_kHideAmounts) ?? false,
       weeklySummary: prefs.getBool(_kWeekly) ?? false,
       homeAssets: _validHome(prefs.getStringList(_kHomeAssets)),
@@ -106,6 +115,12 @@ class SettingsController extends Notifier<SettingsState> {
     state = state.copyWith(weeklySummary: on);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_kWeekly, on);
+  }
+
+  Future<void> setLanguage(MizanLanguage language) async {
+    state = state.copyWith(language: language);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_kLanguage, language.name);
   }
 
   Future<void> setNumerals(MizanNumerals numerals) async {

@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../l10n/app_localizations.dart';
 import '../theme/app_theme.dart';
 import '../theme/tokens.dart';
 
@@ -17,6 +18,7 @@ class MizanDrawer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final t = AppStrings.of(context);
     void tab(int i) {
       Navigator.of(context).pop();
       onTab(i);
@@ -55,23 +57,23 @@ class MizanDrawer extends StatelessWidget {
           children: [
             Padding(
               padding: const EdgeInsets.all(MizanSpacing.x4),
-              child: Text('ميزان', style: TextStyle(color: p.gold, fontSize: MizanType.s20, fontWeight: FontWeight.w600)),
+              child: Text(t.drawerBrand, style: TextStyle(color: p.gold, fontSize: MizanType.s20, fontWeight: FontWeight.w600)),
             ),
-            header('التنقل'),
-            item(Icons.home_outlined, 'الرئيسية', () => tab(0), selected: currentTab == 0, key: const Key('drawer-home')),
-            item(Icons.show_chart, 'الأسعار', () => tab(1), selected: currentTab == 1, key: const Key('drawer-prices')),
-            item(Icons.account_balance_wallet_outlined, 'المحفظة', () => tab(2), selected: currentTab == 2, key: const Key('drawer-wallet')),
-            item(Icons.notifications_none, 'التنبيهات', () => tab(3), selected: currentTab == 3, key: const Key('drawer-alerts')),
-            header('الأدوات'),
-            item(Icons.currency_exchange, 'محوّل العملات', () => open('/converter'), key: const Key('drawer-converter')),
-            item(Icons.calculate_outlined, 'حاسبة الزكاة', () => open('/zakat'), key: const Key('drawer-zakat')),
-            item(Icons.diamond_outlined, 'حاسبة المشغولات', () => open('/jewelry'), key: const Key('drawer-jewelry')),
-            item(Icons.compare_arrows, 'قارن بين تاريخين', () => open('/compare'), key: const Key('drawer-compare')),
-            header('التطبيق'),
-            item(Icons.settings_outlined, 'الإعدادات', () => tab(4), selected: currentTab == 4, key: const Key('drawer-settings')),
-            if (showAdmin) item(Icons.admin_panel_settings_outlined, 'لوحة المالك', () => open('/admin'), key: const Key('drawer-admin')),
-            item(Icons.privacy_tip_outlined, 'سياسة الخصوصية', () => open('/legal/privacy'), key: const Key('drawer-privacy')),
-            item(Icons.description_outlined, 'شروط الاستخدام', () => open('/legal/terms'), key: const Key('drawer-terms')),
+            header(t.drawerNav),
+            item(Icons.home_outlined, t.tabHome, () => tab(0), selected: currentTab == 0, key: const Key('drawer-home')),
+            item(Icons.show_chart, t.tabPrices, () => tab(1), selected: currentTab == 1, key: const Key('drawer-prices')),
+            item(Icons.account_balance_wallet_outlined, t.tabWallet, () => tab(2), selected: currentTab == 2, key: const Key('drawer-wallet')),
+            item(Icons.notifications_none, t.tabAlerts, () => tab(3), selected: currentTab == 3, key: const Key('drawer-alerts')),
+            header(t.drawerTools),
+            item(Icons.currency_exchange, t.convTitle, () => open('/converter'), key: const Key('drawer-converter')),
+            item(Icons.calculate_outlined, t.zakatCalc, () => open('/zakat'), key: const Key('drawer-zakat')),
+            item(Icons.diamond_outlined, t.jewelryCalc, () => open('/jewelry'), key: const Key('drawer-jewelry')),
+            item(Icons.compare_arrows, t.compareDates, () => open('/compare'), key: const Key('drawer-compare')),
+            header(t.drawerApp),
+            item(Icons.settings_outlined, t.settings, () => tab(4), selected: currentTab == 4, key: const Key('drawer-settings')),
+            if (showAdmin) item(Icons.admin_panel_settings_outlined, t.ownerPanel, () => open('/admin'), key: const Key('drawer-admin')),
+            item(Icons.privacy_tip_outlined, t.privacyPolicy, () => open('/legal/privacy'), key: const Key('drawer-privacy')),
+            item(Icons.description_outlined, t.terms, () => open('/legal/terms'), key: const Key('drawer-terms')),
           ],
         ),
       ),

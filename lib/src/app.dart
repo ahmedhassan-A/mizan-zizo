@@ -30,6 +30,7 @@ import 'features/zakat/zakat_screen.dart';
 import 'features/more/sync_conflicts_screen.dart';
 import 'features/auth/reset_password_screen.dart';
 import 'nav/wave_nav.dart';
+import '../l10n/app_localizations.dart';
 import 'nav/mizan_drawer.dart';
 import 'features/converter/converter_screen.dart';
 import 'theme/app_theme.dart';
@@ -103,9 +104,15 @@ class _MizanAppState extends ConsumerState<MizanApp> with WidgetsBindingObserver
         MizanThemeMode.light => ThemeMode.light,
         MizanThemeMode.system => ThemeMode.system,
       },
-      locale: const Locale('ar'),
-      supportedLocales: const [Locale('ar')],
-      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      locale: switch (settings.language) {
+        MizanLanguage.ar => const Locale('ar'),
+        MizanLanguage.en => const Locale('en'),
+        MizanLanguage.system => null,
+      },
+      supportedLocales: AppStrings.supportedLocales,
+      localeResolutionCallback: (l, supported) =>
+          supported.firstWhere((s) => s.languageCode == l?.languageCode, orElse: () => const Locale('ar')),
+      localizationsDelegates: [AppStrings.delegate, ...GlobalMaterialLocalizations.delegates],
       routerConfig: router,
       // بوّابة القفل فوق التطبيق كله: تغطي كل المحتوى والأرقام والمسارات حتى الفتح (19.5).
       // PopScope يمنع زر الرجوع من تجاوز البوّابة للمحتوى خلفها.
@@ -191,13 +198,14 @@ class _Shell extends ConsumerWidget {
 
   final StatefulNavigationShell shell;
 
-  static const _titles = ['الرئيسية', 'الأسعار', 'المحفظة', 'التنبيهات', 'المزيد'];
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.palette;
+    final t = AppStrings.of(context);
+    final titles = [t.tabHome, t.tabPrices, t.tabWallet, t.tabAlerts, t.tabMore];
+    final ltr = Directionality.of(context) == TextDirection.ltr;
     return Directionality(
-      textDirection: TextDirection.rtl,
+      textDirection: Directionality.of(context),
       child: Scaffold(
         extendBody: true,
         drawer: MizanDrawer(
@@ -207,7 +215,7 @@ class _Shell extends ConsumerWidget {
         ),
         appBar: AppBar(
           backgroundColor: p.bg.withValues(alpha: 0.9),
-          title: Text(_titles[shell.currentIndex]),
+          title: Text(titles[shell.currentIndex]),
           centerTitle: false,
         ),
         body: Column(
@@ -217,6 +225,8 @@ class _Shell extends ConsumerWidget {
           ],
         ),
         bottomNavigationBar: WaveNav(
+          labels: titles,
+          mirrored: ltr,
           currentIndex: shell.currentIndex,
           onTap: (i) => shell.goBranch(i, initialLocation: i == shell.currentIndex),
         ),

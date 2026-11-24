@@ -125,6 +125,19 @@ void main() {
     await go('/compare', 'compare');
     await go('/jewelry', 'jewelry');
     await go('/legal/privacy', 'legal_privacy');
-    await go('/login', 'login');
+    // English / LTR pass over the same shell
+    await go('/more', 'en_switch_more');
+    await tester.tap(find.byKey(const Key('language-en')));
+    await tester.pumpAndSettle();
+    await shot('en_more_after_switch');
+    await go('/', 'en_home');
+    tester.state<ScaffoldState>(find.byType(Scaffold).first).openDrawer();
+    await tester.pumpAndSettle();
+    await shot('en_drawer');
+    await tester.tap(find.byKey(const Key('drawer-converter')));
+    await tester.pumpAndSettle();
+    await shot('en_converter');
+    await go('/prices', 'en_prices');
+
   });
 }

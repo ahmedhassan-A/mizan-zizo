@@ -11,7 +11,15 @@ class WaveNav extends StatelessWidget {
     required this.currentIndex,
     required this.onTap,
     this.unreadAlerts = 0,
+    this.labels,
+    this.mirrored = false,
   });
+
+  /// تسميات التبويبات المترجمة بترتيب المنطق (الرئيسية أولًا)؛ null = العربية الافتراضية.
+  final List<String>? labels;
+
+  /// للغة LTR: الشريط يُرسم بهندسته RTL المعتمدة لكن بترتيب مقلوب فتظهر «الرئيسية» يسارًا.
+  final bool mirrored;
 
   final int currentIndex;
   final ValueChanged<int> onTap;
@@ -48,6 +56,13 @@ class WaveNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final logical = [
+      for (var k = 0; k < WaveNav.tabs.length; k++)
+        (icon: WaveNav.tabs[k].icon, activeIcon: WaveNav.tabs[k].activeIcon, label: labels?[k] ?? WaveNav.tabs[k].label),
+    ];
+    final tabs = mirrored ? logical.reversed.toList() : logical;
+    final currentIndex = mirrored ? tabs.length - 1 - this.currentIndex : this.currentIndex;
+    final alertsVisual = mirrored ? tabs.length - 1 - 3 : 3;
     final reduceMotion =
         MediaQuery.maybeOf(context)?.disableAnimations ?? false;
     // الخط الكبير يزيد ارتفاع الشريط بقدر زيادة التسمية فيبقى القوس والأيقونة والتسمية متناسبة.
@@ -57,7 +72,9 @@ class WaveNav extends StatelessWidget {
           0.0,
           double.infinity,
         );
-    return SafeArea(
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(
           MizanSpacing.x4,
@@ -172,14 +189,14 @@ class WaveNav extends StatelessWidget {
                                   : tabs[i].icon,
                               label: tabs[i].label,
                               active: i == currentIndex,
-                              badgeCount: i == 3 ? unreadAlerts : 0,
+                              badgeCount: i == alertsVisual ? unreadAlerts : 0,
                               reduceMotion: reduceMotion,
                               compact: compact,
                               barH: barH,
                               tabWidth: tabWidth,
                               labelMaxWidth: activeLabelW,
                               extraGap: extraGap,
-                              onTap: () => onTap(i),
+                              onTap: () => onTap(mirrored ? tabs.length - 1 - i : i),
                             ),
                           ),
                       ],
@@ -191,7 +208,7 @@ class WaveNav extends StatelessWidget {
           ),
         ),
       ),
-    );
+    ));
   }
 }
 

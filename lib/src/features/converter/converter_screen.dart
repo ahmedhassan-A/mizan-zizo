@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/assets/catalog.dart';
+import '../../../l10n/app_localizations.dart';
 import '../../data/pricing_service.dart';
 import '../../data/settings.dart';
 import '../../pricing/models.dart';
@@ -50,10 +51,13 @@ class _ConverterScreenState extends ConsumerState<ConverterScreen> {
   bool _anyOutdated(PriceBoard b) =>
       [_from, _to].any((c) => c != kConverterEgp && b[c]?.stale == StaleLevel.outdated);
 
-  String _name(String c) => c == kConverterEgp ? 'جنيه مصري' : kAssets.firstWhere((a) => a.code == c).nameAr;
+  late AppStrings t;
+
+  String _name(String c) => c == kConverterEgp ? t.currencyEgp : kAssets.firstWhere((a) => a.code == c).nameAr;
 
   @override
   Widget build(BuildContext context) {
+    t = AppStrings.of(context);
     final p = context.palette;
     final format = ref.watch(formatProvider);
     final board = ref.watch(freshBoardProvider);
@@ -79,7 +83,7 @@ class _ConverterScreenState extends ConsumerState<ConverterScreen> {
         );
 
     return Scaffold(
-      appBar: AppBar(title: const Text('محوّل العملات')),
+      appBar: AppBar(title: Text(t.convTitle)),
       body: ListView(
         padding: const EdgeInsets.all(MizanSpacing.x4),
         children: [
@@ -89,15 +93,15 @@ class _ConverterScreenState extends ConsumerState<ConverterScreen> {
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')), LengthLimitingTextInputFormatter(18)],
             textDirection: TextDirection.ltr,
-            decoration: const InputDecoration(labelText: 'المبلغ'),
+            decoration: InputDecoration(labelText: t.convAmount),
             onChanged: (_) => setState(() {}),
           ),
           const SizedBox(height: MizanSpacing.x3),
           Row(children: [
-            picker('من', _from, (v) => setState(() => _from = v)),
+            picker(t.convFrom, _from, (v) => setState(() => _from = v)),
             IconButton(
               key: const Key('converter-swap'),
-              tooltip: 'اعكس العملتين',
+              tooltip: t.convSwap,
               icon: Icon(Icons.swap_horiz, color: p.gold),
               onPressed: () => setState(() {
                 final t = _from;
@@ -105,7 +109,7 @@ class _ConverterScreenState extends ConsumerState<ConverterScreen> {
                 _to = t;
               }),
             ),
-            picker('إلى', _to, (v) => setState(() => _to = v)),
+            picker(t.convTo, _to, (v) => setState(() => _to = v)),
           ]),
           const SizedBox(height: MizanSpacing.x4),
           Card(
@@ -114,14 +118,14 @@ class _ConverterScreenState extends ConsumerState<ConverterScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('النتيجة', style: TextStyle(color: p.muted, fontSize: MizanType.s14)),
+                  Text(t.convResult, style: TextStyle(color: p.muted, fontSize: MizanType.s14)),
                   const SizedBox(height: MizanSpacing.x2),
                   if (board.isLoading)
                     const SkeletonBox(height: 32)
                   else if (amount == null)
-                    Text('اكتب رقم صحيح', style: TextStyle(color: p.muted))
+                    Text(t.convEnterNumber, style: TextStyle(color: p.muted))
                   else if (out == null)
-                    Text('سعر العملة مش متاح دلوقتي', key: const Key('converter-unavailable'), style: TextStyle(color: p.muted))
+                    Text(t.convUnavailable, key: const Key('converter-unavailable'), style: TextStyle(color: p.muted))
                   else
                     Directionality(
                       textDirection: TextDirection.ltr,
@@ -133,7 +137,7 @@ class _ConverterScreenState extends ConsumerState<ConverterScreen> {
                     ),
                   if (b != null && _anyOutdated(b)) ...[
                     const SizedBox(height: MizanSpacing.x2),
-                    Text('سعر الصرف قديم، النتيجة تقريبية وممكن تكون اختلفت.',
+                    Text(t.convStale,
                         key: const Key('converter-stale'), style: TextStyle(color: p.warn, fontSize: MizanType.s12)),
                   ],
                   if (b != null) ...[
@@ -146,7 +150,7 @@ class _ConverterScreenState extends ConsumerState<ConverterScreen> {
           ),
           const SizedBox(height: MizanSpacing.x3),
           Text(
-            'التحويل بسعر الصرف المرجعي المعروض في تبويب الأسعار، مش سعر شراء أو بيع الصرافة أو البنك. السعر الفعلي عند التنفيذ بيختلف.',
+            t.convNote,
             style: TextStyle(color: p.faint, fontSize: MizanType.s12),
           ),
         ],
