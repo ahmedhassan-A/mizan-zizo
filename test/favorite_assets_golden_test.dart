@@ -27,7 +27,10 @@ Future<void> _fonts() async {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   SharedPreferences.setMockInitialValues(<String, Object>{});
-  setUp(() async => _fonts());
+  setUp(() async {
+    SharedPreferences.setMockInitialValues(<String, Object>{}); // كل اختبار يبدأ من الافتراضي (الحالة السابقة كانت بتتسرب)
+    await _fonts();
+  });
   for (final s in [1.0, 2.0]) {
     final tag = s == 1.0 ? 'x1' : 'x2';
     testWidgets('favorites panel $tag', (t) async {
@@ -48,7 +51,8 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.byKey(const Key('fav-GOLD_21'))); // اختيار حقيقي يتغير شكله
       await t.pumpAndSettle();
-      expect(find.byKey(const Key('fav-GOLD_21')), findsOneWidget);
+      expect(t.widget<FilterChip>(find.byKey(const Key('fav-GOLD_21'))).selected, isTrue);
+      expect(t.widget<FilterChip>(find.byKey(const Key('fav-GOLD_14'))).selected, isFalse);
       await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/favorites_$tag.png'));
     });
   }
