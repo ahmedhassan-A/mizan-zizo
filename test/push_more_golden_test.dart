@@ -72,9 +72,11 @@ class _G implements PushGateway {
 
 class _S implements PushTokenStore {
   @override
-  Future<void> save(String t) async {}
+  Future<void> register(String t, String secret) async {}
   @override
-  Future<void> remove(String t) async {}
+  Future<void> release(String secret) async {}
+  @override
+  Future<void> touch(String t, String secret) async {}
 }
 
 void main() {

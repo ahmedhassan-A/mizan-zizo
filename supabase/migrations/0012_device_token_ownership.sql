@@ -1,3 +1,4 @@
+-- SUPERSEDED by 0013 (the anon unregister-by-token here allowed a two-call takeover of a known token).
 -- APPLIED to the dev project (Nov 24 18:38). Supersedes 0011 takeover behaviour; see below.
 -- A token string alone must not move a row between accounts: registering a token that another account owns now FAILS.
 -- The client rotates the FCM token (delete + get) before registering, so a legitimate new login on the same device gets a fresh token.

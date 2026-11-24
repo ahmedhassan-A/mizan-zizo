@@ -35,7 +35,10 @@ Future<void> main() async {
   final history = LocalPriceHistory.openAt(p.join(dir.path, 'mizan_prices.db'));
   if (supabaseConfigured) {
     // تنظيف توكن إشعارات متبقٍ من خروج سابق فشل فيه الحذف (لا يحتاج جلسة).
-    unawaited(retryPendingPushCleanup(SupabasePushTokenStore(Supabase.instance.client)));
+    final pushStore = SupabasePushTokenStore(Supabase.instance.client);
+    unawaited(retryPendingPushCleanup(pushStore).then((_) {
+      if (Supabase.instance.client.auth.currentSession != null) return pushHeartbeat(FirebasePushGateway(), pushStore);
+    }));
   }
   runApp(ProviderScope(
     overrides: [

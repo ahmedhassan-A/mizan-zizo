@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:math';
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -25,8 +27,29 @@ abstract class PushGateway {
 
 /// مخزن توكنات الأجهزة على الخادم (جدول device_tokens، الهجرة 0010): صفوف المستخدم نفسه فقط.
 abstract class PushTokenStore {
-  Future<void> save(String token);
-  Future<void> remove(String token);
+  /// يسجّل التوكن باسم المستخدم الحالي مع سر الجهاز. يفشل لو التوكن لحساب أو جهاز آخر. ويحرّر صفوف هذا الجهاز لحسابات أخرى.
+  Future<void> register(String token, String secret);
+
+  /// يحذف كل صفوف هذا الجهاز بسرّه (بلا جلسة). نص التوكن وحده لا يكفي لحذف شيء.
+  Future<void> release(String secret);
+
+  /// نبض: المالك الداخل يجدد last_seen_at. المرسل يتجاهل الصفوف الأقدم من حد الطزاجة.
+  Future<void> touch(String token, String secret);
+}
+
+const _kDeviceSecret = 'push.deviceSecret';
+
+/// سر عشوائي لكل تثبيت (32 بايت). يُخزَّن محليًا ويُرسَل للخادم مرة مع التسجيل؛ الخادم يحفظ بصمته فقط.
+/// ملاحظة: التخزين SharedPreferences (مساحة التطبيق الخاصة) لا Keystore.
+Future<String> deviceSecret() async {
+  final prefs = await SharedPreferences.getInstance();
+  var v = prefs.getString(_kDeviceSecret);
+  if (v == null || v.length < 32) {
+    final r = Random.secure();
+    v = base64Url.encode(List<int>.generate(32, (_) => r.nextInt(256)));
+    await prefs.setString(_kDeviceSecret, v);
+  }
+  return v;
 }
 
 class FirebasePushGateway implements PushGateway {
@@ -70,13 +93,18 @@ class SupabasePushTokenStore implements PushTokenStore {
   SupabasePushTokenStore(this._c);
   final SupabaseClient _c;
   @override
-  Future<void> save(String token) async {
-    await _c.rpc('register_device_token', params: {'p_token': token, 'p_platform': 'android'});
+  Future<void> register(String token, String secret) async {
+    await _c.rpc('register_device_token', params: {'p_token': token, 'p_secret': secret, 'p_platform': 'android'});
   }
 
   @override
-  Future<void> remove(String token) async {
-    await _c.rpc('unregister_device_token', params: {'p_token': token});
+  Future<void> release(String secret) async {
+    await _c.rpc('release_device', params: {'p_secret': secret});
+  }
+
+  @override
+  Future<void> touch(String token, String secret) async {
+    await _c.rpc('touch_device_token', params: {'p_token': token, 'p_secret': secret});
   }
 }
 
@@ -132,7 +160,7 @@ class PushController extends Notifier<PushState> {
         state = const PushState(phase: PushPhase.failed);
         return;
       }
-      await store.save(t);
+      await store.register(t, await deviceSecret());
       state = const PushState(phase: PushPhase.registered);
     } catch (_) {
       state = const PushState(phase: PushPhase.failed);
@@ -146,32 +174,38 @@ final pushControllerProvider = NotifierProvider<PushController, PushState>(PushC
 /// فلا تصل إشعارات الحساب السابق لمن يدخل بعده على نفس الجهاز. أفضل جهد: الفشل لا يمنع الخروج.
 const _kPendingCleanup = 'push.pendingCleanup';
 
-/// يعيد محاولة حذف توكن تُرك من خروج فشل فيه الحذف. حذف التوكن لا يحتاج جلسة (من يحمل النص يحذف صفه).
+/// يعيد محاولة تحرير صفوف هذا الجهاز من خروج فشل فيه التحرير. لا يحتاج جلسة: يكفي سر الجهاز.
 Future<void> retryPendingPushCleanup(PushTokenStore store) async {
   try {
     final prefs = await SharedPreferences.getInstance();
-    final t = prefs.getString(_kPendingCleanup);
-    if (t == null || t.isEmpty) return;
-    await store.remove(t);
+    if (prefs.getBool(_kPendingCleanup) != true) return;
+    await store.release(await deviceSecret());
     await prefs.remove(_kPendingCleanup);
   } catch (_) {}
 }
 
-/// عند الخروج: نسجّل التوكن كـ"قيد التنظيف"، نحذف صفه من الخادم، نبطله عند FCM، ثم نمسح العلامة.
-/// لو فشل الحذف تبقى العلامة وتُعاد المحاولة عند بدء التطبيق التالي وقبل أي تسجيل جديد (بلا جلسة).
-/// الإبطال عند FCM يقطع التوصيل حتى لو فشل الخادم. أفضل جهد: الفشل لا يمنع الخروج.
+/// نبض عند فتح التطبيق وهو داخل: يجدد last_seen_at لصف هذا الجهاز فقط إن كان الإذن ممنوحًا. أفضل جهد.
+Future<void> pushHeartbeat(PushGateway g, PushTokenStore store) async {
+  try {
+    if (await g.permission() != PushPermission.granted) return;
+    final t = await g.token();
+    if (t == null || t.isEmpty) return;
+    await store.touch(t, await deviceSecret());
+  } catch (_) {}
+}
+
+/// عند الخروج: علامة "قيد التنظيف"، تحرير صفوف الجهاز على الخادم بسرّه، إبطال التوكن عند FCM، ثم مسح العلامة.
+/// لو فشل التحرير تبقى العلامة وتُعاد المحاولة عند بدء التطبيق وقبل أي تسجيل جديد. التسجيل الجديد نفسه
+/// يحرّر على الخادم صفوف هذا الجهاز لحسابات أخرى. نص التوكن وحده لا يحذف ولا ينقل شيئًا.
+/// أفضل جهد: الفشل لا يمنع الخروج.
 final pushUnregisterProvider = Provider<Future<void> Function()>((ref) {
   return () async {
     final g = ref.read(pushGatewayProvider);
     final store = ref.read(pushTokenStoreProvider);
     if (g == null) return;
-    String? t;
-    try {
-      t = await g.token();
-    } catch (_) {}
-    if (t != null && t.isNotEmpty && store != null) {
+    if (store != null) {
       try {
-        (await SharedPreferences.getInstance()).setString(_kPendingCleanup, t);
+        (await SharedPreferences.getInstance()).setBool(_kPendingCleanup, true);
       } catch (_) {}
       await retryPendingPushCleanup(store);
     }

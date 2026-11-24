@@ -33,13 +33,15 @@ class _S implements PushTokenStore {
   final bool fail;
   final saved = <String>[];
   @override
-  Future<void> save(String t) async {
+  Future<void> register(String t, String secret) async {
     if (fail) throw Exception('net');
     saved.add(t);
   }
 
   @override
-  Future<void> remove(String t) async {}
+  Future<void> release(String secret) async {}
+  @override
+  Future<void> touch(String t, String secret) async {}
 }
 
 Future<(PushPhase, _G, _S)> _run(_G g, _S s, {bool signedIn = true, bool noStore = false}) async {

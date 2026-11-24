@@ -49,12 +49,15 @@ class _S implements PushTokenStore {
   final List<String> order;
   final bool failRemove;
   @override
-  Future<void> save(String t) async {}
+  Future<void> register(String t, String secret) async {}
   @override
-  Future<void> remove(String t) async {
-    order.add('remove:$t');
+  Future<void> release(String secret) async {
+    order.add('release');
     if (failRemove) throw Exception('net');
   }
+
+  @override
+  Future<void> touch(String t, String secret) async {}
 }
 
 ProviderContainer _c(_Auth a, _G g, _S s) => ProviderContainer(overrides: [
@@ -72,7 +75,7 @@ void main() {
     addTearDown(c.dispose);
     c.read(authProvider);
     await c.read(authProvider.notifier).signOut();
-    expect(a.order, ['remove:device-token-0123456789', 'revoke', 'signOut']);
+    expect(a.order, ['release', 'revoke', 'signOut']);
     expect(c.read(authProvider).isGuest, true);
   });
 
@@ -82,7 +85,7 @@ void main() {
     addTearDown(c.dispose);
     c.read(authProvider);
     await c.read(authProvider.notifier).signOut();
-    expect(a.order, ['remove:device-token-0123456789', 'revoke', 'signOut']);
+    expect(a.order, ['release', 'revoke', 'signOut']);
   });
 
   test('فشل الإبطال لا يمنع الخروج', () async {
@@ -112,11 +115,19 @@ void main() {
     c.read(authProvider);
     await c.read(authProvider.notifier).signOut();
     final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getString('push.pendingCleanup'), 'device-token-0123456789');
+    expect(prefs.getBool('push.pendingCleanup'), true);
     final later = <String>[];
     await retryPendingPushCleanup(_S(later));
-    expect(later, ['remove:device-token-0123456789']);
-    expect(prefs.getString('push.pendingCleanup'), isNull);
+    expect(later, ['release']);
+    expect(prefs.getBool('push.pendingCleanup'), isNull);
+  });
+
+  test('سر الجهاز: عشوائي، ثابت بين الاستدعاءات، 32+ حرفًا، ولا يتكرر بين تثبيتين', () async {
+    final s1 = await deviceSecret();
+    expect(s1.length >= 32, true);
+    expect(await deviceSecret(), s1);
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    expect(await deviceSecret(), isNot(s1));
   });
 
   test('التسجيل يدوّر التوكن أولًا (إبطال ثم جلب) ولا يعيد توكنًا قديمًا', () async {
