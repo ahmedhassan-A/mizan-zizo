@@ -29,6 +29,7 @@ void main() {
     await tester.pumpWidget(ProviderScope(
       overrides: [priceBoardProvider.overrideWith((ref) => c.future)],
       child: MaterialApp(
+      debugShowCheckedModeBanner: false,
         theme: MizanTheme.dark(),
         home: Directionality(textDirection: TextDirection.rtl, child: const PricesScreen()),
       ),
@@ -44,6 +45,7 @@ void main() {
   Widget host(Widget child, List<Override> overrides) => ProviderScope(
         overrides: overrides,
         child: MaterialApp(
+      debugShowCheckedModeBanner: false,
           theme: MizanTheme.dark(),
           home: Directionality(textDirection: TextDirection.rtl, child: Scaffold(body: child)),
         ),

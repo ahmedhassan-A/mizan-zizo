@@ -23,6 +23,21 @@ class SpotUnavailable implements Exception {
 
 typedef HttpGetText = Future<String> Function(Uri uri);
 
+/// سقف حجم رد مصدر الأسعار (رد JSON الطبيعي أصغر بكثير). أي رد أكبر يُرفض ولا يُحمَّل كاملاً في الذاكرة.
+const int kMaxPriceResponseBytes = 512 * 1024;
+
+/// يقرأ الجسم كنص مع سقف بايتات؛ يقطع القراءة فوراً عند تجاوزه (لا يعتمد على Content-Length).
+Future<String> readCappedText(Stream<List<int>> body, int maxBytes) async {
+  final bytes = BytesBuilder(copy: false);
+  await for (final chunk in body) {
+    bytes.add(chunk);
+    if (bytes.length > maxBytes) {
+      throw const SpotUnavailable('رد كبير بشكل غير طبيعي');
+    }
+  }
+  return utf8.decode(bytes.takeBytes());
+}
+
 /// جلب HTTP بسيط بمهلة؛ أي حالة غير 200 تُرفض.
 Future<String> defaultHttpGetText(Uri uri) async {
   final client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
@@ -45,7 +60,11 @@ Future<String> defaultHttpGetText(Uri uri) async {
       }
       throw SpotUnavailable('HTTP ${res.statusCode} من ${uri.host}', retryAfter: wait);
     }
-    return await res.transform(utf8.decoder).join().timeout(const Duration(seconds: 10));
+    if (res.contentLength > kMaxPriceResponseBytes) {
+      await res.drain<void>();
+      throw SpotUnavailable('رد كبير بشكل غير طبيعي من ${uri.host}');
+    }
+    return await readCappedText(res, kMaxPriceResponseBytes).timeout(const Duration(seconds: 10));
   } on SpotUnavailable {
     rethrow;
   } catch (e) {

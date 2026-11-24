@@ -23,6 +23,7 @@ Future<void> _loadArabicFonts() async {
 
 Widget _wrap(Widget child, {bool disableAnimations = false}) {
   return MaterialApp(
+      debugShowCheckedModeBanner: false,
     theme: MizanTheme.dark(),
     locale: const Locale('ar'),
     localizationsDelegates: GlobalMaterialLocalizations.delegates,

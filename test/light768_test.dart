@@ -61,6 +61,7 @@ Future<void> _pump(WidgetTester tester, Widget screen, List<Override> overrides,
   await tester.pumpWidget(ProviderScope(
     overrides: [authProvider.overrideWith(_SignedIn.new), spotProviderProvider.overrideWithValue(MockProvider()), ...overrides],
     child: MaterialApp(
+      debugShowCheckedModeBanner: false,
       theme: light ? MizanTheme.light() : MizanTheme.dark(),
       locale: const Locale('ar'),
       localizationsDelegates: GlobalMaterialLocalizations.delegates,

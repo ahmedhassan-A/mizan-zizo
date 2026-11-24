@@ -58,6 +58,7 @@ void main() {
         spotProviderProvider.overrideWithValue(MockProvider()),
       ],
       child: MaterialApp(
+      debugShowCheckedModeBanner: false,
         theme: MizanTheme.dark(),
         locale: const Locale('ar'),
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
@@ -131,6 +132,7 @@ void main() {
         alertsDbProvider.overrideWith((ref) async => db),
       ],
       child: MaterialApp(
+      debugShowCheckedModeBanner: false,
         theme: MizanTheme.dark(),
         locale: const Locale('ar'),
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
@@ -193,6 +195,7 @@ void main() {
         alertsDbProvider.overrideWith((ref) async => db),
       ],
       child: MaterialApp(
+      debugShowCheckedModeBanner: false,
         theme: MizanTheme.dark(),
         locale: const Locale('ar'),
         localizationsDelegates: GlobalMaterialLocalizations.delegates,

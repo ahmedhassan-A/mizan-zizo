@@ -40,6 +40,7 @@ Widget _app(PortfolioDb db) => ProviderScope(
         spotProviderProvider.overrideWithValue(MockProvider()),
       ],
       child: MaterialApp(
+      debugShowCheckedModeBanner: false,
         theme: MizanTheme.dark(),
         locale: const Locale('ar'),
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
@@ -157,6 +158,7 @@ void main() {
         spotProviderProvider.overrideWithValue(MockProvider()),
       ],
       child: MaterialApp(
+      debugShowCheckedModeBanner: false,
         theme: MizanTheme.dark(),
         locale: const Locale('ar'),
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
@@ -200,6 +202,7 @@ void main() {
         spotProviderProvider.overrideWithValue(_GlobalProvider()),
       ],
       child: MaterialApp(
+      debugShowCheckedModeBanner: false,
         theme: MizanTheme.dark(),
         locale: const Locale('ar'),
         localizationsDelegates: GlobalMaterialLocalizations.delegates,

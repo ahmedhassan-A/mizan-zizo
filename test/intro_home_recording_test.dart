@@ -67,6 +67,7 @@ void main() {
       ProviderScope(
         overrides: [spotProviderProvider.overrideWithValue(MockProvider())],
         child: MaterialApp(
+      debugShowCheckedModeBanner: false,
           theme: MizanTheme.dark(),
           locale: const Locale('ar'),
           localizationsDelegates: GlobalMaterialLocalizations.delegates,

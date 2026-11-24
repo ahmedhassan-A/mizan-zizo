@@ -63,6 +63,7 @@ void main() {
     await tester.pumpWidget(ProviderScope(
       overrides: [lockProvider.overrideWith(_Locked.new)],
       child: MaterialApp(
+      debugShowCheckedModeBanner: false,
         theme: MizanTheme.dark(),
         locale: const Locale('ar'),
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
@@ -88,6 +89,7 @@ void main() {
         settingsProvider.overrideWith(SettingsController.new),
       ],
       child: MaterialApp(
+      debugShowCheckedModeBanner: false,
         theme: MizanTheme.dark(),
         locale: const Locale('ar'),
         localizationsDelegates: GlobalMaterialLocalizations.delegates,

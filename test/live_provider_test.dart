@@ -136,4 +136,19 @@ void main() {
     SharedPreferences.setMockInitialValues({'prices.lastSpot.v1': '{"stamp":"demo","xau":"1"}'});
     expect(await PrefsSpotCache().load(), isNull);
   });
+
+  test('readCappedText: body at the cap passes, over the cap is rejected without reading on', () async {
+    final ok = await readCappedText(Stream.fromIterable([List.filled(1000, 65)]), 1000);
+    expect(ok.length, 1000);
+    var pulled = 0;
+    Stream<List<int>> endless() async* {
+      while (true) {
+        pulled++;
+        yield List.filled(1024, 65);
+      }
+    }
+
+    await expectLater(readCappedText(endless(), 4096), throwsA(isA<SpotUnavailable>()));
+    expect(pulled, lessThan(10));
+  });
 }

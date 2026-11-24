@@ -57,6 +57,7 @@ Future<void> _pumpAt768(WidgetTester tester, Widget screen, List<Override> overr
   await tester.pumpWidget(ProviderScope(
     overrides: [authProvider.overrideWith(_SignedIn.new), spotProviderProvider.overrideWithValue(MockProvider()), ...overrides],
     child: MaterialApp(
+      debugShowCheckedModeBanner: false,
       theme: MizanTheme.dark(),
       locale: const Locale('ar'),
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
@@ -110,6 +111,7 @@ void main() {
       tester.view.physicalSize = Size(w * 2, 2000);
       tester.view.devicePixelRatio = 2.0;
       await tester.pumpWidget(MaterialApp(
+      debugShowCheckedModeBanner: false,
         theme: MizanTheme.dark(),
         home: const ContentWidth(child: SizedBox.expand(key: Key('inner'))),
       ));
@@ -153,6 +155,7 @@ void main() {
     await tester.pumpWidget(ProviderScope(
       overrides: [authProvider.overrideWith(_SignedIn.new), spotProviderProvider.overrideWithValue(MockProvider()), ...overrides],
       child: MaterialApp(
+      debugShowCheckedModeBanner: false,
         theme: MizanTheme.dark(),
         locale: const Locale('ar'),
         localizationsDelegates: GlobalMaterialLocalizations.delegates,

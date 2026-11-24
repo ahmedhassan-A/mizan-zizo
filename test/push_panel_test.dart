@@ -83,7 +83,8 @@ void main() {
 
   testWidgets('بدون بوابة: لا شيء يظهر', (t) async {
     await t.pumpWidget(ProviderScope(
-      child: MaterialApp(theme: MizanTheme.dark(), home: const Scaffold(body: PushPanel())),
+      child: MaterialApp(
+      debugShowCheckedModeBanner: false,theme: MizanTheme.dark(), home: const Scaffold(body: PushPanel())),
     ));
     expect(find.byKey(const Key('push-enable')), findsNothing);
   });

@@ -46,6 +46,7 @@ Widget _wrap(Widget child) {
       ),
     ],
     child: MaterialApp(
+      debugShowCheckedModeBanner: false,
       theme: MizanTheme.dark(),
       locale: const Locale('ar'),
       localizationsDelegates: GlobalMaterialLocalizations.delegates,

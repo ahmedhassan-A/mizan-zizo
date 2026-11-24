@@ -65,6 +65,7 @@ Future<void> _show(WidgetTester tester, _Gw gw, Size px, double dpr, double scal
   await tester.pumpWidget(ProviderScope(
     overrides: [authGatewayProvider.overrideWithValue(gw)],
     child: MaterialApp.router(
+      debugShowCheckedModeBanner: false,
       theme: MizanTheme.dark(),
       builder: (c, child) => MediaQuery(
           data: MediaQuery.of(c).copyWith(textScaler: TextScaler.linear(scale)), child: child!),
