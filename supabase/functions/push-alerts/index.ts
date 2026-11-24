@@ -1,0 +1,148 @@
+// Push sender (FCM HTTP v1). NOT DEPLOYED, NOT RUN: needs the FCM service identity (Supabase function secret FCM_SERVICE_ACCOUNT)
+// and PUSH_CRON_SECRET. Secrets live only in Supabase function secrets, never in the app or repo.
+// Modes:
+//   {mode:"challenge", token}  user JWT required. Issues a 10-min nonce for the caller's OWN unconfirmed device row and sends it via FCM.
+//   {mode:"evaluate"}          header x-push-secret required (cron). Evaluates server-supported threshold rules and sends data-only alerts
+//                              to confirmed, fresh devices of the rule owner only. changePct rules are on-device only.
+import { createClient } from "npm:@supabase/supabase-js@2";
+import { parse } from "./decimal.ts";
+import type { Dec } from "./decimal.ts";
+import type { Spot } from "./derive.ts";
+import { evaluateRule } from "./evaluate.ts";
+import type { Rule } from "./evaluate.ts";
+import { alertMessage, confirmMessage, eligibleDevices, isUnregistered } from "./recipients.ts";
+
+const sb = () => createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { "content-type": "application/json" } });
+
+function safeEq(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+
+// ---- FCM auth (service account JWT -> access token, cached per isolate)
+let cached: { tok: string; exp: number } | null = null;
+const b64u = (u: Uint8Array) => btoa(String.fromCharCode(...u)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+async function fcmAccess(sa: { client_email: string; private_key: string }): Promise<string> {
+  if (cached && cached.exp > Date.now() + 60000) return cached.tok;
+  const enc = new TextEncoder();
+  const now = Math.floor(Date.now() / 1000);
+  const head = b64u(enc.encode(JSON.stringify({ alg: "RS256", typ: "JWT" })));
+  const claim = b64u(enc.encode(JSON.stringify({
+    iss: sa.client_email, scope: "https://www.googleapis.com/auth/firebase.messaging",
+    aud: "https://oauth2.googleapis.com/token", iat: now, exp: now + 3600,
+  })));
+  const pem = sa.private_key.replace(/-----[^-]+-----/g, "").replace(/\s+/g, "");
+  const key = await crypto.subtle.importKey("pkcs8", Uint8Array.from(atob(pem), (c) => c.charCodeAt(0)),
+    { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]);
+  const sig = new Uint8Array(await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, enc.encode(`${head}.${claim}`)));
+  const r = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: `${head}.${claim}.${b64u(sig)}` }),
+  });
+  if (!r.ok) throw new Error("fcm_auth");
+  const j = await r.json();
+  cached = { tok: j.access_token, exp: Date.now() + (j.expires_in ?? 3000) * 1000 };
+  return cached.tok;
+}
+
+async function fcmSend(message: unknown): Promise<{ ok: boolean; unregistered: boolean; status: number }> {
+  const raw = Deno.env.get("FCM_SERVICE_ACCOUNT");
+  const project = Deno.env.get("FCM_PROJECT_ID") ?? "mizan-515708";
+  if (!raw) throw new Error("missing_fcm_secret");
+  const tok = await fcmAccess(JSON.parse(raw));
+  const r = await fetch(`https://fcm.googleapis.com/v1/projects/${project}/messages:send`, {
+    method: "POST", headers: { authorization: `Bearer ${tok}`, "content-type": "application/json" },
+    body: JSON.stringify({ message }),
+  });
+  const body = r.ok ? "" : await r.text();
+  return { ok: r.ok, unregistered: !r.ok && isUnregistered(r.status, body), status: r.status };
+}
+
+// ---- spot (same sources and staleness limits as the app)
+async function getSpot(): Promise<Spot | null> {
+  const [x, g, fx] = await Promise.all([
+    fetch("https://api.gold-api.com/price/XAU"), fetch("https://api.gold-api.com/price/XAG"),
+    fetch("https://api.frankfurter.dev/v2/rates?base=USD&quotes=EGP,EUR,SAR,GBP,AED,KWD"),
+  ]);
+  if (!x.ok || !g.ok || !fx.ok) return null;
+  const [xj, gj, fj] = [await x.json(), await g.json(), await fx.json()];
+  const at = Math.min(Date.parse(xj.updatedAt), Date.parse(gj.updatedAt));
+  if (!Number.isFinite(at) || Date.now() - at > 6 * 3600_000) return null;
+  const per: Record<string, Dec> = {};
+  let usdEgp: Dec | null = null;
+  let oldestFx = Infinity;
+  for (const r of fj as { quote: string; rate: number; date: string }[]) {
+    oldestFx = Math.min(oldestFx, Date.parse(r.date));
+    if (r.quote === "EGP") usdEgp = parse(String(r.rate));
+    else per[r.quote] = parse(String(r.rate));
+  }
+  if (!usdEgp || Date.now() - oldestFx > 5 * 86400_000) return null;
+  return { xauUsd: parse(String(xj.price)), xagUsd: parse(String(gj.price)), usdEgp, fxPerUsd: per, capturedAtMs: at };
+}
+
+async function challenge(req: Request, body: { token?: string }) {
+  const jwt = (req.headers.get("authorization") ?? "").replace(/^Bearer /i, "");
+  const c = sb();
+  const u = await c.auth.getUser(jwt);
+  if (u.error || !u.data.user || u.data.user.is_anonymous) return json({ ok: false }, 401);
+  const token = body.token ?? "";
+  const row = await c.from("device_tokens").select("token,user_id,confirmed_at,challenge_expires_at").eq("token", token).maybeSingle();
+  // Same answer for "not yours" and "missing": no oracle for other users' tokens.
+  if (!row.data || row.data.user_id !== u.data.user.id || row.data.confirmed_at) return json({ ok: false }, 404);
+  // Rate limit: one challenge per minute per device (nonce lives 10 min).
+  if (row.data.challenge_expires_at && Date.parse(row.data.challenge_expires_at) - Date.now() > 9 * 60000) return json({ ok: false, error: "rate" }, 429);
+  const n = await c.rpc("device_issue_challenge", { p_token: token });
+  if (n.error || !n.data) return json({ ok: false }, 404);
+  const r = await fcmSend(confirmMessage(token, u.data.user.id, n.data as string));
+  if (r.unregistered) await c.from("device_tokens").delete().eq("token", token);
+  return json({ ok: r.ok });
+}
+
+async function evaluate() {
+  const c = sb();
+  const spot = await getSpot();
+  if (!spot) return json({ ok: true, skipped: "no_fresh_spot" });
+  const rules = await c.from("alerts").select("id,owner_id,asset_code,kind,direction,threshold_egp,basis,cooldown_min,active,last_triggered_at")
+    .eq("active", true).eq("kind", "threshold").limit(1000);
+  if (rules.error) return json({ ok: false, error: "db_read" }, 500);
+  const now = Date.now();
+  let fired = 0, sent = 0, dropped = 0;
+  for (const r of rules.data as Rule[]) {
+    const thr = r.threshold_egp === null ? null : parse(String(r.threshold_egp));
+    if (!evaluateRule(r, spot, now, thr).fire) continue;
+    const devs = await c.from("device_tokens").select("token,user_id,confirmed_at,last_seen_at").eq("user_id", r.owner_id);
+    const ok = eligibleDevices(devs.data ?? [], r.owner_id, now);
+    if (ok.length === 0) continue; // nothing deliverable: do not burn the cooldown
+    // Atomic claim so overlapping runs cannot double-notify.
+    const cutoff = new Date(now - r.cooldown_min * 60000).toISOString();
+    const claim = await c.from("alerts").update({ last_triggered_at: new Date(now).toISOString() })
+      .eq("id", r.id).eq("owner_id", r.owner_id).or(`last_triggered_at.is.null,last_triggered_at.lte.${cutoff}`).select("id");
+    if (claim.error || !claim.data?.length) continue;
+    fired++;
+    for (const d of ok) {
+      const s = await fcmSend(alertMessage(d.token, r.owner_id, r.id, r.asset_code));
+      if (s.ok) sent++;
+      else if (s.unregistered) { await c.from("device_tokens").delete().eq("token", d.token); dropped++; }
+    }
+  }
+  await c.rpc("device_purge_stale");
+  return json({ ok: true, fired, sent, dropped });
+}
+
+Deno.serve(async (req) => {
+  if (req.method !== "POST") return json({ ok: false }, 405);
+  let body: { mode?: string; token?: string } = {};
+  try { body = await req.json(); } catch { /* empty */ }
+  try {
+    if (body.mode === "challenge") return await challenge(req, body);
+    if (body.mode === "evaluate") {
+      const want = Deno.env.get("PUSH_CRON_SECRET") ?? "";
+      if (!want || !safeEq(req.headers.get("x-push-secret") ?? "", want)) return json({ ok: false }, 401);
+      return await evaluate();
+    }
+  } catch (_) { return json({ ok: false, error: "internal" }, 500); }
+  return json({ ok: false }, 400);
+});
