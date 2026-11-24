@@ -101,6 +101,8 @@ class _ConverterScreenState extends ConsumerState<ConverterScreen> {
             textDirection: TextDirection.ltr,
             decoration: InputDecoration(
               labelText: t.convAmount,
+              helperText: tr('الكسر بنقطة (1.5)، والفاصلة للآلاف فقط (1,500 = ألف وخمسمائة)', 'Decimals with a dot (1.5); a comma only for thousands (1,500 = one thousand five hundred)'),
+              helperMaxLines: 2,
               errorText: switch (parsed.kind) {
                 AmountParseKind.ambiguous => tr('الفاصلة ملتبسة: اكتب الكسر بنقطة (1.5) من غير فواصل آلاف', 'Ambiguous comma: write decimals with a dot (1.5) and no thousands separators'),
                 AmountParseKind.invalid => tr('اكتب رقمًا صحيحًا', 'Enter a valid number'),

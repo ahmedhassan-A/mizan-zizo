@@ -17,15 +17,15 @@ import '../../theme/tokens.dart';
 import '../widgets/mizan_widgets.dart';
 import '../zakat/zakat_share.dart' show captureCardPng;
 
-const kPriceShareDisclaimer = 'تقديري وللاسترشاد. مش سعر محل بعينه.';
+String get kPriceShareDisclaimer => tr('تقديري وللاسترشاد. مش سعر محل بعينه.', 'Estimate for guidance. Not any specific shop price.');
 
 /// سطر المصدر المكتوب على البطاقة نفسها حتى لا تُقرأ كعرض صائغ حين تنفصل عن التطبيق.
 String priceShareProvenance(SourceStamp s, {bool currency = false}) => currency && s != SourceStamp.demo
-    ? 'سعر صرف مرجعي، مش سعر بنك ولا مكتب صرافة بعينه.'
+    ? tr('سعر صرف مرجعي، مش سعر بنك ولا مكتب صرافة بعينه.', 'Reference exchange rate, not the rate of any specific bank or exchange office.')
     : switch (s) {
-      SourceStamp.global => 'محسوب من السعر العالمي × سعر الدولار، مش عرض صائغ ولا سعر عملية فعلية.',
-      SourceStamp.local => 'سعر سوق محلي تقديري، مش مرخص رسميًّا ومش عرض صائغ بعينه.',
-      SourceStamp.demo => 'بيانات تجريبية، مش أسعار حقيقية.',
+      SourceStamp.global => tr('محسوب من السعر العالمي × سعر الدولار، مش عرض صائغ ولا سعر عملية فعلية.', 'Calculated from the global price x the dollar rate. Not a jeweler offer or an actual transaction price.'),
+      SourceStamp.local => tr('سعر سوق محلي تقديري، مش مرخص رسميًّا ومش عرض صائغ بعينه.', 'Estimated local market price. Not officially licensed and not a specific jeweler offer.'),
+      SourceStamp.demo => tr('بيانات تجريبية، مش أسعار حقيقية.', 'Demo data, not real prices.'),
     };
 
 /// الرقم الكبير: «لو هتبيع كسر» للمعادن، وإلا السعر الخام (العملات). null = لا شيء يُشارَك.
@@ -47,13 +47,13 @@ List<String> priceShareLines(AssetQuote q, MizanFormat format, DateTime date, {S
       '${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
   return [
     if (hide)
-      'السعر قديم ومش محدّث، فمفيش رقم معروض'
+      tr('السعر قديم ومش محدّث، فمفيش رقم معروض', 'The price is old and not updated, so no number is shown')
     else if (q.sellEgp != null && q.buyEgp != null) ...[
-      'لو هتبيع كسر (تقدير): ${format.egp(q.sellEgp!)}',
-      'لو هتشتري (تقدير): ${format.egp(q.buyEgp!)}',
+      tr('لو هتبيع كسر (تقدير): ${format.egp(q.sellEgp!)}', 'If you sell scrap (estimate): ${format.egp(q.sellEgp!)}'),
+      tr('لو هتشتري (تقدير): ${format.egp(q.buyEgp!)}', 'If you buy (estimate): ${format.egp(q.buyEgp!)}'),
     ] else if (priceShareHeadline(q) != null)
-      'السعر: ${format.egp(priceShareHeadline(q)!, decimals: q.asset.displayDecimals)}',
-    'آخر تحديث: $d',
+      tr('السعر: ${format.egp(priceShareHeadline(q)!, decimals: q.asset.displayDecimals)}', 'Price: ${format.egp(priceShareHeadline(q)!, decimals: q.asset.displayDecimals)}'),
+    tr('آخر تحديث: $d', 'Last update: $d'),
   ];
 }
 
@@ -95,7 +95,7 @@ class PriceShareCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(children: [
-                    Text('ميزان',
+                    Text(tr('ميزان', 'Mizan'),
                         style: TextStyle(color: p.gold, fontSize: MizanType.s16, fontWeight: FontWeight.w600)),
                     const Spacer(),
                     const EstimatedTag(),

@@ -1,4 +1,5 @@
 import 'package:decimal/decimal.dart';
+import '../../core/ui_lang.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -90,7 +91,7 @@ class _WeeklySummaryCardState extends ConsumerState<WeeklySummaryCard> {
                   Icon(Icons.calendar_view_week_outlined, size: 20, color: p.gold),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: Text('ملخص أسبوعك',
+                    child: Text(tr('ملخص أسبوعك', 'Your week summary'),
                         style: TextStyle(
                             color: p.text, fontSize: MizanType.s14, fontWeight: FontWeight.w600)),
                   ),
@@ -101,7 +102,7 @@ class _WeeklySummaryCardState extends ConsumerState<WeeklySummaryCard> {
                       color: delta >= Decimal.zero ? p.up : p.down,
                     ),
                   IconButton(
-                    tooltip: 'اخفِ ملخص الأسبوع',
+                    tooltip: tr('اخفِ ملخص الأسبوع', 'Hide the weekly summary'),
                     constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                     icon: Icon(Icons.close, size: 18, color: p.faint),
                     onPressed: _dismiss,
@@ -110,24 +111,30 @@ class _WeeklySummaryCardState extends ConsumerState<WeeklySummaryCard> {
               ),
               Text(
                       pricesStale
-                          ? 'الأسعار متأخرة دلوقتي، فمفيش نسبة تغير للأسبوع. قيمة محفظتك التقديرية بآخر سعر متاح ${format.egp(widget.currentTotal)}'
+                          ? tr('الأسعار متأخرة دلوقتي، فمفيش نسبة تغير للأسبوع. قيمة محفظتك التقديرية بآخر سعر متاح ${format.egp(widget.currentTotal)}', 'Prices are delayed now, so there is no weekly change. Your estimated portfolio value at the latest available price is ${format.egp(widget.currentTotal)}')
                           : pct == null
-                          ? 'قيمة محفظتك التقديرية النهارده ${format.egp(widget.currentTotal)}'
-                          : 'قيمة محفظتك التقديرية النهارده ${format.egp(widget.currentTotal)} — فرق عن لقطة قديمة '
+                          ? tr('قيمة محفظتك التقديرية النهارده ${format.egp(widget.currentTotal)}', 'Your estimated portfolio value today is ${format.egp(widget.currentTotal)}')
+                          : tr(
+                              'قيمة محفظتك التقديرية النهارده ${format.egp(widget.currentTotal)} — فرق عن لقطة قديمة '
                               '${delta >= Decimal.zero ? '+' : '−'}${format.egp(delta.abs())}'
                               ' (${delta >= Decimal.zero ? '+' : '−'}${format.number(pct.abs(), decimals: 1)}%)'
                               ' — مش عائد: الإضافة والبيع بيأثروا',
+                              'Your estimated portfolio value today is ${format.egp(widget.currentTotal)} - change from an old snapshot '
+                              '${delta >= Decimal.zero ? '+' : '−'}${format.egp(delta.abs())}'
+                              ' (${delta >= Decimal.zero ? '+' : '−'}${format.number(pct.abs(), decimals: 1)}%)'
+                              ' - not a return: additions and sales affect it',
+                            ),
                       style: TextStyle(color: p.muted, fontSize: MizanType.s12, height: 1.5),
                     ),
                     if (g21?.rawEgpPerGram != null)
-                      Text('عيار 21: ${format.egp(g21!.rawEgpPerGram!)} للجرام',
+                      Text(tr('عيار 21: ${format.egp(g21!.rawEgpPerGram!)} للجرام', 'Karat 21: ${format.egp(g21!.rawEgpPerGram!)} per gram'),
                           style: TextStyle(color: p.muted, fontSize: MizanType.s12, height: 1.5)),
               Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: TextButton(
                   style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
                   onPressed: () => ref.read(settingsProvider.notifier).setWeeklySummary(false),
-                  child: Text('وقّف الملخص الأسبوعي', style: TextStyle(color: p.muted, fontSize: MizanType.s12)),
+                  child: Text(tr('وقّف الملخص الأسبوعي', 'Stop the weekly summary'), style: TextStyle(color: p.muted, fontSize: MizanType.s12)),
                 ),
               ),
             ],

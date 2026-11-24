@@ -1,4 +1,5 @@
 import 'dart:convert';
+import '../../core/ui_lang.dart';
 import 'dart:typed_data';
 
 import 'package:flutter/services.dart' show rootBundle;
@@ -17,10 +18,10 @@ const kZakatReportBasis =
     'النقد يُضم إلى الذهب في وعاء واحد نصابه قيمة 85 جرام ذهب خالص بسعر اليوم. وفي مصادر منها ابن باز وابن عثيمين وإسلام ويب قول آخر: الأقل من نصابي الذهب والفضة، وهو قول موثق لا تأخذ به الحاسبة.';
 
 /// الحول لا تتحقق منه الحاسبة: يظهر في النتيجة والمشاركة وPDF والسجل المحفوظ.
-const kZakatHawlNote = 'الحاسبة لا تتحقق من مرور سنة هجرية كاملة (الحول) على المال. الزكاة تجب بعد تمام الحول، فتأكد منه بنفسك.';
+String get kZakatHawlNote => tr('الحاسبة لا تتحقق من مرور سنة هجرية كاملة (الحول) على المال. الزكاة تجب بعد تمام الحول، فتأكد منه بنفسك.', 'The calculator does not check that a full lunar year (hawl) has passed on the wealth. Zakat is due after the hawl is complete, so check it yourself.');
 
 /// بدل رقم الزكاة حين يكون الحساب جزئيًّا بقاعدة قيد المراجعة.
-const kZakatUnderReview = 'قيد المراجعة — الحساب غير نهائي';
+String get kZakatUnderReview => tr('قيد المراجعة — الحساب غير نهائي', 'Under review - the calculation is not final');
 
 /// تنبيه يظهر حين يخرج جزء من المال من الحساب رغم أن الإجمالي بلغ النصاب.
 const kZakatExcludedNote =
@@ -28,7 +29,7 @@ const kZakatExcludedNote =
     'مسألة ضم الأنواع هنا مفتوحة، فراجع جهة الفتوى.';
 
 /// التنويه الثابت في كل تقرير.
-const kZakatReportDisclaimer = '$kZakatHawlNote للاسترشاد، راجع جهة الفتوى.';
+String get kZakatReportDisclaimer => '$kZakatHawlNote للاسترشاد، راجع جهة الفتوى.';
 
 /// تنبيه سجل حُسب بطريقة سابقة: لا يُعاد حسابه ولا يُغيَّر، والحساب الجديد سجل جديد.
 const kZakatEarlierMethod = 'حُسب بطريقة سابقة (كان النقد يُستبعد إن لم يبلغ نصابه وحده). السجل محفوظ كما هو، واحسب من جديد للنتيجة بالطريقة الحالية.';

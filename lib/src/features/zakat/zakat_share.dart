@@ -18,8 +18,8 @@ import '../../theme/tokens.dart';
 import '../widgets/mizan_widgets.dart';
 
 /// جملة الأساس الشرعي الثابتة على البطاقة (نص الزكاة المعتمد 7.6).
-const kZakatShareBasisLine =
-    'النصاب 85 جم ذهب خالص (عيار 24) — إسلام ويب. الخلاف موثق: ابن باز 92 جم. للاسترشاد، راجع جهة الفتوى.';
+String get kZakatShareBasisLine =>
+    tr('النصاب 85 جم ذهب خالص (عيار 24) — إسلام ويب. الخلاف موثق: ابن باز 92 جم. للاسترشاد، راجع جهة الفتوى.', 'Nisab: 85 g pure gold (karat 24), per IslamWeb. A documented difference: Ibn Baz says 92 g. For guidance only, ask a fatwa authority. (English translation pending qualified review.)');
 
 /// تكوين سطور محتوى البطاقة عند كل تركيبة إظهار/إخفاء (اختبار الوحدة 19.4).
 List<String> zakatShareLines(
@@ -31,19 +31,19 @@ List<String> zakatShareLines(
 }) {
   final d = '${date.year}/${date.month.toString().padLeft(2, '0')}/${date.day.toString().padLeft(2, '0')}';
   return [
-    if (showWealth) 'إجمالي المال: ${format.egpExact(result.totalWealthEgp)}',
+    if (showWealth) tr('إجمالي المال: ${format.egpExact(result.totalWealthEgp)}', 'Total wealth: ${format.egpExact(result.totalWealthEgp)}'),
     if (showBags) ...[
-      'ذهب خالص: ${format.number(result.gold.pureGrams, decimals: 2)} جم (${format.egpExact(result.gold.valueEgp)})',
-      'فضة خالصة: ${format.number(result.silver.pureGrams, decimals: 2)} جم (${format.egpExact(result.silver.valueEgp)})',
-      'نقد: ${format.egpExact(result.cashValueEgp)}',
+      tr('ذهب خالص: ${format.number(result.gold.pureGrams, decimals: 2)} جم (${format.egpExact(result.gold.valueEgp)})', 'Pure gold: ${format.number(result.gold.pureGrams, decimals: 2)} g (${format.egpExact(result.gold.valueEgp)})'),
+      tr('فضة خالصة: ${format.number(result.silver.pureGrams, decimals: 2)} جم (${format.egpExact(result.silver.valueEgp)})', 'Pure silver: ${format.number(result.silver.pureGrams, decimals: 2)} g (${format.egpExact(result.silver.valueEgp)})'),
+      tr('نقد: ${format.egpExact(result.cashValueEgp)}', 'Cash: ${format.egpExact(result.cashValueEgp)}'),
     ],
-    'النصاب: ${format.egpExact(result.nisabValueEgp)}',
+    tr('النصاب: ${format.egpExact(result.nisabValueEgp)}', 'Nisab: ${format.egpExact(result.nisabValueEgp)}'),
     result.hasExcludedWealthNote
-        ? 'الزكاة: $kZakatUnderReview'
+        ? tr('الزكاة: $kZakatUnderReview', 'Zakat: $kZakatUnderReview')
         : result.reached
-            ? 'الزكاة المستحقة: ${format.egpExact(result.dueEgp)}'
-            : 'لا زكاة مستحقة — المال دون النصاب',
-    'التاريخ: $d',
+            ? tr('الزكاة المستحقة: ${format.egpExact(result.dueEgp)}', 'Zakat due: ${format.egpExact(result.dueEgp)}')
+            : tr('لا زكاة مستحقة — المال دون النصاب', 'No zakat due - wealth is below the nisab'),
+    tr('التاريخ: $d', 'Date: $d'),
     kZakatHawlNote,
   ];
 }
@@ -90,7 +90,7 @@ class ZakatShareCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Text('زكاتي — ميزان',
+              Text(tr('زكاتي — ميزان', 'My zakat - Mizan'),
                   style: TextStyle(
                       color: p.text, fontSize: MizanType.s16, fontWeight: FontWeight.w600)),
               const Spacer(),

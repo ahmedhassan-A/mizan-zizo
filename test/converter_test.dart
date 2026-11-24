@@ -54,6 +54,11 @@ void main() {
       expect(pa('1,50').kind, AmountParseKind.ambiguous);
       expect(pa('1,5').value, isNull);
     });
+    test('1,500 is pinned as one thousand five hundred (comma = thousands only), 1.500 stays 1.5', () {
+      expect(pa('1,500').value, Decimal.parse('1500'));
+      expect(pa('1.500').value, Decimal.parse('1.5'));
+      expect(pa('1,500.5').value, Decimal.parse('1500.5'));
+    });
     test('malformed input is invalid, empty is empty', () {
       expect(pa('').kind, AmountParseKind.empty);
       expect(pa('  ').kind, AmountParseKind.empty);
