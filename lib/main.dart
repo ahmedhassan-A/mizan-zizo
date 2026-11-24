@@ -17,6 +17,7 @@ import 'src/data/price_history.dart';
 import 'src/data/pricing_service.dart';
 import 'src/data/supabase_config.dart';
 import 'src/data/supabase_remote_store.dart';
+import 'src/data/secure_session_storage.dart';
 import 'src/data/sync_engine.dart';
 import 'src/data/sync_providers.dart';
 import 'src/pricing/live_provider.dart';
@@ -27,7 +28,15 @@ Future<void> main() async {
   RemoteStore? remote;
   GoldOhlcSource? ohlc;
   if (supabaseConfigured) {
-    await Supabase.initialize(url: kSupabaseUrl, publishableKey: kSupabasePublishableKey);
+    await Supabase.initialize(
+      url: kSupabaseUrl,
+      publishableKey: kSupabasePublishableKey,
+      authOptions: FlutterAuthClientOptions(
+        localStorage: SecureSessionStorage(
+          persistSessionKey: 'sb-${Uri.parse(kSupabaseUrl).host.split(".").first}-auth-token',
+        ),
+      ),
+    );
     gateway = SupabaseAuthGateway(Supabase.instance.client);
     remote = SupabaseRemoteStore(Supabase.instance.client);
     ohlc = SupabaseGoldOhlcSource(Supabase.instance.client);
