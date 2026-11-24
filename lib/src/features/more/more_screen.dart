@@ -18,7 +18,10 @@ import '../../data/push_service.dart';
 
 /// شاشة المزيد (7.8): أقسام متتالية، كل قسم في بطاقة واحدة بفواصل رفيعة.
 class MoreScreen extends ConsumerWidget {
-  const MoreScreen({super.key});
+  const MoreScreen({super.key, this.settingsOnly = false});
+
+  /// عرض «الإعدادات» من القائمة الجانبية: نفس أقسام الإعدادات بلا قسم الأدوات.
+  final bool settingsOnly;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -28,6 +31,7 @@ class MoreScreen extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.all(MizanSpacing.x4).copyWith(bottom: 120),
       children: [
+        if (!settingsOnly) ...[
         _Section(
           title: context.t.drawerTools,
           children: [
@@ -37,6 +41,7 @@ class MoreScreen extends ConsumerWidget {
           ],
         ),
         const SizedBox(height: MizanSpacing.x3),
+        ],
         _Section(
           key: const Key('language-section'),
           title: context.t.langSection,

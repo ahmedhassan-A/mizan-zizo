@@ -196,6 +196,7 @@ final _routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/login', builder: (c, s) => const LoginScreen()),
       GoRoute(path: '/register', builder: (c, s) => const LoginScreen(startRegister: true)),
       GoRoute(path: '/forgot-password', builder: (c, s) => const ForgotPasswordScreen()),
+      GoRoute(path: '/settings', builder: (c, s) => Scaffold(appBar: AppBar(title: Text(c.t.settings)), body: const MoreScreen(settingsOnly: true))),
       GoRoute(path: '/legal/privacy', builder: (c, s) => const LegalScreen(kind: LegalKind.privacy)),
       GoRoute(path: '/legal/terms', builder: (c, s) => const LegalScreen(kind: LegalKind.terms)),
     ],

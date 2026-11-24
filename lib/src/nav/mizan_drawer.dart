@@ -70,7 +70,7 @@ class MizanDrawer extends StatelessWidget {
             item(Icons.diamond_outlined, t.jewelryCalc, () => open('/jewelry'), key: const Key('drawer-jewelry')),
             item(Icons.compare_arrows, t.compareDates, () => open('/compare'), key: const Key('drawer-compare')),
             header(t.drawerApp),
-            item(Icons.settings_outlined, t.settings, () => tab(4), selected: currentTab == 4, key: const Key('drawer-settings')),
+            item(Icons.settings_outlined, t.settings, () => open('/settings'), key: const Key('drawer-settings')),
             if (showAdmin) item(Icons.admin_panel_settings_outlined, t.ownerPanel, () => open('/admin'), key: const Key('drawer-admin')),
             item(Icons.privacy_tip_outlined, t.privacyPolicy, () => open('/legal/privacy'), key: const Key('drawer-privacy')),
             item(Icons.description_outlined, t.terms, () => open('/legal/terms'), key: const Key('drawer-terms')),
