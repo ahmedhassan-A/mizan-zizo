@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,6 +9,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../data/alerts_providers.dart';
 import '../../data/auth_state.dart';
+import '../../data/backup_crypto.dart';
 import '../../data/backup_service.dart';
 import '../../data/portfolio_db.dart';
 import '../../data/portfolio_providers.dart';
@@ -27,6 +29,98 @@ String _countsLine(Map<String, int> m) {
   const names = {'bags': 'قطع', 'goals': 'أهداف', 'sales': 'عمليات بيع', 'alerts': 'تنبيهات', 'zakatRecords': 'سجلات زكاة'};
   final parts = [for (final e in m.entries) if (e.value > 0) '${e.value} ${names[e.key]}'];
   return parts.isEmpty ? 'لا شيء' : parts.join('، ');
+}
+
+
+/// الحد الأدنى لعبارة سر النسخة: يمنع الأقصر من أن تكون نية طيبة بلا حماية فعلية.
+const kMinBackupPassphraseLength = 8;
+
+/// عبارة سر جديدة بتأكيد: ترجع النص أو null عند الإلغاء. لا تُخزَّن ولا تُسجَّل.
+class _NewPassphraseDialog extends StatefulWidget {
+  const _NewPassphraseDialog();
+  @override
+  State<_NewPassphraseDialog> createState() => _NewPassphraseDialogState();
+}
+
+class _NewPassphraseDialogState extends State<_NewPassphraseDialog> {
+  final _a = TextEditingController();
+  final _b = TextEditingController();
+  String? _err;
+
+  @override
+  void dispose() {
+    _a.dispose();
+    _b.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    if (_a.text.length < kMinBackupPassphraseLength) {
+      setState(() => _err = 'كلمة السر لازم تكون $kMinBackupPassphraseLength حروف أو أرقام على الأقل.');
+    } else if (_a.text != _b.text) {
+      setState(() => _err = 'الكلمتين مش متطابقتين.');
+    } else {
+      Navigator.pop(context, _a.text);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: const Text('كلمة سر للنسخة'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'اختار كلمة سر خاصة بالنسخة دي، وهتحتاجها نفسها وقت الاستعادة. '
+              'لو نسيتها مفيش أي طريقة نفتح بيها النسخة، ومحدش يقدر يسترجعها ليك.',
+            ),
+            TextField(key: const Key('backupPass'), controller: _a, obscureText: true,
+                decoration: const InputDecoration(labelText: 'كلمة السر')),
+            TextField(key: const Key('backupPass2'), controller: _b, obscureText: true,
+                decoration: const InputDecoration(labelText: 'أعد كتابتها')),
+            if (_err != null) Text(_err!, key: const Key('backupPassErr')),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('إلغاء')),
+          TextButton(onPressed: _submit, child: const Text('شفّر ونزّل')),
+        ],
+      );
+}
+
+/// عبارة سر لفتح ملف مشفّر. ترجع النص أو null عند الإلغاء.
+class _AskPassphraseDialog extends StatefulWidget {
+  const _AskPassphraseDialog({this.error});
+  final String? error;
+  @override
+  State<_AskPassphraseDialog> createState() => _AskPassphraseDialogState();
+}
+
+class _AskPassphraseDialogState extends State<_AskPassphraseDialog> {
+  final _a = TextEditingController();
+  @override
+  void dispose() {
+    _a.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: const Text('النسخة مشفّرة'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('اكتب كلمة السر اللي اخترتها وقت عمل النسخة.'),
+            TextField(key: const Key('restorePass'), controller: _a, obscureText: true,
+                decoration: const InputDecoration(labelText: 'كلمة السر')),
+            if (widget.error != null) Text(widget.error!),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('إلغاء')),
+          TextButton(onPressed: () => Navigator.pop(context, _a.text), child: const Text('افتح')),
+        ],
+      );
 }
 
 /// نسخة الملف المحمولة (12.6أ، القناة 1) والاستعادة منه بمعاينة واختيار دمج/استبدال.
@@ -58,36 +152,24 @@ class _BackupPanelState extends ConsumerState<BackupPanel> {
   }
 
   Future<void> _backup() async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('قبل ما تنزّل النسخة'),
-        content: const Text(
-          'الملف فيه بيانات محفظتك وبيعك بشكل مقروء وغير مشفر، وأي حد معاه الملف يقدر يشوفها ويعدّلها. '
-          'احتفظ بيه في مكان آمن ومتشاركوش مع حد متثق فيه.',
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('فاهم، كمّل')),
-        ],
-      ),
-    );
-    if (ok != true || !mounted) return;
+    final pass = await showDialog<String>(context: context, builder: (_) => const _NewPassphraseDialog());
+    if (pass == null || !mounted) return;
     setState(() => _busy = true);
     try {
       final pf = await ref.read(portfolioDbProvider.future);
       final now = DateTime.now();
       final text = encodeBackup(readSnapshot(pf), now: now);
+      final encrypted = await encryptBackupBytes(utf8.encode(text), pass);
       final d = now.toUtc();
       final name =
-          'mizan-backup-${d.year}${d.month.toString().padLeft(2, '0')}${d.day.toString().padLeft(2, '0')}.json';
+          'mizan-backup-${d.year}${d.month.toString().padLeft(2, '0')}${d.day.toString().padLeft(2, '0')}.mzbk';
       await SharePlus.instance.share(
-        ShareParams(files: [XFile.fromData(utf8.encode(text), mimeType: 'application/json', name: name)]),
+        ShareParams(files: [XFile.fromData(Uint8List.fromList(encrypted), mimeType: 'application/octet-stream', name: name)]),
       );
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_kLastBackupKey, now.toUtc().toIso8601String());
       ref.invalidate(lastBackupProvider);
-      _say('النسخة جاهزة. احتفظ بالملف في مكان آمن.');
+      _say('النسخة المشفّرة جاهزة. احتفظ بالملف وبكلمة السر، من غيرها مش هتتفتح.');
     } catch (_) {
       _say('النسخة ماتعملتش. جرّب تاني.', error: true);
     } finally {
@@ -110,7 +192,13 @@ class _BackupPanelState extends ConsumerState<BackupPanel> {
       }
       final BackupFile file;
       try {
-        file = decodeBackup(utf8.decode(bytes));
+        String? pass;
+        if (isEncryptedBackupBytes(bytes)) {
+          if (!mounted) return;
+          pass = await showDialog<String>(context: context, builder: (_) => const _AskPassphraseDialog());
+          if (pass == null) return;
+        }
+        file = decodeBackup(await backupTextFromPickedBytes(bytes, passphrase: pass));
       } on BackupFormatException catch (e) {
         _say(e.message, error: true);
         return;
@@ -192,7 +280,7 @@ class _BackupPanelState extends ConsumerState<BackupPanel> {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: MizanSpacing.x4, vertical: MizanSpacing.x2),
           child: Text(
-            'الملف مش مشفر ومعاه بياناتك مقروءة. النسخ على Drive لسه مش متاحة.',
+            'النسخة بتتشفّر بكلمة سر انت بتختارها، ولازم تدخلها نفسها وقت الاستعادة. لو نسيتها النسخة مش هتتفتح. النسخ على Drive لسه مش متاحة.',
             style: TextStyle(color: p.faint, fontSize: MizanType.s12),
           ),
         ),
