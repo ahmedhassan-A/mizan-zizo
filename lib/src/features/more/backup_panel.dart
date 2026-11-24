@@ -1,4 +1,5 @@
 import 'dart:convert';
+import '../../core/ui_lang.dart';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
@@ -31,9 +32,9 @@ final lastBackupProvider = FutureProvider<DateTime?>((ref) async {
 });
 
 String _countsLine(Map<String, int> m) {
-  const names = {'bags': 'قطع', 'goals': 'أهداف', 'sales': 'عمليات بيع', 'alerts': 'تنبيهات', 'zakatRecords': 'سجلات زكاة'};
+  final names = UiLang.english ? {'bags': 'pieces', 'goals': 'goals', 'sales': 'sales', 'alerts': 'alerts', 'zakatRecords': 'zakat records'} : {'bags': 'قطع', 'goals': 'أهداف', 'sales': 'عمليات بيع', 'alerts': 'تنبيهات', 'zakatRecords': 'سجلات زكاة'};
   final parts = [for (final e in m.entries) if (e.value > 0) '${e.value} ${names[e.key]}'];
-  return parts.isEmpty ? 'لا شيء' : parts.join('، ');
+  return parts.isEmpty ? tr('لا شيء', 'nothing') : parts.join(tr('، ', ', '));
 }
 
 
@@ -60,9 +61,9 @@ class _NewPassphraseDialogState extends State<_NewPassphraseDialog> {
 
   void _submit() {
     if (_a.text.length < kMinBackupPassphraseLength) {
-      setState(() => _err = 'كلمة السر لازم تكون $kMinBackupPassphraseLength حروف أو أرقام على الأقل.');
+      setState(() => _err = tr('كلمة السر لازم تكون $kMinBackupPassphraseLength حروف أو أرقام على الأقل.', 'The password must be at least $kMinBackupPassphraseLength characters.'));
     } else if (_a.text != _b.text) {
-      setState(() => _err = 'الكلمتين مش متطابقتين.');
+      setState(() => _err = tr('الكلمتين مش متطابقتين.', 'The two passwords do not match.'));
     } else {
       Navigator.pop(context, _a.text);
     }
@@ -70,18 +71,18 @@ class _NewPassphraseDialogState extends State<_NewPassphraseDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        title: const Text('كلمة سر للنسخة'),
+        title: Text(tr('كلمة سر للنسخة', 'Backup password')),
         content: SingleChildScrollView(child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text(
-              'اختار كلمة سر خاصة بالنسخة دي، وهتحتاجها نفسها وقت الاستعادة. '
-              'لو نسيتها مفيش أي طريقة نفتح بيها النسخة، ومحدش يقدر يسترجعها ليك.',
+            Text(
+              tr('اختار كلمة سر خاصة بالنسخة دي، وهتحتاجها نفسها وقت الاستعادة. لو نسيتها مفيش أي طريقة نفتح بيها النسخة، ومحدش يقدر يسترجعها ليك.',
+                  'Choose a password just for this backup. You will need the same password when restoring. If you forget it there is no way to open the backup, and nobody can recover it for you.'),
             ),
             TextField(key: const Key('backupPass'), controller: _a, obscureText: true,
-                decoration: const InputDecoration(labelText: 'كلمة السر')),
+                decoration: InputDecoration(labelText: tr('كلمة السر', 'Password'))),
             TextField(key: const Key('backupPass2'), controller: _b, obscureText: true,
-                decoration: const InputDecoration(labelText: 'أعد كتابتها')),
+                decoration: InputDecoration(labelText: tr('أعد كتابتها', 'Retype it'))),
             if (_err != null)
               Padding(
                 padding: const EdgeInsets.only(top: MizanSpacing.x2),
@@ -90,8 +91,8 @@ class _NewPassphraseDialogState extends State<_NewPassphraseDialog> {
           ],
         )),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('إلغاء')),
-          TextButton(onPressed: _submit, child: const Text('شفّر ونزّل')),
+          TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('إلغاء', 'Cancel'))),
+          TextButton(onPressed: _submit, child: Text(tr('شفّر ونزّل', 'Encrypt and download'))),
         ],
       );
 }
@@ -114,19 +115,19 @@ class _AskPassphraseDialogState extends State<_AskPassphraseDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        title: const Text('النسخة مشفّرة'),
+        title: Text(tr('النسخة مشفّرة', 'The backup is encrypted')),
         content: SingleChildScrollView(child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text('اكتب كلمة السر اللي اخترتها وقت عمل النسخة.'),
+            Text(tr('اكتب كلمة السر اللي اخترتها وقت عمل النسخة.', 'Enter the password you chose when making the backup.')),
             TextField(key: const Key('restorePass'), controller: _a, obscureText: true,
-                decoration: const InputDecoration(labelText: 'كلمة السر')),
+                decoration: InputDecoration(labelText: tr('كلمة السر', 'Password'))),
             if (widget.error != null) Text(widget.error!),
           ],
         )),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('إلغاء')),
-          TextButton(onPressed: () => Navigator.pop(context, _a.text), child: const Text('افتح')),
+          TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('إلغاء', 'Cancel'))),
+          TextButton(onPressed: () => Navigator.pop(context, _a.text), child: Text(tr('افتح', 'Open'))),
         ],
       );
 }
@@ -173,7 +174,7 @@ class _BackupPanelState extends ConsumerState<BackupPanel> {
       if (toDrive) {
         final svc = ref.read(driveBackupServiceProvider);
         if (svc == null) {
-          _say('النسخ على Drive مش متاح في البناء ده.', error: true);
+          _say(tr('النسخ على Drive مش متاح في البناء ده.', 'Drive backups are not available in this build.'), error: true);
           return;
         }
         final r = await svc.uploadBackup(text, passphrase: pass);
@@ -190,9 +191,9 @@ class _BackupPanelState extends ConsumerState<BackupPanel> {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_kLastBackupKey, now.toUtc().toIso8601String());
       ref.invalidate(lastBackupProvider);
-      _say('النسخة المشفّرة جاهزة. احتفظ بالملف وبكلمة السر، من غيرها مش هتتفتح.');
+      _say(tr('النسخة المشفّرة جاهزة. احتفظ بالملف وبكلمة السر، من غيرها مش هتتفتح.', 'The encrypted backup is ready. Keep the file and the password; it cannot be opened without them.'));
     } catch (_) {
-      _say('النسخة ماتعملتش. جرّب تاني.', error: true);
+      _say(tr('النسخة ماتعملتش. جرّب تاني.', 'The backup wasn\'t made. Try again.'), error: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -205,12 +206,12 @@ class _BackupPanelState extends ConsumerState<BackupPanel> {
       if (fromDrive) {
         final svc = ref.read(driveBackupServiceProvider);
         if (svc == null) {
-          _say('الاستعادة من Drive مش متاحة في البناء ده.', error: true);
+          _say(tr('الاستعادة من Drive مش متاحة في البناء ده.', 'Restoring from Drive is not available in this build.'), error: true);
           return;
         }
         final all = await svc.listBackups();
         if (all.isEmpty) {
-          _say('مفيش نسخ على Drive للحساب ده.');
+          _say(tr('مفيش نسخ على Drive للحساب ده.', 'There are no Drive backups for this account.'));
           return;
         }
         bytes = await svc.downloadBackup(all.first.id);
@@ -236,7 +237,7 @@ class _BackupPanelState extends ConsumerState<BackupPanel> {
         _say(e.message, error: true);
         return;
       } on FormatException {
-        _say('الملف ده مش نسخة احتياطية من ميزان.', error: true);
+        _say(tr('الملف ده مش نسخة احتياطية من ميزان.', 'This file is not a Mizan backup.'), error: true);
         return;
       }
       final pf = await ref.read(portfolioDbProvider.future);
@@ -245,18 +246,24 @@ class _BackupPanelState extends ConsumerState<BackupPanel> {
       final mode = await showDialog<RestoreMode>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('استعادة من ملف'),
+          title: Text(tr('استعادة من ملف', 'Restore from file')),
           content: Text(
-            'هيضاف: ${_countsLine(preview.added)}\n'
-            'موجود ومطابق: ${_countsLine(preview.same)}\n'
-            'موجود بقيمة مختلفة: ${_countsLine(preview.conflicts)}\n\n'
-            'دمج: بيضيف الناقص بس وبيسيب اللي عندك.\n'
-            'استبدال: بيخلي بياناتك زي الملف بالظبط، وهيتمسح عندك: ${_countsLine(preview.removedOnReplace)}.',
+            tr(
+                'هيضاف: ${_countsLine(preview.added)}\n'
+                'موجود ومطابق: ${_countsLine(preview.same)}\n'
+                'موجود بقيمة مختلفة: ${_countsLine(preview.conflicts)}\n\n'
+                'دمج: بيضيف الناقص بس وبيسيب اللي عندك.\n'
+                'استبدال: بيخلي بياناتك زي الملف بالظبط، وهيتمسح عندك: ${_countsLine(preview.removedOnReplace)}.',
+                'Will be added: ${_countsLine(preview.added)}\n'
+                'Already present and identical: ${_countsLine(preview.same)}\n'
+                'Present with a different value: ${_countsLine(preview.conflicts)}\n\n'
+                'Merge: adds only what is missing and keeps what you have.\n'
+                'Replace: makes your data exactly like the file, and this will be deleted from your data: ${_countsLine(preview.removedOnReplace)}.'),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
-            TextButton(onPressed: () => Navigator.pop(ctx, RestoreMode.merge), child: const Text('دمج')),
-            TextButton(onPressed: () => Navigator.pop(ctx, RestoreMode.replace), child: const Text('استبدال')),
+            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('إلغاء', 'Cancel'))),
+            TextButton(onPressed: () => Navigator.pop(ctx, RestoreMode.merge), child: Text(tr('دمج', 'Merge'))),
+            TextButton(onPressed: () => Navigator.pop(ctx, RestoreMode.replace), child: Text(tr('استبدال', 'Replace'))),
           ],
         ),
       );
@@ -267,20 +274,20 @@ class _BackupPanelState extends ConsumerState<BackupPanel> {
         ref.invalidate(goalsProvider);
         ref.invalidate(salesProvider);
         ref.invalidate(alertRulesProvider);
-        _say(mode == RestoreMode.merge ? 'تم الدمج.' : 'تم الاستبدال.');
+        _say(mode == RestoreMode.merge ? tr('تم الدمج.', 'Merged.') : tr('تم الاستبدال.', 'Replaced.'));
       } else if (result == RestoreResult.rolledBack) {
-        _say('الاستعادة ماكملتش، وبياناتك زي ما كانت بالظبط. جرّب تاني.', error: true);
+        _say(tr('الاستعادة ماكملتش، وبياناتك زي ما كانت بالظبط. جرّب تاني.', 'The restore didn\'t complete, and your data is exactly as it was. Try again.'), error: true);
       } else {
         // لا نعرف الحالة: نحدّث العرض من القاعدة ونطلب المراجعة قبل أي محاولة جديدة.
         ref.invalidate(bagsProvider);
         ref.invalidate(goalsProvider);
         ref.invalidate(salesProvider);
         ref.invalidate(alertRulesProvider);
-        _say('الاستعادة وقفت ومش قادرين نتأكد من حالة بياناتك. راجع محفظتك وأهدافك وتنبيهاتك قبل ما تحاول تاني.',
+        _say(tr('الاستعادة وقفت ومش قادرين نتأكد من حالة بياناتك. راجع محفظتك وأهدافك وتنبيهاتك قبل ما تحاول تاني.', 'The restore stopped and we can\'t confirm the state of your data. Check your wallet, goals and alerts before trying again.'),
             error: true);
       }
     } catch (_) {
-      _say('الاستعادة ماكملتش. جرّب تاني.', error: true);
+      _say(tr('الاستعادة ماكملتش. جرّب تاني.', 'The restore didn\'t complete. Try again.'), error: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -293,41 +300,41 @@ class _BackupPanelState extends ConsumerState<BackupPanel> {
     final last = ref.watch(lastBackupProvider).asData?.value;
     final enabled = !auth.isGuest && !_busy;
     final lastText = last == null
-        ? 'لسه مفيش نسخة على الجهاز ده.'
-        : 'آخر نسخة: ${last.toLocal().year}/${last.toLocal().month.toString().padLeft(2, '0')}/${last.toLocal().day.toString().padLeft(2, '0')}';
+        ? tr('لسه مفيش نسخة على الجهاز ده.', 'No backup on this device yet.')
+        : '${tr('آخر نسخة', 'Last backup')}: ${last.toLocal().year}/${last.toLocal().month.toString().padLeft(2, '0')}/${last.toLocal().day.toString().padLeft(2, '0')}';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         ListTile(
           leading: Icon(Icons.save_alt, color: p.gold, size: 20),
-          title: Text('نزّل نسخة احتياطية', style: TextStyle(color: enabled ? p.text : p.faint)),
-          subtitle: Text(auth.isGuest ? 'سجّل دخولك الأول عشان في بيانات تنسخها.' : lastText,
+          title: Text(tr('نزّل نسخة احتياطية', 'Download a backup'), style: TextStyle(color: enabled ? p.text : p.faint)),
+          subtitle: Text(auth.isGuest ? tr('سجّل دخولك الأول عشان في بيانات تنسخها.', 'Sign in first so there is data to back up.') : lastText,
               style: TextStyle(color: p.faint, fontSize: MizanType.s12)),
           onTap: enabled ? _backup : null,
         ),
         ListTile(
           leading: Icon(Icons.restore, color: p.gold, size: 20),
-          title: Text('استعادة من ملف', style: TextStyle(color: enabled ? p.text : p.faint)),
+          title: Text(tr('استعادة من ملف', 'Restore from file'), style: TextStyle(color: enabled ? p.text : p.faint)),
           onTap: enabled ? _restore : null,
         ),
         if (widget.driveEnabled && ref.watch(driveBackupServiceProvider) != null) ...[
           ListTile(
             key: const Key('drive-backup'),
             leading: Icon(Icons.cloud_upload_outlined, color: p.gold, size: 20),
-            title: Text('انسخ على Drive (مشفّرة)', style: TextStyle(color: enabled ? p.text : p.faint)),
+            title: Text(tr('انسخ على Drive (مشفّرة)', 'Back up to Drive (encrypted)'), style: TextStyle(color: enabled ? p.text : p.faint)),
             onTap: enabled ? () => _backup(toDrive: true) : null,
           ),
           ListTile(
             key: const Key('drive-restore'),
             leading: Icon(Icons.cloud_download_outlined, color: p.gold, size: 20),
-            title: Text('استعد آخر نسخة من Drive', style: TextStyle(color: enabled ? p.text : p.faint)),
+            title: Text(tr('استعد آخر نسخة من Drive', 'Restore the latest Drive backup'), style: TextStyle(color: enabled ? p.text : p.faint)),
             onTap: enabled ? () => _restore(fromDrive: true) : null,
           ),
         ],
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: MizanSpacing.x4, vertical: MizanSpacing.x2),
           child: Text(
-            'النسخة بتتشفّر بكلمة سر انت بتختارها، ولازم تدخلها نفسها وقت الاستعادة. لو نسيتها النسخة مش هتتفتح. النسخ على Drive لسه مش متاحة.',
+            tr('النسخة بتتشفّر بكلمة سر انت بتختارها، ولازم تدخلها نفسها وقت الاستعادة. لو نسيتها النسخة مش هتتفتح. النسخ على Drive لسه مش متاحة.', 'The backup is encrypted with a password you choose, and you must enter the same password when restoring. If you forget it the backup cannot be opened. Drive backups are not available yet.'),
             style: TextStyle(color: p.faint, fontSize: MizanType.s12),
           ),
         ),
