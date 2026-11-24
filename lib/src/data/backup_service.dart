@@ -197,9 +197,34 @@ List<Map<String, dynamic>> _list(Map<String, dynamic> payload, String k) {
   ];
 }
 
+final _idRe = RegExp(r'^[A-Za-z0-9_.:-]{1,64}$');
+final Decimal _maxMoney = Decimal.parse('1000000000000');
+const int kBackupMaxChars = 12 * 1024 * 1024;
+const int kBackupMaxPerList = 50000;
+const int kBackupMaxAlerts = 200;
+
+BackupFormatException _bad(String why) => BackupFormatException('الملف مرفوض: $why');
+
+void _idOk(String id, String where, Set<String> seen) {
+  if (!_idRe.hasMatch(id)) throw _bad('معرّف غير صالح في $where');
+  if (!seen.add(id)) throw _bad('معرّف مكرر في $where');
+}
+
+/// حدود مثل قيود الخادم (numeric(18,6) وCHECK): ما يُرفض هنا كان سيعطّل المزامنة كلها لاحقًا (الدفع كله أو لا شيء).
+void _money(Decimal d, String what, {bool positive = false}) {
+  if (d.scale > 6) throw _bad('$what بدقة أكبر من المسموح');
+  if (d.abs() >= _maxMoney) throw _bad('$what أكبر من المعقول');
+  if (positive ? d <= Decimal.zero : d < Decimal.zero) throw _bad('$what سالب أو صفر');
+}
+
+void _signedMoney(Decimal d, String what) {
+  if (d.scale > 6 || d.abs() >= _maxMoney) throw _bad('$what خارج المعقول');
+}
+
 /// يقرأ الملف ويتحقق من هويته وإصداره وبصمته وحقوله. أي خلل يرمي [BackupFormatException]
 /// برسالة بالعامية ولا يُعدّل أي بيانات.
 BackupFile decodeBackup(String text) {
+  if (text.length > kBackupMaxChars) throw _bad('الملف أكبر من المعقول');
   final Object? root;
   try {
     root = jsonDecode(text);
@@ -308,6 +333,44 @@ BackupFile decodeBackup(String text) {
         );
       }(),
   ];
+  // ===== حدود المعنى (بعد فحص النوع) =====
+  final seenB = <String>{}, seenG = <String>{}, seenS = <String>{}, seenA = <String>{}, seenZ = <String>{};
+  for (final n in [bags.length, goals.length, sales.length, alerts.length]) {
+    if (n > kBackupMaxPerList) throw _bad('عدد عناصر أكبر من المعقول');
+  }
+  if (alerts.length > kBackupMaxAlerts) throw _bad('عدد التنبيهات أكبر من الحد ($kBackupMaxAlerts)');
+  for (final b in bags) {
+    _idOk(b.id, 'قطعة', seenB);
+    _money(b.weightGrams, 'وزن القطعة', positive: true);
+    _money(b.paidEgpPerGram, 'سعر الشراء');
+    _money(b.makingPaidEgp, 'المصنعية');
+    if (b.note.length > 2000) throw _bad('ملاحظة طويلة جدًا');
+  }
+  for (final g in goals) {
+    _idOk(g.id, 'هدف', seenG);
+    _money(g.targetGrams, 'وزن الهدف', positive: true);
+    if (g.name.length > 200) throw _bad('اسم هدف طويل جدًا');
+    final c = g.assetCode;
+    if (c != null && !c.startsWith(g.metal)) throw _bad('أصل الهدف لا يطابق المعدن');
+  }
+  for (final x in sales) {
+    _idOk(x.id, 'عملية بيع', seenS);
+    if (!_idRe.hasMatch(x.bagId)) throw _bad('معرّف قطعة البيع غير صالح');
+    _money(x.soldGrams, 'وزن البيع', positive: true);
+    _money(x.grossEgp, 'إجمالي البيع');
+    _money(x.feesEgp, 'رسوم البيع');
+    _signedMoney(x.costBasisEgp, 'تكلفة البيع');
+    _signedMoney(x.realizedProfitEgp, 'ربح البيع');
+  }
+  for (final a in alerts) {
+    _idOk(a.id, 'تنبيه', seenA);
+    if (!const {15, 30, 60, 1440}.contains(a.cooldownMin)) throw _bad('مدة تهدئة التنبيه غير مسموحة');
+    final t = a.thresholdEgp, cp = a.changePct;
+    if (t != null) _money(t, 'حد التنبيه', positive: true);
+    if (cp != null && (cp <= Decimal.zero || cp > Decimal.fromInt(50) || cp.scale > 4)) throw _bad('نسبة التغير خارج المدى');
+    if (a.kind == AlertKind.threshold && (t == null || a.direction == null)) throw _bad('تنبيه سعر ناقص');
+    if (a.kind != AlertKind.threshold && cp == null) throw _bad('تنبيه نسبة ناقص');
+  }
   final hasZakat = version >= 2;
   final zakat = <ZakatRecord>[
     if (hasZakat)
@@ -328,6 +391,9 @@ BackupFile decodeBackup(String text) {
           );
         }(),
   ];
+  for (final z in zakat) {
+    _idOk(z.id, 'سجل زكاة', seenZ);
+  }
   return BackupFile(
     createdAt: created,
     snapshot: BackupSnapshot(

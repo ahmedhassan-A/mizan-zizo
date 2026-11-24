@@ -102,9 +102,28 @@ class FirebasePushGateway implements PushGateway {
       .map((m) => m.data.map((k, v) => MapEntry(k, v.toString())));
 }
 
-class SupabasePushTokenStore implements PushTokenStore {
+/// يطلب من الخادم إرسال نونس التأكيد لهذا التوكن (الخادم يتحقق أنه صف المستخدم نفسه وغير مؤكد). بدون هذا الطلب لا يُؤكَّد أي جهاز
+/// فلا يصله إشعار خادم. أفضل جهد: الفشل لا يمنع التسجيل، ويُعاد الطلب في النبض التالي.
+abstract interface class PushChallenger {
+  Future<void> requestChallenge(String token);
+}
+
+Future<void> _challengeIfSupported(PushTokenStore store, String token) async {
+  if (store is! PushChallenger) return;
+  try {
+    await (store as PushChallenger).requestChallenge(token);
+  } catch (_) {}
+}
+
+class SupabasePushTokenStore implements PushTokenStore, PushChallenger {
   SupabasePushTokenStore(this._c);
   final SupabaseClient _c;
+
+  @override
+  Future<void> requestChallenge(String token) async {
+    await _c.functions.invoke('push-alerts', body: {'mode': 'challenge', 'token': token});
+  }
+
   @override
   Future<void> register(String token, String secret) async {
     await _c.rpc('register_device_token', params: {'p_token': token, 'p_secret': secret, 'p_platform': 'android'});
@@ -186,7 +205,11 @@ class PushController extends Notifier<PushState> {
         final t2 = await g.token();
         if (t2 == null || t2.isEmpty || t2 == t) rethrow;
         await store.register(t2, secret);
+        await _challengeIfSupported(store, t2);
+        state = const PushState(phase: PushPhase.registered);
+        return;
       }
+      await _challengeIfSupported(store, t);
       state = const PushState(phase: PushPhase.registered);
     } catch (_) {
       state = const PushState(phase: PushPhase.failed);
@@ -217,6 +240,7 @@ Future<void> pushHeartbeat(PushGateway g, PushTokenStore store) async {
     final t = await g.token();
     if (t == null || t.isEmpty) return;
     await store.register(t, await deviceSecret());
+    await _challengeIfSupported(store, t);
   } catch (_) {}
 }
 

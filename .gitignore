@@ -48,3 +48,8 @@ app.*.map.json
 .widget_preview/
 test/failures/
 android/app/google-services.json
+
+# release signing (never commit)
+android/key.properties
+*.jks
+*.keystore

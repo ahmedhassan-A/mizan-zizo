@@ -35,6 +35,7 @@ class LockState {
     this.failedAttempts = 0,
     this.lockedOutUntil,
     this.isLocked = false,
+    this.credentialMissing = false,
   });
 
   final bool enabled;
@@ -47,6 +48,10 @@ class LockState {
 
   /// حالة العرض الحالية: هل الشاشة مقفلة الآن؟
   final bool isLocked;
+
+  /// القفل مفعّل لكن لا رقم محفوظ في التخزين الآمن (مفاتيح الجهاز اتمسحت أو استرجاع على جهاز آخر). نبقى مقفولين ولا نمسح شيئًا:
+  /// لا فتح بلا رقم ولا مسح صامت. الاسترجاع يحتاج مسارًا موثقًا (قرار منتج مفتوح).
+  final bool credentialMissing;
 
   bool get isLockedOut {
     final until = lockedOutUntil;
@@ -68,6 +73,7 @@ class LockState {
     DateTime? lockedOutUntil,
     bool clearLockedOutUntil = false,
     bool? isLocked,
+    bool? credentialMissing,
   }) =>
       LockState(
         enabled: enabled ?? this.enabled,
@@ -76,6 +82,7 @@ class LockState {
         failedAttempts: failedAttempts ?? this.failedAttempts,
         lockedOutUntil: clearLockedOutUntil ? null : (lockedOutUntil ?? this.lockedOutUntil),
         isLocked: isLocked ?? this.isLocked,
+        credentialMissing: credentialMissing ?? this.credentialMissing,
       );
 }
 
@@ -136,6 +143,15 @@ class LockController extends Notifier<LockState> {
 
   bool _disposed = false;
 
+  // قفل بساعة رتيبة (Stopwatch) داخل العملية: تقديم ساعة الجهاز لا يختصره. بعد إعادة تشغيل التطبيق يبقى قفل الساعة الجدارية المحفوظ
+  // + عدّاد المحاولات المحفوظ (لا يُصفَّر بمرور الوقت)؛ فتقديم الساعة مع إعادة التشغيل يوفّر الانتظار فقط ولا يصفّر المحاولات.
+  final Stopwatch _monoSw = Stopwatch();
+  Duration _monoLock = Duration.zero;
+  Duration get _monoRemaining {
+    final r = _monoLock - _monoSw.elapsed;
+    return r.isNegative ? Duration.zero : r;
+  }
+
   @override
   LockState build() {
     _disposed = false;
@@ -165,7 +181,10 @@ class LockController extends Notifier<LockState> {
     }
     // القفل مفعّل لكن تعذّرت قراءة الرقم المخزّن: نبقى مقفولين (لا نفتح عند عطل التخزين).
     // المحاولة التالية في verifyPin تعيد القراءة، فيعود الفتح بالرقم الصحيح متى عاد التخزين.
-    final failClosed = enabled && readFailed;
+    // وكذلك لو القراءة نجحت لكن الرقم غير موجود والقفل مفعّل: إعدادات القفل (SharedPreferences) قد تُستعاد أو تبقى بينما مفاتيح الجهاز
+    // (Keystore) اتمسحت. فتح التطبيق هنا = فشل مفتوح. نبقى مقفولين ونعلّم الحالة بدل المسح الصامت.
+    final credentialMissing = enabled && !readFailed && hash == null;
+    final failClosed = (enabled && readFailed) || credentialMissing;
     if (_disposed) return;
     state = state.copyWith(
       enabled: enabled,
@@ -175,6 +194,7 @@ class LockController extends Notifier<LockState> {
       lockedOutUntil: untilMs == null ? null : DateTime.fromMillisecondsSinceEpoch(untilMs),
       // قفل مفعّل + رقم محفوظ = التطبيق يفتح مقفولًا بعد إعادة التشغيل (لا تجاوز بإعادة الفتح).
       isLocked: enabled && (hash != null || failClosed),
+      credentialMissing: credentialMissing,
     );
   }
 
@@ -223,7 +243,8 @@ class LockController extends Notifier<LockState> {
   /// يُستدعى عند العودة للمقدمة بعد الخلفية؛ يقفل لو تجاوزت المدة المهلة.
   void onResumedAfterBackground(Duration away) {
     if (!state.enabled || !state.hasPin) return;
-    if (away >= state.timeout.duration) {
+    // مدة سالبة = الساعة رجعت للوراء أثناء الخلفية: لا نثق بها ونقفل.
+    if (away.isNegative || away >= state.timeout.duration) {
       state = state.copyWith(isLocked: true);
     }
   }
@@ -231,6 +252,11 @@ class LockController extends Notifier<LockState> {
   /// التحقق من الرقم السري. يطبّق تقييد المحاولات.
   /// يرجع true عند النجاح. عند الفشل يحدّث الحالة (عدّاد + حظر مؤقت).
   Future<bool> verifyPin(String pin) async {
+    final mono = _monoRemaining;
+    if (mono > Duration.zero) {
+      if (!state.isLockedOut) state = state.copyWith(lockedOutUntil: DateTime.now().add(mono));
+      return false;
+    }
     if (state.isLockedOut) return false;
     String? saltB64;
     String? storedHash;
@@ -257,6 +283,10 @@ class LockController extends Notifier<LockState> {
     DateTime? until;
     if (lockout > Duration.zero) {
       until = DateTime.now().add(lockout);
+      _monoLock = lockout;
+      _monoSw
+        ..reset()
+        ..start();
       await _secure.write(key: _kLockedOutUntil, value: until.millisecondsSinceEpoch.toString());
     }
     await _secure.write(key: _kFailed, value: '$failed');

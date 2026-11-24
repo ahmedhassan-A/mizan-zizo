@@ -130,4 +130,33 @@ void main() {
     await t.pump();
     expect(t.widget<TextButton>(find.byKey(const Key('delete-confirm-button'))).onPressed, isNull);
   });
+
+  test('ترتيب الحذف: فشل الـRPC لا يشغّل خطافات الخروج (علامة الإشعارات وصفوف الجهاز تبقى)؛ النجاح يشغّلها بعده', () async {
+    final hooks = <String>[];
+    Future<void> hook() async => hooks.add('hook');
+    for (final fail in [true, false]) {
+      hooks.clear();
+      final gw = _Gw()..failDelete = fail;
+      final c = ProviderContainer(overrides: [
+        authGatewayProvider.overrideWithValue(gw),
+        accountDeleterProvider.overrideWithValue(gw),
+        signOutHooksProvider.overrideWithValue([hook]),
+      ]);
+      addTearDown(c.dispose);
+      c.read(authProvider);
+      Object? err;
+      try {
+        await c.read(authProvider.notifier).deleteAccount('right-pass-1');
+      } catch (e) {
+        err = e;
+      }
+      if (fail) {
+        expect(err, isNotNull);
+        expect(hooks, isEmpty, reason: 'فشل الحذف: لا تنظيف');
+      } else {
+        expect(err, isNull);
+        expect(hooks, ['hook']);
+      }
+    }
+  });
 }

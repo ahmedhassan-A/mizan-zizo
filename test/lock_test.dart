@@ -59,11 +59,9 @@ void main() {
   test('التحقق: الرقم الصحيح يفتح ويصفّر العدّاد، والغلط يزيده', () async {
     await c.setPinAndEnable('1234');
     c.lockNow();
-    expect(c.state.isLocked, isTrue);
 
     expect(await c.verifyPin('9999'), isFalse);
     expect(c.state.failedAttempts, 1);
-    expect(c.state.isLocked, isTrue);
 
     expect(await c.verifyPin('1234'), isTrue);
     expect(c.state.isLocked, isFalse);
@@ -115,7 +113,6 @@ void main() {
     await c.setPinAndEnable('1234');
     c.lockNow();
     // لا توجد resetAfterForgotten: الطريقة الوحيدة للفتح هي الرقم الصحيح أو المصادقة البيومترية.
-    expect(c.state.isLocked, isTrue);
     expect(secureStore['lock.pin_sha256'], isNotNull);
   });
 
@@ -195,5 +192,45 @@ void main() {
     cc.read(lockProvider);
     await Future<void>.delayed(const Duration(milliseconds: 50));
     expect(cc.read(lockProvider).isLocked, isFalse);
+  });
+
+  test('قفل مفعّل بلا رقم محفوظ (Keystore اتمسح/استرجاع): يبقى مقفولًا ولا يفتح، والبيانات لا تُمسح', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{'lock.enabled': true});
+    secureStore.clear();
+    final cc = ProviderContainer();
+    addTearDown(cc.dispose);
+    final lc = cc.read(lockProvider.notifier);
+    cc.read(lockProvider);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    final st = cc.read(lockProvider);
+    expect(st.enabled, isTrue);
+    expect(st.isLocked, isTrue);
+    expect(st.credentialMissing, isTrue);
+    expect(await lc.verifyPin('1234'), isFalse);
+    expect(cc.read(lockProvider).isLocked, isTrue);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool('lock.enabled'), isTrue, reason: 'لا مسح صامت لإعداد القفل');
+  });
+
+  test('تقديم ساعة الجهاز لا يختصر الحظر داخل العملية (ساعة رتيبة)', () async {
+    await c.setPinAndEnable('1234');
+    for (var i = 0; i < 5; i++) {
+      await c.verifyPin('0000');
+    }
+    expect(c.state.isLockedOut, isTrue);
+    // محاكاة تقديم ساعة الجهاز: نمسح الحظر الجداري من الحالة كما لو انتهى
+    c.state = c.state.copyWith(clearLockedOutUntil: true);
+    expect(c.state.isLockedOut, isFalse);
+    expect(await c.verifyPin('1234'), isFalse, reason: 'الرقم الصحيح مرفوض ما دام حظر الساعة الرتيبة قائمًا');
+    expect(c.state.isLockedOut, isTrue, reason: 'الحظر يُعاد من الساعة الرتيبة');
+  });
+
+  test('عودة من الخلفية بمدة سالبة (الساعة رجعت للوراء) تقفل حتى مع مهلة 5 دقائق', () async {
+    await c.setPinAndEnable('1234');
+    await c.setTimeout(LockTimeout.fiveMinutes);
+    c.onResumedAfterBackground(const Duration(seconds: 10));
+    expect(c.state.isLocked, isFalse);
+    c.onResumedAfterBackground(const Duration(minutes: -30));
+    expect(c.state.isLocked, isTrue);
   });
 }

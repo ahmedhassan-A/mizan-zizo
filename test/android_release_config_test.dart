@@ -1,0 +1,30 @@
+import 'dart:io';
+import 'package:flutter_test/flutter_test.dart';
+
+// حراسة مصدرية لإعدادات الإصدار (لا بناء أصلي هنا): مراجعة مستقلة وجدت INTERNET غائبًا عن manifest الرئيسي
+// وتوقيع الإصدار بمفتاح debug والنسخ الاحتياطي التلقائي مفعّلًا.
+void main() {
+  final manifest = File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
+  final gradle = File('android/app/build.gradle.kts').readAsStringSync();
+  test('INTERNET في manifest الرئيسي (لا يكفي manifest الـdebug)', () {
+    expect(manifest, contains('android.permission.INTERNET'));
+  });
+  test('النسخ الاحتياطي التلقائي مقفل ومعه قواعد الاستثناء للإصدارين', () {
+    expect(manifest, contains('android:allowBackup="false"'));
+    expect(manifest, contains('android:dataExtractionRules="@xml/data_extraction_rules"'));
+    expect(manifest, contains('android:fullBackupContent="@xml/backup_rules"'));
+    for (final f in ['backup_rules.xml', 'data_extraction_rules.xml']) {
+      final x = File('android/app/src/main/res/xml/$f').readAsStringSync();
+      expect(x, contains('domain="sharedpref"'));
+      expect(x, contains('domain="database"'));
+    }
+  });
+  test('لا توقيع للإصدار بمفتاح debug', () {
+    expect(gradle.contains('getByName("debug")'), isFalse);
+    expect(gradle, contains('key.properties'));
+  });
+  test('لا مكوّن مُصدَّر غير المشغّل الرئيسي', () {
+    final exported = RegExp('android:exported="true"').allMatches(manifest).length;
+    expect(exported, 1);
+  });
+}

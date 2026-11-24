@@ -84,8 +84,9 @@ class AuthController extends Notifier<AuthState> {
     final email = state.email;
     if (email == null || password.isEmpty) throw const AuthFailure('اكتب كلمة السر عشان نتأكد إنه إنت');
     await _g.signIn(email, password);
-    await _runSignOutHooks();
+    // الحذف أولًا: لو فشل يبقى المستخدم داخلًا وكل شيء (علامة الإشعارات، صفوف الجهاز) كما هو. التنظيف بعد نجاح الحذف فقط.
     await d.deleteMyAccount();
+    await _runSignOutHooks();
     state = const AuthState();
   }
 

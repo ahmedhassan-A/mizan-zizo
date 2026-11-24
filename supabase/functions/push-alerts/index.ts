@@ -98,13 +98,24 @@ async function evaluate() {
   const c = sb();
   const spot = await getSpot();
   if (!spot) return json({ ok: true, skipped: "no_fresh_spot" });
-  const rules = await c.from("alerts").select("id,owner_id,asset_code,kind,direction,threshold_egp,basis,cooldown_min,active,last_triggered_at")
-    .eq("active", true).eq("kind", "threshold").limit(1000);
-  if (rules.error) return json({ ok: false, error: "db_read" }, 500);
+  // Paged read in a stable order (owner_id, id) so no rule is skipped by a fixed window; hard caps bound one run (server also caps 200 alerts per user).
+  const PAGE = 1000, MAX_RULES = 10000, BUDGET_MS = 40000;
+  const t0 = Date.now();
+  const all: Rule[] = [];
+  for (let from = 0; from < MAX_RULES; from += PAGE) {
+    const pg = await c.from("alerts").select("id,owner_id,asset_code,kind,direction,threshold_egp,basis,cooldown_min,active,last_triggered_at")
+      .eq("active", true).eq("kind", "threshold").order("owner_id").order("id").range(from, from + PAGE - 1);
+    if (pg.error) return json({ ok: false, error: "db_read" }, 500);
+    all.push(...(pg.data as Rule[]));
+    if ((pg.data as Rule[]).length < PAGE) break;
+  }
+  const rules = { data: all };
+  let timedOut = false;
   const now = Date.now();
   let fired = 0, sent = 0, dropped = 0, reverted = 0, noDevice = 0, claimLost = 0;
   const why: Record<string, number> = {};
   for (const r of rules.data as Rule[]) {
+    if (Date.now() - t0 > BUDGET_MS) { timedOut = true; break; }
     const thr = r.threshold_egp === null ? null : parse(String(r.threshold_egp));
     const v = evaluateRule(r, spot, now, thr);
     if (!v.fire) { why[v.reason ?? "?"] = (why[v.reason ?? "?"] ?? 0) + 1; continue; }
@@ -134,7 +145,7 @@ async function evaluate() {
     }
   }
   await c.rpc("device_purge_stale");
-  return json({ ok: true, rules: rules.data.length, fired, sent, dropped, reverted, noDevice, claimLost, why });
+  return json({ ok: true, rules: rules.data.length, fired, sent, dropped, reverted, noDevice, claimLost, why, timedOut });
 }
 
 Deno.serve(async (req) => {

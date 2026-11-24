@@ -49,6 +49,17 @@ class _S implements PushTokenStore {
   Future<bool> confirm(String t, String secret, String nonce) async => true;
 }
 
+class _SC extends _S implements PushChallenger {
+  _SC({this.challengeFails = false});
+  final bool challengeFails;
+  final challenged = <String>[];
+  @override
+  Future<void> requestChallenge(String token) async {
+    challenged.add(token);
+    if (challengeFails) throw Exception('fn down');
+  }
+}
+
 Future<(PushPhase, _G, _S)> _run(_G g, _S s, {bool signedIn = true, bool noStore = false}) async {
   final c = ProviderContainer(overrides: [
     if (signedIn) authProvider.overrideWith(_SignedIn.new),
@@ -100,4 +111,33 @@ void main() {
     final (ph, _, __) = await _run(_G(PushPermission.granted), _S(), noStore: true);
     expect(ph, PushPhase.unavailable);
   });
+  test('بعد التسجيل يُطلب نونس التأكيد للتوكن المسجّل (وإلا لا يتأكد جهاز أبدًا)', () async {
+    final sc = _SC();
+    final (ph, _, __) = await _run(_G(PushPermission.granted), sc);
+    expect(ph, PushPhase.registered);
+    expect(sc.challenged, ['tok-1']);
+  });
+  test('فشل طلب التأكيد لا يُفشل التسجيل ولا يُدّعى تأكيد', () async {
+    final sc = _SC(challengeFails: true);
+    final (ph, _, __) = await _run(_G(PushPermission.granted), sc);
+    expect(ph, PushPhase.registered);
+    expect(sc.saved, ['tok-1']);
+  });
+  test('فشل التسجيل: لا يُطلب تأكيد', () async {
+    final sc = _SC()..saved;
+    final f = _SCfail();
+    final (ph, _, __) = await _run(_G(PushPermission.granted), f);
+    expect(ph, PushPhase.failed);
+    expect(f.challenged, isEmpty);
+  });
+  test('النبض يطلب التأكيد أيضًا (يعيد المحاولة لو الطلب الأول ضاع)', () async {
+    final sc = _SC();
+    await pushHeartbeat(_G(PushPermission.granted), sc);
+    expect(sc.challenged, ['tok-1']);
+  });
+}
+
+class _SCfail extends _SC {
+  @override
+  Future<void> register(String t, String secret) async => throw Exception('net');
 }
