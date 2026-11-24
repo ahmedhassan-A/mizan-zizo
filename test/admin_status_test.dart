@@ -18,6 +18,9 @@ void main() {
   });
 
   testWidgets('تعرض حالة الأسعار الفعلية بلا سجلات خادم مخترعة', (t) async {
+    t.view.physicalSize = const Size(800, 4000);
+    t.view.devicePixelRatio = 1.0;
+    addTearDown(t.view.reset);
     await t.pumpWidget(_host());
     await t.pumpAndSettle();
     expect(find.text('حالة المصادر'), findsOneWidget);
