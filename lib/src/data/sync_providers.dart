@@ -12,12 +12,15 @@ final remoteStoreProvider = Provider<RemoteStore?>((ref) => null);
 enum SyncPhase { idle, running, done, failed }
 
 class SyncStatus {
-  const SyncStatus({this.phase = SyncPhase.idle, this.lastOkAt, this.message});
+  const SyncStatus({this.phase = SyncPhase.idle, this.lastOkAt, this.message, this.held = const []});
   final SyncPhase phase;
   final DateTime? lastOkAt;
 
   /// رسالة عربية صادقة بما حدث (أرقام فعلية أو سبب الفشل).
   final String? message;
+
+  /// عناصر معلّقة لم تُرفع لتجاوزها حدود الحجم (أسماء مقروءة)؛ تبقى على الجهاز.
+  final List<String> held;
 }
 
 /// يشغّل المزامنة لمالك مسجَّل فقط. لا شيء يُرسل للضيف أبدًا.
@@ -62,7 +65,8 @@ class SyncController extends Notifier<SyncStatus> {
         state = SyncStatus(
           phase: SyncPhase.failed,
           lastOkAt: state.lastOkAt,
-          message: 'المزامنة ماكملتش (${rep.failures.length} مشكلة). بياناتك المحلية سليمة وهنعيد المحاولة.',
+          held: List.of(rep.quarantined),
+          message: syncFailureMessage(rep),
         );
       }
     } catch (_) {
@@ -94,3 +98,20 @@ final unresolvedSaleConflictsProvider = Provider<int>((ref) {
   final list = ref.watch(conflictsProvider).value ?? const <SavedConflict>[];
   return list.where((c) => c.isUnresolvedSale).length;
 });
+
+/// رسالة صادقة بما رُفع وما لم يُرفع. العناصر المعزولة دائمة لا تُعاد بالمحاولة؛ بقية المشاكل تُعاد.
+String syncFailureMessage(SyncReport rep) {
+  final other = rep.failures.where((f) => !f.startsWith('عنصر أكبر من حد المزامنة')).toList();
+  final b = StringBuffer();
+  if (rep.quarantined.isNotEmpty) {
+    b.write('المزامنة اترفع منها ${rep.pushed} بس: ${rep.quarantined.length} عنصر ما اترفعش لأن حجمه أكبر من حد المزامنة، وهو: ${rep.quarantined.join('، ')}. '
+        'ده مش هيتحل بإعادة المحاولة، والعنصر باقي على جهازك سليم ومش متزامن مع حسابك.');
+  }
+  if (other.isNotEmpty) {
+    if (b.isNotEmpty) b.write(' ');
+    b.write(other.length == 1 && other.first.length <= 220
+        ? other.first
+        : 'في ${other.length} مشكلة تانية في المزامنة، بياناتك المحلية سليمة وهنعيد المحاولة.');
+  }
+  return b.toString();
+}

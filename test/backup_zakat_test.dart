@@ -169,4 +169,17 @@ void zakatCapTests() {
         throwsA(isA<BackupFormatException>().having((e) => e.message, 'msg', contains('أكبر من الحد'))));
     expect(db.loadZakatRecords().map((r) => r.id).toSet(), {'legacy', 'r1'});
   });
+
+  test('أرقام التقرير: العشرية والأُسّية والأصفار اللاحقة والأعداد الضخمة تُرفض (لا نفترض تطابق Postgres numeric)', () {
+    String withRaw(String raw) {
+      final j = rec('n', '100').reportJson;
+      return j.substring(0, j.length - 1) + ',"x":$raw}';
+    }
+
+    expect(zakatReportWithinCaps(withRaw('5')), isTrue);
+    for (final raw in ['1.50', '1.0', '1e30', '1E-7', '12345678901234567890', '-0.0', '9007199254740993']) {
+      expect(zakatReportWithinCaps(withRaw(raw)), isFalse, reason: raw);
+    }
+    expect(zakatReportWithinCaps(rec('n', '100').reportJson), isTrue, reason: 'تقرير حقيقي سليم');
+  });
 }

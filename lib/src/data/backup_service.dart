@@ -156,7 +156,7 @@ String encodeBackup(BackupSnapshot snapshot, {required DateTime now}) {
   for (final z in snapshot.zakatRecords) {
     if (!zakatReportWithinCaps(z.reportJson)) {
       throw const BackupFormatException(
-          'في سجل زكاة قديم أكبر من الحد المسموح، فالنسخة مااتعملتش عشان ماتبقاش ملف مش هيتفتح. بياناتك سليمة.');
+          'في سجل زكاة قديم أكبر من الحد المسموح، فالنسخة مااتعملتش عشان ماتبقاش ملف مش هيتفتح. بياناتك سليمة على جهازك. ماتمسحش سجلات الزكاة؛ لسه مفيش حل تلقائي لنسخة فيها السجل ده.');
     }
   }
   final payload = _payload(snapshot);

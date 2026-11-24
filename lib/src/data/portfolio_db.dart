@@ -20,11 +20,13 @@ int pgJsonbRenderedBytes(String json) {
   int walk(Object? v) {
     if (v == null) return 4;
     if (v is bool) return v ? 4 : 5;
-    if (v is int) return v.toString().length;
-    if (v is double) {
-      if (v.isNaN || v.isInfinite) throw const FormatException('رقم غير صالح');
-      return Decimal.parse(v.toString()).toString().length;
+    // تقارير الزكاة نصوص وأعداد صحيحة صغيرة فقط (v وm). أي رقم عشري أو أُسّي أو ضخم يُرفض: لا نفترض أن عدّاد
+    // Dart يطابق تمثيل Postgres numeric (أصفار لاحقة، دقة، أُس). تطابق النصوص مع Postgres غير مُثبت بقاعدة بيانات.
+    if (v is int) {
+      if (v.abs() > 1000000) throw const FormatException('رقم كبير');
+      return v.toString().length;
     }
+    if (v is double) throw const FormatException('رقم غير صحيح غير مسموح في التقرير');
     if (v is String) return utf8.encode(jsonEncode(v)).length;
     if (v is List) {
       var n = 2;
