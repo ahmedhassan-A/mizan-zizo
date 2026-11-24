@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/assets/catalog.dart';
 import '../../core/format/numfmt.dart';
 import '../../data/lock_state.dart';
 import '../../data/settings.dart';
@@ -64,6 +65,8 @@ class MoreScreen extends ConsumerWidget {
               ),
           ],
         ),
+        const SizedBox(height: MizanSpacing.x3),
+        const _Section(title: 'المفضلة في الرئيسية', children: [FavoriteAssetsPanel()]),
         const SizedBox(height: MizanSpacing.x3),
         const _Section(title: 'الحساب', children: [AccountPanel()]),
         const SizedBox(height: MizanSpacing.x3),
@@ -294,6 +297,53 @@ class _Section extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// اختيار الأصول اللي تظهر في بطاقة الرئيسية (7.8 بند 5): رقائق بحالة مختارة ذهبية.
+class FavoriteAssetsPanel extends ConsumerWidget {
+  const FavoriteAssetsPanel({super.key});
+
+  Widget _chips(BuildContext context, WidgetRef ref, SettingsState settings, bool Function(AssetDef) test) {
+    final p = context.palette;
+    return Wrap(
+        spacing: MizanSpacing.x2,
+        runSpacing: MizanSpacing.x2,
+        children: [
+          for (final a in kAssets.where(test))
+            FilterChip(
+              key: Key('fav-${a.code}'),
+              label: Text(a.nameAr),
+              selected: settings.homeAssets.contains(a.code),
+              selectedColor: p.gold.withValues(alpha: 0.18),
+              checkmarkColor: p.gold,
+              side: BorderSide(color: settings.homeAssets.contains(a.code) ? p.gold : p.hairline),
+              labelStyle: TextStyle(color: settings.homeAssets.contains(a.code) ? p.gold : p.text),
+              onSelected: (_) => ref.read(settingsProvider.notifier).toggleHomeAsset(a.code),
+            ),
+        ],
+      );
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = context.palette;
+    final settings = ref.watch(settingsProvider);
+    return Padding(
+      padding: const EdgeInsets.all(MizanSpacing.x4),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('العيارات والمعادن', style: TextStyle(color: p.faint, fontSize: MizanType.s12)),
+        const SizedBox(height: MizanSpacing.x2),
+        _chips(context, ref, settings, (a) => a.kind != AssetKind.currency),
+        const SizedBox(height: MizanSpacing.x3),
+        Text('العملات', style: TextStyle(color: p.faint, fontSize: MizanType.s12)),
+        const SizedBox(height: MizanSpacing.x2),
+        _chips(context, ref, settings, (a) => a.kind == AssetKind.currency),
+        const SizedBox(height: MizanSpacing.x3),
+        Text('بتتحكم في اللي يظهر في بطاقة الرئيسية بس. الأسعار كلها بالجنيه المصري.',
+            style: TextStyle(color: p.faint, fontSize: MizanType.s12)),
+      ]),
     );
   }
 }

@@ -17,7 +17,6 @@ import 'home_portfolio_card.dart';
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
-  static const _secondary = ['GOLD_24', 'GOLD_18', 'GOLD_POUND', 'SILVER_999', 'USD'];
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -41,7 +40,8 @@ class HomeScreen extends ConsumerWidget {
       ),
       data: (b) {
         final hero = b['GOLD_21'];
-        final minis = [for (final code in _secondary) if (b[code] != null) b[code]!];
+        final fav = ref.watch(settingsProvider).homeAssets;
+        final minis = [for (final code in fav) if (b[code] != null) b[code]!];
         return RefreshIndicator(
          onRefresh: () => _refreshBoard(ref),
          child: ListView(

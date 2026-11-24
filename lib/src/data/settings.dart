@@ -2,7 +2,11 @@ import 'package:decimal/decimal.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../core/assets/catalog.dart';
 import '../core/format/numfmt.dart';
+
+/// الأصول اللي بتظهر في بطاقة الرئيسية افتراضيًّا (قبل ما المستخدم يختار).
+const kDefaultHomeAssets = <String>['GOLD_24', 'GOLD_18', 'GOLD_POUND', 'SILVER_999', 'USD'];
 
 /// إعدادات الجهاز المحلية: المظهر وشكل الأرقام (19.1: للضيف محليًا على الجهاز فقط).
 enum MizanThemeMode { dark, light, system }
@@ -13,6 +17,7 @@ class SettingsState {
     this.numerals = MizanNumerals.latn,
     this.hideAmounts = false,
     this.weeklySummary = false,
+    this.homeAssets = kDefaultHomeAssets,
   });
 
   final MizanThemeMode themeMode;
@@ -24,13 +29,21 @@ class SettingsState {
   /// بطاقة الملخص الأسبوعي داخل التطبيق (19.6): معطلة افتراضيًّا، وتفعيلها اختيار المستخدم.
   final bool weeklySummary;
 
+  /// العيارات/المعادن/العملات المفضلة اللي تظهر في بطاقة الرئيسية (7.8 بند 5). اختيار عرض فقط: مفيش تحويل عملة.
+  final List<String> homeAssets;
+
   SettingsState copyWith(
-          {MizanThemeMode? themeMode, MizanNumerals? numerals, bool? hideAmounts, bool? weeklySummary}) =>
+          {MizanThemeMode? themeMode,
+          MizanNumerals? numerals,
+          bool? hideAmounts,
+          bool? weeklySummary,
+          List<String>? homeAssets}) =>
       SettingsState(
         themeMode: themeMode ?? this.themeMode,
         numerals: numerals ?? this.numerals,
         hideAmounts: hideAmounts ?? this.hideAmounts,
         weeklySummary: weeklySummary ?? this.weeklySummary,
+        homeAssets: homeAssets ?? this.homeAssets,
       );
 }
 
@@ -39,6 +52,7 @@ class SettingsController extends Notifier<SettingsState> {
   static const _kNumerals = 'settings.numerals';
   static const _kHideAmounts = 'settings.hideAmounts';
   static const _kWeekly = 'settings.weeklySummary';
+  static const _kHomeAssets = 'settings.homeAssets';
 
   @override
   SettingsState build() {
@@ -55,7 +69,25 @@ class SettingsController extends Notifier<SettingsState> {
       numerals: n == 'arab' ? MizanNumerals.arab : MizanNumerals.latn,
       hideAmounts: prefs.getBool(_kHideAmounts) ?? false,
       weeklySummary: prefs.getBool(_kWeekly) ?? false,
+      homeAssets: _validHome(prefs.getStringList(_kHomeAssets)),
     );
+  }
+
+  /// يقبل بس رموز موجودة في الكتالوج؛ غير كده (أو غياب القيمة) يرجع للافتراضي.
+  static List<String> _validHome(List<String>? raw) {
+    if (raw == null) return kDefaultHomeAssets;
+    final known = {for (final a in kAssets) a.code};
+    return [for (final c in raw) if (known.contains(c)) c];
+  }
+
+  Future<void> toggleHomeAsset(String code) async {
+    final cur = {...state.homeAssets};
+    cur.contains(code) ? cur.remove(code) : cur.add(code);
+    // الترتيب ثابت حسب الكتالوج.
+    final next = [for (final a in kAssets) if (cur.contains(a.code)) a.code];
+    state = state.copyWith(homeAssets: next);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(_kHomeAssets, next);
   }
 
   Future<void> setThemeMode(MizanThemeMode mode) async {
