@@ -176,7 +176,16 @@ class PushController extends Notifier<PushState> {
         state = const PushState(phase: PushPhase.failed);
         return;
       }
-      await store.register(t, await deviceSecret());
+      final secret = await deviceSecret();
+      try {
+        await store.register(t, secret);
+      } catch (_) {
+        // حجز/تعارض (توكن مسجّل لغيرنا): نبدّل التوكن مرة واحدة ونعيد. المهاجم لا يستطيع تخمين توكن جديد.
+        await g.revokeToken();
+        final t2 = await g.token();
+        if (t2 == null || t2.isEmpty || t2 == t) rethrow;
+        await store.register(t2, secret);
+      }
       state = const PushState(phase: PushPhase.registered);
     } catch (_) {
       state = const PushState(phase: PushPhase.failed);
@@ -200,13 +209,13 @@ Future<void> retryPendingPushCleanup(PushTokenStore store) async {
   } catch (_) {}
 }
 
-/// نبض عند فتح التطبيق وهو داخل: يجدد last_seen_at لصف هذا الجهاز فقط إن كان الإذن ممنوحًا. أفضل جهد.
+/// نبض عند فتح التطبيق وهو داخل: تسجيل متكرر آمن (يجدد last_seen_at ويعيد إنشاء صف حذفه التنظيف)، فقط إن كان الإذن ممنوحًا. أفضل جهد.
 Future<void> pushHeartbeat(PushGateway g, PushTokenStore store) async {
   try {
     if (await g.permission() != PushPermission.granted) return;
     final t = await g.token();
     if (t == null || t.isEmpty) return;
-    await store.touch(t, await deviceSecret());
+    await store.register(t, await deviceSecret());
   } catch (_) {}
 }
 

@@ -150,6 +150,30 @@ void main() {
     expect(a.order.first, 'revoke');
   });
 
+  test('حجز توكن معروف من مهاجم: التسجيل يفشل فيُبدَّل التوكن مرة ويسجَّل الجديد (تعافٍ)', () async {
+    final a = _Auth();
+    final g = _SeqG();
+    final s = _SquatS();
+    final c = ProviderContainer(overrides: [
+      authGatewayProvider.overrideWithValue(a),
+      pushGatewayProvider.overrideWithValue(g),
+      pushTokenStoreProvider.overrideWithValue(s),
+    ]);
+    addTearDown(c.dispose);
+    c.read(authProvider);
+    await c.read(pushControllerProvider.notifier).enable();
+    expect(c.read(pushControllerProvider).phase, PushPhase.registered);
+    expect(s.registered, ['fresh-token-0123456789ab']);
+  });
+
+  test('النبض يعيد التسجيل (يعيد إنشاء صف حذفه التنظيف) ولا يفعل شيئًا بلا إذن', () async {
+    final g = _SeqG();
+    final s = _SquatS();
+    g.i = 1;
+    await pushHeartbeat(g, s);
+    expect(s.registered, ['fresh-token-0123456789ab']);
+  });
+
   test('تحقق المستلم على الجهاز: لا تأكيد إلا لرسالة uid فيها = الحساب الداخل الآن', () {
     const ok = {'kind': 'confirm', 'nonce': 'n1', 'uid': 'u1'};
     expect(routePushMessage(ok, 'u1'), PushAction.confirm);
@@ -181,6 +205,42 @@ void main() {
     expect(confirms, ['good']);
     await sub!.cancel();
   });
+}
+
+class _SeqG implements PushGateway {
+  final tokens = ['squatted-token-0123456789', 'fresh-token-0123456789ab'];
+  var i = 0;
+  var revokes = 0;
+  @override
+  Future<PushPermission> permission() async => PushPermission.granted;
+  @override
+  Future<PushPermission> request() async => PushPermission.granted;
+  @override
+  Future<String?> token() async => tokens[i.clamp(0, tokens.length - 1)];
+  @override
+  Future<void> revokeToken() async {
+    revokes++;
+    i++;
+  }
+
+  @override
+  Stream<Map<String, String>> get messages => const Stream.empty();
+}
+
+class _SquatS implements PushTokenStore {
+  final registered = <String>[];
+  @override
+  Future<void> register(String t, String secret) async {
+    if (t.startsWith('squatted')) throw Exception('42501');
+    registered.add(t);
+  }
+
+  @override
+  Future<void> release(String secret) async {}
+  @override
+  Future<void> touch(String t, String secret) async {}
+  @override
+  Future<bool> confirm(String t, String secret, String nonce) async => true;
 }
 
 class _Gw2 implements PushGateway {
