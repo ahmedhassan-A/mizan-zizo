@@ -161,7 +161,7 @@ class _PriceShareSheetState extends ConsumerState<_PriceShareSheet> {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(MizanSpacing.x5),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Text('معاينة البطاقة قبل المشاركة',
+        Text(tr('معاينة البطاقة قبل المشاركة', 'Card preview before sharing'),
             style: TextStyle(color: p.text, fontSize: 18, fontWeight: FontWeight.w600)),
         const SizedBox(height: MizanSpacing.x3),
         Center(
@@ -173,7 +173,7 @@ class _PriceShareSheetState extends ConsumerState<_PriceShareSheet> {
         SwitchListTile(
           value: _light,
           onChanged: (v) => setState(() => _light = v),
-          title: Text('ثيم فاتح', style: TextStyle(color: p.text)),
+          title: Text(tr('ثيم فاتح', 'Light theme'), style: TextStyle(color: p.text)),
           activeThumbColor: p.gold,
         ),
         SizedBox(
@@ -182,7 +182,7 @@ class _PriceShareSheetState extends ConsumerState<_PriceShareSheet> {
             style: FilledButton.styleFrom(backgroundColor: p.gold, foregroundColor: p.onGold),
             onPressed: _sharing ? null : _share,
             icon: const Icon(Icons.share_outlined, size: 18),
-            label: Text(_sharing ? 'بيترسم…' : 'شارك البطاقة'),
+            label: Text(_sharing ? tr('بيترسم…', 'Drawing…') : tr('شارك البطاقة', 'Share the card')),
           ),
         ),
       ]),

@@ -1,4 +1,5 @@
 import 'package:mizan/src/core/clock.dart';
+import '../../core/ui_lang.dart';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -170,7 +171,7 @@ class _ZakatShareSheetState extends ConsumerState<_ZakatShareSheet> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text('معاينة البطاقة قبل المشاركة',
+            Text(tr('معاينة البطاقة قبل المشاركة', 'Card preview before sharing'),
                 style: TextStyle(color: p.text, fontSize: 18, fontWeight: FontWeight.w600)),
             const SizedBox(height: MizanSpacing.x3),
             Center(
@@ -192,13 +193,13 @@ class _ZakatShareSheetState extends ConsumerState<_ZakatShareSheet> {
             SwitchListTile(
               value: _showWealth,
               onChanged: (v) => setState(() => _showWealth = v),
-              title: Text('إظهار إجمالي المال', style: TextStyle(color: p.text)),
+              title: Text(tr('إظهار إجمالي المال', 'Show total wealth'), style: TextStyle(color: p.text)),
               activeThumbColor: p.gold,
             ),
             SwitchListTile(
               value: _showBags,
               onChanged: (v) => setState(() => _showBags = v),
-              title: Text('إظهار تفصيل الباقات', style: TextStyle(color: p.text)),
+              title: Text(tr('إظهار تفصيل الباقات', 'Show piece breakdown'), style: TextStyle(color: p.text)),
               activeThumbColor: p.gold,
             ),
             const SizedBox(height: MizanSpacing.x2),
@@ -209,7 +210,7 @@ class _ZakatShareSheetState extends ConsumerState<_ZakatShareSheet> {
                     backgroundColor: p.gold, foregroundColor: p.onGold),
                 onPressed: _sharing ? null : _share,
                 icon: const Icon(Icons.share_outlined, size: 18),
-                label: Text(_sharing ? 'بيترسم…' : 'شارك البطاقة'),
+                label: Text(_sharing ? tr('بيترسم…', 'Drawing…') : tr('شارك البطاقة', 'Share the card')),
               ),
             ),
           ],

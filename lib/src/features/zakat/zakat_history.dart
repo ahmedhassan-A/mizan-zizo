@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/ui_lang.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -32,18 +33,18 @@ class ZakatHistorySheet extends ConsumerWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text('سجل الزكاة', style: TextStyle(color: p.text, fontSize: 18, fontWeight: FontWeight.w600)),
+          Text(tr('سجل الزكاة', 'Zakat record'), style: TextStyle(color: p.text, fontSize: 18, fontWeight: FontWeight.w600)),
           const SizedBox(height: MizanSpacing.x2),
-          Text('كل سجل لقطة ثابتة بالأرقام وقت الحفظ، مش بيتحسب من جديد.',
+          Text(tr('كل سجل لقطة ثابتة بالأرقام وقت الحفظ، مش بيتحسب من جديد.', 'Each record is a fixed snapshot of the numbers at the time of saving and is not recalculated.'),
               style: TextStyle(color: p.muted, fontSize: 12)),
           const SizedBox(height: MizanSpacing.x3),
           records.when(
             loading: () => const SkeletonBox(height: 96),
-            error: (_, _) => Text('السجل ماتفتحش.', style: TextStyle(color: p.warn)),
+            error: (_, _) => Text(tr('السجل ماتفتحش.', 'The record couldn\'t be opened.'), style: TextStyle(color: p.warn)),
             data: (list) => list.isEmpty
                 ? Padding(
                     padding: const EdgeInsets.all(16),
-                    child: Text('لسه مفيش سجلات محفوظة.', style: TextStyle(color: p.muted)))
+                    child: Text(tr('لسه مفيش سجلات محفوظة.', 'No saved records yet.'), style: TextStyle(color: p.muted)))
                 : Flexible(
                     child: ListView(
                       shrinkWrap: true,
@@ -70,23 +71,23 @@ class _Row extends ConsumerWidget {
           [
             rec.dueText == kZakatUnderReview
                 ? rec.dueText
-                : (rec.reached ? 'الزكاة المستحقة: ${rec.dueText}' : 'دون النصاب'),
+                : (rec.reached ? tr('الزكاة المستحقة: ${rec.dueText}', 'Zakat due: ${rec.dueText}') : tr('دون النصاب', 'Below nisab')),
             if ((ZakatReportData.methodVersionOf(rec.reportJson) ?? ZakatEngine.methodVersion) < ZakatEngine.methodVersion)
-              'حُسب بطريقة سابقة',
+              tr('حُسب بطريقة سابقة', 'Calculated with an earlier method'),
           ].join(' · '),
           style: TextStyle(color: p.muted)),
       trailing: IconButton(
-        tooltip: 'احذف السجل',
+        tooltip: tr('احذف السجل', 'Delete record'),
         icon: const Icon(Icons.delete_outline),
         onPressed: () async {
           final ok = await showDialog<bool>(
             context: context,
             builder: (c) => AlertDialog(
-              title: const Text('تحذف السجل؟'),
-              content: const Text('السجل هيتمسح من جهازك ومش هينفع ترجعه.'),
+              title: Text(tr('تحذف السجل؟', 'Delete the record?')),
+              content: Text(tr('السجل هيتمسح من جهازك ومش هينفع ترجعه.', 'The record will be deleted from your device and cannot be recovered.')),
               actions: [
-                TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('لأ')),
-                TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('احذف')),
+                TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('لأ', 'No'))),
+                TextButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('احذف', 'Delete'))),
               ],
             ),
           );
@@ -96,7 +97,7 @@ class _Row extends ConsumerWidget {
             } catch (_) {
               if (context.mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('مقدرناش نمسح السجل، وهو لسه موجود. حاول تاني.')));
+                    SnackBar(content: Text(tr('مقدرناش نمسح السجل، وهو لسه موجود. حاول تاني.', 'Couldn\'t delete the record; it still exists. Try again.'))));
               }
             }
           }
@@ -137,7 +138,7 @@ class _SavedRecordViewState extends State<SavedRecordView> {
       padding: const EdgeInsets.all(MizanSpacing.x5),
       child: SingleChildScrollView(
         child: data == null
-            ? Text('السجل ده تالف ومش هينفع يتعرض.', style: TextStyle(color: p.warn))
+            ? Text(tr('السجل ده تالف ومش هينفع يتعرض.', 'This record is corrupted and cannot be displayed.'), style: TextStyle(color: p.warn))
             : Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -154,7 +155,7 @@ class _SavedRecordViewState extends State<SavedRecordView> {
                     child: FilledButton.icon(
                       onPressed: _busy ? null : () => _export(data!),
                       icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
-                      label: Text(_busy ? 'بيتولّد…' : 'احفظ أو شارك PDF'),
+                      label: Text(_busy ? tr('بيتولّد…', 'Generating…') : tr('احفظ أو شارك PDF', 'Save or share PDF')),
                     ),
                   ),
                 ],
@@ -174,7 +175,7 @@ class _SavedRecordViewState extends State<SavedRecordView> {
         ShareParams(files: [XFile.fromData(bytes, mimeType: 'application/pdf', name: 'zakat-record.pdf')]),
       );
     } catch (_) {
-      if (mounted) setState(() => _error = 'التقرير ماتولدش. جرّب تاني.');
+      if (mounted) setState(() => _error = tr('التقرير ماتولدش. جرّب تاني.', 'The report wasn\'t generated. Try again.'));
     } finally {
       if (mounted) setState(() => _busy = false);
     }

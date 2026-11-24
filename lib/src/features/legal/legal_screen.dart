@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../core/ui_lang.dart';
 
 import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
@@ -14,15 +15,33 @@ class LegalScreen extends StatelessWidget {
     final p = context.palette;
     final isPrivacy = kind == LegalKind.privacy;
     return Scaffold(
-      appBar: AppBar(title: Text(isPrivacy ? 'سياسة الخصوصية' : 'شروط الاستخدام')),
+      appBar: AppBar(title: Text(isPrivacy ? tr('سياسة الخصوصية', 'Privacy policy') : tr('شروط الاستخدام', 'Terms of use'))),
       body: ListView(
         padding: const EdgeInsets.all(MizanSpacing.x4),
         children: [
+          if (UiLang.english) ...[
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(MizanSpacing.x4),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('English translation pending qualified legal review. The Arabic original below is the reference text.',
+                      key: const Key('legal-translation-caveat'), style: TextStyle(color: p.warn, fontSize: MizanType.s14, height: 1.6)),
+                  const SizedBox(height: MizanSpacing.x2),
+                  Directionality(
+                    textDirection: TextDirection.rtl,
+                    child: Text('النص القانوني الكامل لسه ماتعتمدش. الصفحة دي مسودة مبدئية.\nالأسعار استرشادية وقد تختلف عن أسعار المحلات.\nأسعار الصاغة المحلية مش من مصدر مرخص، فكل أرقام الشراء والبيع تقديرية.',
+                        style: TextStyle(color: p.muted, fontSize: MizanType.s14, height: 1.7)),
+                  ),
+                ]),
+              ),
+            ),
+            const SizedBox(height: MizanSpacing.x3),
+          ],
           Card(
             child: Padding(
               padding: const EdgeInsets.all(MizanSpacing.x4),
               child: Text(
-                'النص القانوني الكامل لسه ماتعتمدش. الصفحة دي مسودة مبدئية.',
+                tr('النص القانوني الكامل لسه ماتعتمدش. الصفحة دي مسودة مبدئية.', 'The full legal text is not approved yet. This page is a preliminary draft.'),
                 style: TextStyle(color: p.muted, fontSize: MizanType.s14, height: 1.7),
               ),
             ),
@@ -34,19 +53,20 @@ class LegalScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('تنويه ثابت', style: TextStyle(color: p.text, fontWeight: FontWeight.w600)),
+                  Text(tr('تنويه ثابت', 'Standing notice'), style: TextStyle(color: p.text, fontWeight: FontWeight.w600)),
                   const SizedBox(height: 6),
                   Text(
-                    'الأسعار استرشادية وقد تختلف عن أسعار المحلات.',
+                    tr('الأسعار استرشادية وقد تختلف عن أسعار المحلات.', 'Prices are indicative and may differ from shop prices.'),
                     style: TextStyle(color: p.muted, fontSize: MizanType.s14, height: 1.7),
                   ),
 
                   const SizedBox(height: MizanSpacing.x3),
-                  Text('مصادر البيانات', style: TextStyle(color: p.text, fontWeight: FontWeight.w600)),
+                  Text(tr('مصادر البيانات', 'Data sources'), style: TextStyle(color: p.text, fontWeight: FontWeight.w600)),
                   const SizedBox(height: 6),
                   Text(
-                    'سعر الذهب والفضة العالمي من gold-api.com، وسعر الدولار والعملات من Frankfurter (أسعار مرجعية من بنوك مركزية). '
+                    tr('سعر الذهب والفضة العالمي من gold-api.com، وسعر الدولار والعملات من Frankfurter (أسعار مرجعية من بنوك مركزية). '
                     'أسعار الصاغة المحلية مش من مصدر مرخص، فكل أرقام الشراء والبيع تقديرية.',
+                    'Global gold and silver prices come from gold-api.com, and the dollar and currency rates from Frankfurter (reference rates from central banks). Local jeweller prices are not from a licensed source, so all buy and sell numbers are estimates.'),
                     key: const ValueKey('legal-sources'),
                     style: TextStyle(color: p.muted, fontSize: MizanType.s14, height: 1.7),
                   ),
