@@ -47,6 +47,7 @@ String v1File() {
 
 void main() {
   zakatCapTests();
+  pgRenderParityTests();
   test('النسخة v2 تحمل سجلات الزكاة وتعيدها حرفيًّا (استبدال ودمج)', () {
     final a = PortfolioDb.openAt(':memory:', ownerId: 'u:a');
     a.insertZakatRecord(rec('r1', '100'));
@@ -194,5 +195,28 @@ void zakatCapTests() {
     }
 
     walk(jsonDecode(rec('c', '100').reportJson));
+  });
+}
+
+/// أطوال مقاسة على Postgres الحقيقي (dev، octet_length(jsonb::text)، 2026-11-25) مقابل عدّاد العميل لنفس النصوص.
+void pgRenderParityTests() {
+  const pg = <String, int>{
+    r'{"a":1,"b":[1,2,3],"c":"x\"y\\z"}': 40,
+    '{"k":"é漢😀"}': 18,
+    r'{"k":"\u0001\n\t"}': 19,
+    '[0,0,0]': 9,
+    '[[],{},[[]]]': 14,
+    '{"b":true,"n":null,"z":false}': 34,
+    r'{"a":{"b":{"c":[1,{"d":"e"}]}}}': 36,
+    r'{"s":"a/b\u00e9\u2028"}': 17,
+  };
+  test('عدّاد العميل يطابق Postgres الحقيقي على عينات نصوص وبنى (قياس dev)', () {
+    pg.forEach((doc, len) => expect(pgJsonbRenderedBytes(doc), len, reason: doc));
+  });
+  test('أرقام: Postgres يحافظ على الأصفار اللاحقة ويوسّع الأُس، لذلك العميل يرفضها بدل أن يعدّها', () {
+    // قياس dev: {"x":1.50}→11، {"x":1.0}→10 (المضغوط 10 و9)، {"x":1e30}→38، {"x":12345678901234567890}→27.
+    for (final d in ['{"x":1.50}', '{"x":1.0}', '{"x":1e30}', '{"x":12345678901234567890}']) {
+      expect(() => pgJsonbRenderedBytes(d), throwsFormatException, reason: d);
+    }
   });
 }

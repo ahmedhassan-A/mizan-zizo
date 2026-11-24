@@ -2,9 +2,11 @@
 -- and a size cap on zakat report_json (raw text length, not compressed storage size).
 -- Additive and replaceable: sync_push keeps its signature and semantics for normal calls (a normal client push is far below the caps).
 -- Rollback: re-apply the sync_push definition from 0003; alter table public.zakat_records drop constraint if exists zakat_report_json_size.
--- HELD: not applied to any project, not tested against a database; do not deploy until source-reviewed.
+-- STATUS: applied to the dev project (lbonmgjnmdqcfabdregt) on 2026-11-25 under main's controlled-dev authorization, with this text
+-- (comment lines aside; sha256 of the applied text was 8032ce65...b1a8). Verified there with SQL as a temporary synthetic auth user (deleted).
+-- NOT applied to any other project. Rollback: see below.
 -- The client chunks pushes at 200 ops keeping sale+bag together (lib/src/data/sync_engine.dart), so the 500 cap is a server backstop.
--- The client also packs by exact wire bytes (512KB per push, 128KB per change; kMaxPushBytes/kMaxChangeBytes) and quarantines larger units locally.
+-- The client also packs by exact wire bytes (512KB per push, 64KB per change; kMaxPushBytes/kMaxChangeBytes) and quarantines larger units locally.
 -- Client bounds are conservative against the 1.5x re-render worst case: report 40KB compact (<=60KB), change 64KB (<=96KB < 128KB), push 512KB (<=768KB < 1MB).
 -- Server payload cap is 1MB = 1048576 bytes of changes::text (jsonb re-rendering adds spaces, hence the margin).
 -- The SQL size checks run after the request body is parsed; they are not request-body DoS protection (that is the platform's limit).
