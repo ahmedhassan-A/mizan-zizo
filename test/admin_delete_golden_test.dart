@@ -94,6 +94,12 @@ void main() {
       await boot(t, s, const AdminStatusScreen());
       await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/admin_status_$tag.png'));
     });
+    testWidgets('admin bottom $tag', (t) async {
+      await boot(t, s, const AdminStatusScreen());
+      await t.drag(find.byType(ListView), const Offset(0, -5000));
+      await t.pumpAndSettle();
+      await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/admin_status_bottom_$tag.png'));
+    });
     testWidgets('delete dialog $tag', (t) async {
       await boot(t, s, const Scaffold(body: SingleChildScrollView(child: AccountPanel())));
       await t.tap(find.byKey(const Key('delete-account-entry')));

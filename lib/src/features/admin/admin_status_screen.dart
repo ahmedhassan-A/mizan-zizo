@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/assets/catalog.dart';
 import '../../core/clock.dart';
 import '../../data/auth_state.dart';
 import '../../data/drive_backup.dart';
@@ -60,7 +61,7 @@ class AdminStatusScreen extends ConsumerWidget {
           row('المصدر', _src(b.stamp)),
           row('آخر لقطة', _age(b.capturedAt, now)),
           for (final e in b.quotes.entries)
-            row(e.key, '${_level(e.value.stale)} · ${_age(e.value.capturedAt, now)}',
+            row(kAssets.where((a) => a.code == e.key).map((a) => a.nameAr).firstOrNull ?? e.key, '${_level(e.value.stale)} · ${_age(e.value.capturedAt, now)}',
                 color: e.value.stale == StaleLevel.fresh ? null : p.down),
         ],
         loading: () => [row('الأسعار', 'بيتحمّل...')],
