@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:decimal/decimal.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mizan/src/pricing/live_provider.dart';
@@ -150,5 +151,49 @@ void main() {
 
     await expectLater(readCappedText(endless(), 4096), throwsA(isA<SpotUnavailable>()));
     expect(pulled, lessThan(10));
+  });
+
+  var stopServers = false;
+  Future<HttpServer> endlessServer({required int status, int? declared}) async {
+    stopServers = false;
+    addTearDown(() => stopServers = true);
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    server.listen((req) async {
+      req.response.statusCode = status;
+      if (declared != null) req.response.contentLength = declared;
+      final chunk = List.filled(16 * 1024, 65);
+      try {
+        while (!stopServers) {
+          req.response.add(chunk);
+          await req.response.flush();
+          await Future<void>.delayed(const Duration(milliseconds: 1));
+        }
+      } catch (_) {}
+    });
+    return server;
+  }
+
+  test('huge declared Content-Length: rejected promptly, no unbounded drain', () async {
+    final server = await endlessServer(status: 200, declared: 1 << 30);
+    addTearDown(() => server.close(force: true));
+    final sw = Stopwatch()..start();
+    await expectLater(defaultHttpGetText(Uri.parse('http://127.0.0.1:${server.port}/')), throwsA(isA<SpotUnavailable>()));
+    expect(sw.elapsed, lessThan(const Duration(seconds: 5)));
+  });
+
+  test('never-ending 200 without length: cut at the cap', () async {
+    final server = await endlessServer(status: 200);
+    addTearDown(() => server.close(force: true));
+    final sw = Stopwatch()..start();
+    await expectLater(defaultHttpGetText(Uri.parse('http://127.0.0.1:${server.port}/')), throwsA(isA<SpotUnavailable>()));
+    expect(sw.elapsed, lessThan(const Duration(seconds: 5)));
+  });
+
+  test('never-ending non-200 response: rejected promptly, no drain', () async {
+    final server = await endlessServer(status: 500);
+    addTearDown(() => server.close(force: true));
+    final sw = Stopwatch()..start();
+    await expectLater(defaultHttpGetText(Uri.parse('http://127.0.0.1:${server.port}/')), throwsA(isA<SpotUnavailable>()));
+    expect(sw.elapsed, lessThan(const Duration(seconds: 5)));
   });
 }

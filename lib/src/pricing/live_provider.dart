@@ -49,7 +49,7 @@ Future<String> defaultHttpGetText(Uri uri) async {
     req.headers.set(HttpHeaders.acceptHeader, 'application/json');
     final res = await req.close().timeout(const Duration(seconds: 10));
     if (res.statusCode != 200) {
-      await res.drain<void>();
+      // لا نستنزف الجسم (قد لا ينتهي): client.close(force: true) في finally يقطع الاتصال.
       Duration? wait;
       if (res.statusCode == 429 || res.statusCode == 503) {
         final ra = res.headers.value(HttpHeaders.retryAfterHeader);
@@ -61,7 +61,6 @@ Future<String> defaultHttpGetText(Uri uri) async {
       throw SpotUnavailable('HTTP ${res.statusCode} من ${uri.host}', retryAfter: wait);
     }
     if (res.contentLength > kMaxPriceResponseBytes) {
-      await res.drain<void>();
       throw SpotUnavailable('رد كبير بشكل غير طبيعي من ${uri.host}');
     }
     return await readCappedText(res, kMaxPriceResponseBytes).timeout(const Duration(seconds: 10));
