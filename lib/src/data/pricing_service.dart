@@ -23,8 +23,14 @@ final priceBoardProvider = FutureProvider<PriceBoard>((ref) async {
   final provider = ref.watch(spotProviderProvider);
   final config = ref.watch(pricingConfigProvider);
   final spot = await provider.fetch();
-  // لا تاريخ محفوظ بعد؛ بلا إغلاق سابق تُعرض نسب التغير «—» (9.8).
-  final board = PriceDeriver(config).derive(spot, prevCloseEgp: const <String, Decimal>{});
+  // إغلاق أمس من السجل المحلي؛ بلا إغلاق (أول يوم، أو لا لقطة أمس) تُعرض نسب التغير «—» (9.8).
+  Map<String, Decimal> prev = const <String, Decimal>{};
+  try {
+    prev = ref.read(priceHistoryRecorderProvider)?.previousCloseMap() ?? prev;
+  } catch (_) {
+    // فشل قراءة السجل = «—» صادقة لا نسبة مخترعة.
+  }
+  final board = PriceDeriver(config).derive(spot, prevCloseEgp: prev);
   try {
     ref.read(priceHistoryRecorderProvider)?.record(board);
   } catch (_) {

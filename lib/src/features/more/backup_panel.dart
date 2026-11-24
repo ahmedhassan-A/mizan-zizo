@@ -67,7 +67,7 @@ class _NewPassphraseDialogState extends State<_NewPassphraseDialog> {
   @override
   Widget build(BuildContext context) => AlertDialog(
         title: const Text('كلمة سر للنسخة'),
-        content: Column(
+        content: SingleChildScrollView(child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             const Text(
@@ -78,9 +78,13 @@ class _NewPassphraseDialogState extends State<_NewPassphraseDialog> {
                 decoration: const InputDecoration(labelText: 'كلمة السر')),
             TextField(key: const Key('backupPass2'), controller: _b, obscureText: true,
                 decoration: const InputDecoration(labelText: 'أعد كتابتها')),
-            if (_err != null) Text(_err!, key: const Key('backupPassErr')),
+            if (_err != null)
+              Padding(
+                padding: const EdgeInsets.only(top: MizanSpacing.x2),
+                child: Text(_err!, key: const Key('backupPassErr'), style: TextStyle(color: context.palette.down)),
+              ),
           ],
-        ),
+        )),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('إلغاء')),
           TextButton(onPressed: _submit, child: const Text('شفّر ونزّل')),
@@ -107,7 +111,7 @@ class _AskPassphraseDialogState extends State<_AskPassphraseDialog> {
   @override
   Widget build(BuildContext context) => AlertDialog(
         title: const Text('النسخة مشفّرة'),
-        content: Column(
+        content: SingleChildScrollView(child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             const Text('اكتب كلمة السر اللي اخترتها وقت عمل النسخة.'),
@@ -115,7 +119,7 @@ class _AskPassphraseDialogState extends State<_AskPassphraseDialog> {
                 decoration: const InputDecoration(labelText: 'كلمة السر')),
             if (widget.error != null) Text(widget.error!),
           ],
-        ),
+        )),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('إلغاء')),
           TextButton(onPressed: () => Navigator.pop(context, _a.text), child: const Text('افتح')),

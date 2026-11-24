@@ -6,6 +6,7 @@ import '../core/clock.dart';
 import '../engines/alert_engine.dart';
 import 'alert_evaluator.dart';
 import 'alerts_db.dart';
+import 'local_price_history.dart';
 import 'auth_state.dart';
 import 'pricing_service.dart';
 
@@ -99,7 +100,13 @@ final alertEvaluationProvider = Provider<void>((ref) {
       // نتخطى هذه اللوحة، ويُعاد التقييم مع اللوحة التالية.
       try {
         final db = await ref.read(alertsDbProvider.future);
-        final fired = AlertEvaluator(db).evaluateAll(board);
+        var prev = const <String, Decimal>{};
+        try {
+          prev = ref.read(priceHistoryRecorderProvider)?.previousCloseMap() ?? prev;
+        } catch (_) {
+          // بلا إغلاق: تنبيهات نسبة التغير لا تُطلق (مرجع مفقود)، والعتبات تعمل كالمعتاد.
+        }
+        final fired = AlertEvaluator(db).evaluateAll(board, prevCloseRawEgp: prev);
         if (fired.isNotEmpty) ref.invalidate(alertEventsProvider);
       } on Exception {
         return;

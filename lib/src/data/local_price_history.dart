@@ -82,6 +82,23 @@ class LocalPriceHistory implements PriceHistorySource {
     return n;
   }
 
+  /// إغلاق أمس لكل أصل (آخر لقطة طازجة عالمية سُجّلت في اليوم المحلي السابق مباشرةً).
+  /// لا إغلاق = غياب الأصل من الخريطة: التغير «—» ولا إطلاق لتنبيه نسبة التغير (9.8).
+  /// يوم أقدم من أمس لا يُستخدم بديلًا: ليس «إغلاق أمس».
+  Map<String, Decimal> previousCloseMap({DateTime? now}) {
+    final t = (now ?? mizanNow());
+    final local = t.toUtc().add(_offsetFor(t.toUtc()));
+    final y = DateTime.utc(local.year, local.month, local.day).subtract(const Duration(days: 1));
+    final out = <String, Decimal>{};
+    for (final r in _db.select('SELECT * FROM price_snapshots WHERE day = ?', [dayKey(y)])) {
+      if (r['currency'] != 'EGP' || r['unit'] != 'gram' || r['stamp'] != SourceStamp.global.name) continue;
+      final price = Decimal.tryParse(r['price'] as String);
+      if (price == null || price <= Decimal.zero) continue;
+      out[r['asset_code'] as String] = price;
+    }
+    return out;
+  }
+
   @override
   Future<DatedPrice?> priceOn(String assetCode, DateTime date) async {
     final r = _db.select(
