@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'amount_parse.dart';
+import '../../core/ui_lang.dart';
 import '../../core/assets/catalog.dart';
 import '../../../l10n/strings_ext.dart';
 import '../../data/pricing_service.dart';
@@ -63,8 +65,12 @@ class _ConverterScreenState extends ConsumerState<ConverterScreen> {
     final board = ref.watch(freshBoardProvider);
     final b = board.asData?.value;
     Decimal? rate(String c) => b?[c]?.rawEgp;
-    final raw = _controller.text.trim().replaceAll(',', '');
-    final amount = Decimal.tryParse(raw.isEmpty ? '0' : raw);
+    final parsed = parseConverterAmount(_controller.text);
+    final amount = switch (parsed.kind) {
+      AmountParseKind.empty => Decimal.zero,
+      AmountParseKind.ok => parsed.value,
+      _ => null,
+    };
     final out = (amount == null || b == null) ? null : convertAmount(amount, _from, _to, rate);
 
     Widget picker(String label, String value, ValueChanged<String> onChanged) => Expanded(
@@ -91,9 +97,16 @@ class _ConverterScreenState extends ConsumerState<ConverterScreen> {
             key: const Key('converter-amount'),
             controller: _controller,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')), LengthLimitingTextInputFormatter(18)],
+            inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9٠-٩۰-۹.,٫٬]')), LengthLimitingTextInputFormatter(18)],
             textDirection: TextDirection.ltr,
-            decoration: InputDecoration(labelText: t.convAmount),
+            decoration: InputDecoration(
+              labelText: t.convAmount,
+              errorText: switch (parsed.kind) {
+                AmountParseKind.ambiguous => tr('الفاصلة ملتبسة: اكتب الكسر بنقطة (1.5) من غير فواصل آلاف', 'Ambiguous comma: write decimals with a dot (1.5) and no thousands separators'),
+                AmountParseKind.invalid => tr('اكتب رقمًا صحيحًا', 'Enter a valid number'),
+                _ => null,
+              },
+            ),
             onChanged: (_) => setState(() {}),
           ),
           const SizedBox(height: MizanSpacing.x3),

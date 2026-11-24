@@ -129,6 +129,14 @@ class DeleteAccountDialog extends StatefulWidget {
 
   static const confirmWord = 'احذف';
 
+  /// الكلمة الإنجليزية المقبولة بدلها في وضع الإنجليزية (الكلمة العربية تظل مقبولة دائمًا).
+  static const confirmWordEn = 'DELETE';
+
+  static bool accepts(String typed, {required bool english}) {
+    final t = typed.trim();
+    return t == confirmWord || (english && t.toUpperCase() == confirmWordEn);
+  }
+
   @override
   State<DeleteAccountDialog> createState() => _DeleteAccountDialogState();
 }
@@ -147,7 +155,7 @@ class _DeleteAccountDialogState extends State<DeleteAccountDialog> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final ready = _c.text.trim() == DeleteAccountDialog.confirmWord && _pw.text.isNotEmpty;
+    final ready = DeleteAccountDialog.accepts(_c.text, english: UiLang.english) && _pw.text.isNotEmpty;
     return AlertDialog(
       title: Text(tr('حذف الحساب نهائيًا', 'Delete account permanently')),
       content: SingleChildScrollView(
@@ -158,7 +166,7 @@ class _DeleteAccountDialogState extends State<DeleteAccountDialog> {
             Text(
                 tr('هيتمسح حسابك وكل بياناتك المزامنة من السيرفر (المحفظة والمبيعات والأهداف والتنبيهات وسجل الزكاة) وماينفعش نرجعها. النسخ الاحتياطية اللي حفظتها بنفسك مش بتتمسح، والبيانات اللي على الجهاز ده بتفضل.', 'Your account and all your synced data will be deleted from the server (wallet, sales, goals, alerts and zakat history) and cannot be recovered. Backups you saved yourself are not deleted, and the data on this device stays.')),
             const SizedBox(height: MizanSpacing.x3),
-            Text(tr('اكتب «${DeleteAccountDialog.confirmWord}» للتأكيد', 'Type "${DeleteAccountDialog.confirmWord}" to confirm'), style: TextStyle(color: p.faint)),
+            Text(tr('اكتب «${DeleteAccountDialog.confirmWord}» للتأكيد', 'Type "${DeleteAccountDialog.confirmWordEn}" to confirm'), style: TextStyle(color: p.faint)),
             TextField(
               key: const Key('delete-confirm-field'),
               controller: _c,
