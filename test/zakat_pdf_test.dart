@@ -163,6 +163,8 @@ void main() {
     );
     File('/tmp/zakat_report_en.pdf').writeAsBytesSync(bytes);
     final txt = (await Process.run('pdftotext', ['/tmp/zakat_report_en.pdf', '-'])).stdout.toString();
+    final info = (await Process.run('pdfinfo', ['/tmp/zakat_report_en.pdf'])).stdout.toString();
+    expect(info, contains('Pages:           1'), reason: 'hawl note and guidance stay with the basis on one page for the standard report');
     expect(txt, contains('pending qualified review'));
     expect(txt, contains('Zakat report'));
     expect(RegExp(r'[\u0600-\u06FF]').hasMatch(txt), isFalse, reason: txt);

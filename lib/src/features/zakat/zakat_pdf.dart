@@ -237,7 +237,7 @@ Future<Uint8List> buildZakatPdf(ZakatReportData data, {Future<ByteData> Function
     pw.MultiPage(
       pageFormat: PdfPageFormat.a4,
       crossAxisAlignment: pw.CrossAxisAlignment.start,
-      margin: const pw.EdgeInsets.all(32),
+      margin: const pw.EdgeInsets.symmetric(horizontal: 32, vertical: 24),
       textDirection: UiLang.english ? pw.TextDirection.ltr : pw.TextDirection.rtl,
       theme: pw.ThemeData.withFont(base: regular, bold: bold),
       // MultiPage: الزيادة تنتقل لصفحة تانية بدل ما تتقطع بصمت (التنويه والحول لازم يظهروا دايمًا).
@@ -262,7 +262,7 @@ Future<Uint8List> buildZakatPdf(ZakatReportData data, {Future<ByteData> Function
             pw.SizedBox(height: 4),
             for (final r in s.rows)
               pw.Padding(
-                padding: const pw.EdgeInsets.symmetric(vertical: 2),
+                padding: const pw.EdgeInsets.symmetric(vertical: 1.5),
                 child: pw.Row(
                   mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                   children: [
@@ -280,7 +280,7 @@ Future<Uint8List> buildZakatPdf(ZakatReportData data, {Future<ByteData> Function
           pw.Text(data.basis, style: pw.TextStyle(fontSize: 11, color: ink, lineSpacing: 4)),
           pw.SizedBox(height: 8),
           pw.Text(data.priceLine, style: pw.TextStyle(fontSize: 11, color: faint)),
-          pw.SizedBox(height: 14),
+          pw.SizedBox(height: 6),
           pw.Divider(color: PdfColors.grey500),
           pw.Text(data.disclaimer, style: pw.TextStyle(font: bold, fontSize: 12, color: ink)),
       ],
