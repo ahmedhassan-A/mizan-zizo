@@ -152,6 +152,13 @@ String _checksum(Object? payload) => sha256.convert(utf8.encode(jsonEncode(paylo
 
 /// يبني نص ملف النسخة الاحتياطية.
 String encodeBackup(BackupSnapshot snapshot, {required DateTime now}) {
+  // لا نُنتج ملفًا ترفضه الاستعادة لاحقًا: نفشل الآن بوضوح ولا نستبعد شيئًا بصمت، والبيانات المحلية لا تُمس.
+  for (final z in snapshot.zakatRecords) {
+    if (!zakatReportWithinCaps(z.reportJson)) {
+      throw const BackupFormatException(
+          'في سجل زكاة قديم أكبر من الحد المسموح، فالنسخة مااتعملتش عشان ماتبقاش ملف مش هيتفتح. بياناتك سليمة.');
+    }
+  }
   final payload = _payload(snapshot);
   return const JsonEncoder.withIndent('  ').convert({
     'format': kBackupFormat,
@@ -381,7 +388,7 @@ BackupFile decodeBackup(String text) {
       for (final m in _list(payload, 'zakatRecords'))
         () {
           final json = _req<String>(m, 'reportJson', 'سجل زكاة');
-          if (utf8.encode(json).length > kMaxZakatReportBytes) {
+          if (!zakatReportWithinCaps(json)) {
             throw const BackupFormatException('الملف تالف: سجل زكاة أكبر من الحد المسموح');
           }
           try {

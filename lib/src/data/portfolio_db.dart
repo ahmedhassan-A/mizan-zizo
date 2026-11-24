@@ -10,8 +10,55 @@ import 'package:sqlite3/sqlite3.dart';
 
 /// خرجة ذهب واحدة في المحفظة: وزن وعيار وسعر شراء وتاريخ (13.2).
 /// الفلوس تُخزن نصًّا عشريًّا دقيقًا لا أعدادًا عائمة (مبدأ الوثيقة: التخزين والنقل والحساب).
-/// سقف تقرير الزكاة JSON بالبايت (يطابق قيد الخادم 64KB).
-const int kMaxZakatReportBytes = 64 * 1024;
+/// سقف تقرير الزكاة JSON المضغوط بالبايت. الخادم يقيس نص jsonb المُعاد تنسيقه (قيد 64KB) وهو ≤ 1.5 ضعف المضغوط،
+/// فـ40KB مضغوط ≤ 60KB < 64KB: لا يمر شيء من العميل ويفشل في الخادم.
+const int kMaxZakatReportBytes = 40 * 1024;
+
+/// حجم نص jsonb كما يعيد Postgres تنسيقه (مسافة بعد ':' وبعد ',' وأرقام numeric بلا أُس)، بالبايت.
+/// يُستعمل لحدّ أمام قيد الخادم الذي يقيس jsonb::text، لا المضغوط. يرمي FormatException لو ليس JSON.
+int pgJsonbRenderedBytes(String json) {
+  int walk(Object? v) {
+    if (v == null) return 4;
+    if (v is bool) return v ? 4 : 5;
+    if (v is int) return v.toString().length;
+    if (v is double) {
+      if (v.isNaN || v.isInfinite) throw const FormatException('رقم غير صالح');
+      return Decimal.parse(v.toString()).toString().length;
+    }
+    if (v is String) return utf8.encode(jsonEncode(v)).length;
+    if (v is List) {
+      var n = 2;
+      for (var i = 0; i < v.length; i++) {
+        n += walk(v[i]) + (i == 0 ? 0 : 2);
+      }
+      return n;
+    }
+    if (v is Map) {
+      var n = 2, i = 0;
+      for (final e in v.entries) {
+        n += utf8.encode(jsonEncode(e.key)).length + 2 + walk(e.value) + (i == 0 ? 0 : 2);
+        i++;
+      }
+      return n;
+    }
+    throw const FormatException('نوع غير مدعوم');
+  }
+
+  return walk(jsonDecode(json));
+}
+
+/// حدّ نص jsonb المُعاد تنسيقه لتقرير الزكاة (قيد الخادم 64KB، وهامش أمان).
+const int kMaxZakatReportRenderedBytes = 60 * 1000;
+
+/// يعيد true لو التقرير داخل الحدين: المضغوط والمُعاد تنسيقه.
+bool zakatReportWithinCaps(String json) {
+  if (utf8.encode(json).length > kMaxZakatReportBytes) return false;
+  try {
+    return pgJsonbRenderedBytes(json) <= kMaxZakatReportRenderedBytes;
+  } on FormatException {
+    return false;
+  }
+}
 
 class Bag {
   Bag({
@@ -308,7 +355,7 @@ class PortfolioDb {
 
   /// يحفظ سجلًا جديدًا. المعرف المستخدم عند مالك آخر يرمي، والسجل الموجود لا يُستبدل.
   void insertZakatRecord(ZakatRecord rec) {
-    if (utf8.encode(rec.reportJson).length > kMaxZakatReportBytes || rec.dueText.length > 500) {
+    if (!zakatReportWithinCaps(rec.reportJson) || rec.dueText.length > 500) {
       throw StateError('سجل الزكاة أكبر من الحد المسموح للحفظ والمزامنة');
     }
     final ownTx = _db.autocommit;

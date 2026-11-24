@@ -109,7 +109,7 @@ void main() {
     db.upsert(bag('other', '5'));
     final r = await engine().sync();
     expect(r.ok, isFalse);
-    expect(r.failures.join(' '), contains('bag:b1'));
+    expect(r.failures.join(' '), contains('قطعة ومبيعاتها (b1…)'));
     expect(remote.data['bags']!.containsKey('other'), isTrue, reason: 'unrelated bag synced');
     expect(remote.data['sales']!.isEmpty, isTrue);
     final all = remote.pushLog.expand((c) => c).toList();
@@ -117,7 +117,7 @@ void main() {
     expect(all.any((o) => o.table == 'sales'), isFalse);
     // الوحدة المعزولة تبقى معلّقة وتُذكر من جديد، ولا تلوّث ما بعدها
     final r2 = await engine().sync();
-    expect(r2.failures.join(' '), contains('bag:b1'));
+    expect(r2.failures.join(' '), contains('قطعة ومبيعاتها (b1…)'));
   });
 
   test('chunks respect exact wire bytes: twenty 60KB bags never exceed the byte budget', () async {
@@ -152,7 +152,7 @@ void main() {
         note: 'y' * 200000));
     db.upsert(bag('small', '2'));
     final r = await engine().sync();
-    expect(r.failures.join(' '), contains('bag:huge'));
+    expect(r.failures.join(' '), contains('قطعة ومبيعاتها (huge…)'));
     expect(remote.data['bags']!.keys, ['small']);
     expect(db.connection.select("SELECT 1 FROM bags WHERE id='huge'"), isNotEmpty, reason: 'local data intact');
   });
@@ -217,5 +217,25 @@ void main() {
     remote.throwMessage = 'too many alerts';
     final r = await engine().sync();
     expect(r.failures.join(' '), contains('التنبيهات'));
+  });
+
+  test('الإبلاغ عن العنصر المعزول مرة واحدة حتى لو أُعيد التخطيط بعد تعارض، بلا طلب حذف', () async {
+    db.upsert(bag('ok', '10'));
+    await engine().sync();
+    db.upsert(Bag(
+        id: 'huge',
+        assetCode: 'GOLD_21',
+        weightGrams: Decimal.parse('1'),
+        paidEgpPerGram: Decimal.parse('3000'),
+        makingPaidEgp: Decimal.parse('0'),
+        boughtAt: DateTime.utc(2026, 10, 1),
+        note: 'y' * 100000));
+    db.upsert(bag('ok', '3'));
+    remote.serverEdit('bags', 'ok', {'note': 'من جهاز آخر'});
+    final r = await engine().sync();
+    final lines = r.failures.where((f) => f.contains('huge')).toList();
+    expect(lines, hasLength(1));
+    expect(lines.single, isNot(contains('احذف')));
+    expect(lines.single, contains('بياناتك على الجهاز زي ما هي'));
   });
 }

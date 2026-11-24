@@ -185,11 +185,12 @@ class SyncReport {
 /// أقصى عدد عمليات في دفعة واحدة عند الخادم (تحت سقف الخادم 500).
 const int kMaxChangesPerPush = 200;
 
-/// سقف حجم الحزمة الواحدة بالبايت (نصف سقف الخادم 1MB لترك هامش لإعادة تنسيق jsonb).
+/// سقف حجم الحزمة بالبايت المضغوطة: 512KB × 1.5 (إعادة تنسيق jsonb) = 768KB < حد الخادم 1MB.
 const int kMaxPushBytes = 512 * 1024;
 
-/// سقف التغيير الواحد بالبايت (يطابق الخادم: 128KB).
-const int kMaxChangeBytes = 128 * 1024;
+/// سقف التغيير الواحد بالبايت. الخادم يقيس نص jsonb بعد إعادة التنسيق (فاصلة+مسافة، نقطتان+مسافة) وهو
+/// لا يزيد عن 1.5 ضعف الشكل المضغوط، فـ64KB مضغوط ≤ 96KB مُعاد التنسيق < حد الخادم 128KB.
+const int kMaxChangeBytes = 64 * 1024;
 
 class PushPlan {
   PushPlan(this.chunks, this.quarantined);
@@ -223,10 +224,21 @@ PushPlan planPushChunks(List<_Planned> batch,
     final u = unitOf(p);
     if (u != null) (unitMembers[u] ??= []).add(p);
   }
+  String label(String key) {
+    // يُبنى اسم مقروء: النوع + أول 6 من المعرف (لا نعرض بيانات المستخدم نفسها).
+    final i = key.indexOf(':');
+    final kind = key.substring(0, i);
+    final id = key.substring(i + 1);
+    final short = id.length > 6 ? id.substring(0, 6) : id;
+    final name = switch (kind) { 'bag' => 'قطعة ومبيعاتها', 'sales' => 'عملية بيع', 'bags' => 'قطعة', _ => kind };
+    return '$name ($short…)';
+  }
+
   final quarantined = <String>[];
   final bad = <_Planned>{};
   void quarantine(String what, Iterable<_Planned> ps) {
-    quarantined.add(what);
+    final l = label(what);
+    if (!quarantined.contains(l)) quarantined.add(l);
     bad.addAll(ps);
   }
 
@@ -714,7 +726,9 @@ class SyncEngine {
       // الأجزاء السابقة ثابتة (المطابقة التالية تتعامل معها كمزامنة سابقة) والباقي يُعاد تخطيطه بعد جلب جديد.
       final plan = planPushChunks(batch, max: _chunkSize);
       for (final q in plan.quarantined) {
-        rep.failures.add('عنصر أكبر من حد الرفع ($q) اتعزل ولم يُرفع؛ باقي التغييرات اترفعت. قلّل حجمه أو احذفه.');
+        final m = 'عنصر أكبر من حد المزامنة: $q. اتعزل ومترفعش، وبياناتك على الجهاز زي ما هي؛ باقي التغييرات اترفعت. '
+            'لما تصغّر حجمه (مثلًا تقصّر الملاحظة) هيترفع تلقائيًّا.';
+        if (!rep.failures.contains(m)) rep.failures.add(m);
       }
       final chunks = plan.chunks;
       var conflicted = false;

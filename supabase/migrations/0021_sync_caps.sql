@@ -5,7 +5,8 @@
 -- HELD: not applied to any project, not tested against a database; do not deploy until source-reviewed.
 -- The client chunks pushes at 200 ops keeping sale+bag together (lib/src/data/sync_engine.dart), so the 500 cap is a server backstop.
 -- The client also packs by exact wire bytes (512KB per push, 128KB per change; kMaxPushBytes/kMaxChangeBytes) and quarantines larger units locally.
--- Server payload cap is 1MB = 1048576 bytes of changes::text (jsonb re-rendering adds spaces, hence the 2x margin).
+-- Client bounds are conservative against the 1.5x re-render worst case: report 40KB compact (<=60KB), change 64KB (<=96KB < 128KB), push 512KB (<=768KB < 1MB).
+-- Server payload cap is 1MB = 1048576 bytes of changes::text (jsonb re-rendering adds spaces, hence the margin).
 -- The SQL size checks run after the request body is parsed; they are not request-body DoS protection (that is the platform's limit).
 
 create or replace function public.sync_push(changes jsonb) returns jsonb
@@ -84,6 +85,6 @@ grant execute on function public.sync_push(jsonb) to authenticated;
 -- Tombstones: NO cap and NO pruning here. A cap would block lifetime deletes and an ON CONFLICT on an existing tombstone;
 -- pruning is unsafe until the stale-client / full-resync boundary is proven. Tracked as open (F14 residual).
 
--- Zakat report JSON: new and updated rows capped at 64 KB of raw JSON text (well under the 128 KB per-change cap). NOT VALID so existing rows are not scanned or rejected.
+-- Zakat report JSON: new and updated rows capped at 64 KB of raw JSON text measured on jsonb::text, which re-renders with a space after ':' and ','; that is at most 1.5x the compact form for separators; the client also computes the rendered size itself (pgJsonbRenderedBytes, numbers expanded without exponent). NOT VALID so existing rows are not scanned or rejected.
 alter table public.zakat_records drop constraint if exists zakat_report_json_size;
 alter table public.zakat_records add constraint zakat_report_json_size check (octet_length(report_json::text) <= 65536) not valid;

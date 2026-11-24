@@ -121,11 +121,11 @@ void zakatCapTests() {
         throwsA(isA<BackupFormatException>().having((e) => e.toString(), 'msg', contains('أكبر من الحد'))));
   });
 
-  test('عدة تقارير 60KB مقبولة محليًّا، وفوق 64KB يرفضها الحفظ المحلي والاستعادة المباشرة بلا تلف', () {
+  test('عدة تقارير 35KB مقبولة محليًّا، وفوق 64KB يرفضها الحفظ المحلي والاستعادة المباشرة بلا تلف', () {
     final db = PortfolioDb.openAt(':memory:', ownerId: 'u:a');
     for (var i = 0; i < 3; i++) {
       db.insertZakatRecord(ZakatRecord(
-          id: 'ok$i', savedAt: DateTime.utc(2026, 11, 22), dueText: 'x', reached: true, reportJson: padded('ok$i', 60000)));
+          id: 'ok$i', savedAt: DateTime.utc(2026, 11, 22), dueText: 'x', reached: true, reportJson: padded('ok$i', 35000)));
     }
     expect(db.loadZakatRecords(), hasLength(3));
     final tooBig = ZakatRecord(
@@ -134,5 +134,39 @@ void zakatCapTests() {
     final snap = BackupSnapshot(zakatRecords: [tooBig], hasZakatRecords: true);
     expect(() => applyRestore(db, snap, RestoreMode.replace), throwsA(anything));
     expect(db.loadZakatRecords().map((r) => r.id).toSet(), {'ok0', 'ok1', 'ok2'}, reason: 'local data intact');
+  });
+
+  test('JSON صالح كثيف الفواصل: المضغوط داخل 40KB لكن jsonb يعيد تنسيقه أكبر؛ الحدّان معًا يمنعان الفشل في الخادم', () {
+    // مصفوفة أصفار: كل عنصر "0," = 2 بايت مضغوط و3 بعد إعادة التنسيق (أسوأ نسبة 1.5).
+    String dense(int n) {
+      final m = jsonDecode(rec('d', '100').reportJson) as Map<String, dynamic>;
+      m['z'] = List.filled(n, 0);
+      return jsonEncode(m);
+    }
+
+    final atLimit = dense(20000); // ~40KB مضغوط
+    final compact = utf8.encode(atLimit).length;
+    final rendered = pgJsonbRenderedBytes(atLimit);
+    expect(rendered, greaterThan(compact));
+    expect(rendered, lessThan(65536), reason: 'ما يمر من العميل لا يتخطى قيد الخادم 64KB');
+    // لو مرّ المضغوط فقط وفشل المُعاد تنسيقه، نرفض محليًّا:
+    expect(zakatReportWithinCaps(dense(19000)), isTrue);
+    expect(zakatReportWithinCaps(dense(21000)), isFalse);
+    // أرقام بأُس تتمدد في numeric: لا تمر.
+    final m = jsonDecode(rec('e', '100').reportJson) as Map<String, dynamic>;
+    m['x'] = List.filled(6000, 1e30);
+    expect(zakatReportWithinCaps(jsonEncode(m)), isFalse);
+    expect(rendered <= kMaxZakatReportRenderedBytes || !zakatReportWithinCaps(atLimit), isTrue);
+  });
+
+  test('encodeBackup يفشل بوضوح مع سجل زكاة قديم كبير، ولا يستبعد شيئًا ولا يمس المحلي', () {
+    final db = PortfolioDb.openAt(':memory:', ownerId: 'u:a');
+    db.connection.execute(
+        'INSERT INTO zakat_records (id, owner_id, saved_at, due_text, reached, report_json) VALUES (?, ?, ?, ?, ?, ?)',
+        ['legacy', 'u:a', '2026-11-01T00:00:00.000Z', 'x', 1, padded('legacy', 90000)]);
+    db.insertZakatRecord(rec('r1', '100'));
+    expect(() => encodeBackup(readSnapshot(db), now: now),
+        throwsA(isA<BackupFormatException>().having((e) => e.message, 'msg', contains('أكبر من الحد'))));
+    expect(db.loadZakatRecords().map((r) => r.id).toSet(), {'legacy', 'r1'});
   });
 }
