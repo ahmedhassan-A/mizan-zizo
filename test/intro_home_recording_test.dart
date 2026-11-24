@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'support/flutter_paths.dart';
+
 import 'package:flutter/services.dart' as services;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -23,6 +25,9 @@ Future<void> _loadArabicFonts() async {
     loader.addFont(File(f).readAsBytes().then((b) => b.buffer.asByteData()));
   }
   await loader.load();
+  final icons = services.FontLoader('MaterialIcons')
+    ..addFont(File(materialIconsPath()).readAsBytes().then((b) => b.buffer.asByteData()));
+  await icons.load();
 }
 
 class _IntroOverHome extends StatefulWidget {
