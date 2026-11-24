@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'src/features/admin/admin_status_screen.dart';
+import 'src/data/push_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -40,6 +41,8 @@ Future<void> main() async {
       accountDeleterProvider.overrideWithValue(gateway is AccountDeleter ? gateway as AccountDeleter : null),
       remoteStoreProvider.overrideWithValue(remote),
       goldOhlcSourceProvider.overrideWithValue(ohlc),
+      pushGatewayProvider.overrideWithValue(supabaseConfigured ? FirebasePushGateway() : null),
+      pushTokenStoreProvider.overrideWithValue(supabaseConfigured ? SupabasePushTokenStore(Supabase.instance.client) : null),
       adminRoleCheckerProvider.overrideWithValue(supabaseConfigured ? SupabaseAdminRoleChecker(Supabase.instance.client) : null),
       spotProviderProvider.overrideWithValue(
           LiveWithCacheProvider(live: LiveSpotProvider(), cache: PrefsSpotCache())),

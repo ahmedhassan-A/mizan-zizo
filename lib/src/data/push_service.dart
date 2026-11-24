@@ -1,0 +1,129 @@
+import 'dart:async';
+
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show SupabaseClient;
+
+import 'auth_state.dart';
+
+/// حالة إذن الإشعارات في النظام. unavailable = الإعداد الأصلي (Firebase) غير موجود أو فشل.
+enum PushPermission { granted, denied, notDetermined, unavailable }
+
+/// بوابة ضيقة فوق FCM: الاختبارات تزوّفها، ولا يُستدعى أي شيء أصلي بدونها.
+abstract class PushGateway {
+  Future<PushPermission> permission();
+
+  /// يطلب إذن النظام. لا يُنادى إلا بعد شرح داخل التطبيق وضغط المستخدم.
+  Future<PushPermission> request();
+  Future<String?> token();
+}
+
+/// مخزن توكنات الأجهزة على الخادم (جدول device_tokens، الهجرة 0010): صفوف المستخدم نفسه فقط.
+abstract class PushTokenStore {
+  Future<void> save(String token);
+  Future<void> remove(String token);
+}
+
+class FirebasePushGateway implements PushGateway {
+  Future<FirebaseMessaging?> _fm() async {
+    try {
+      if (Firebase.apps.isEmpty) await Firebase.initializeApp();
+      return FirebaseMessaging.instance;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  PushPermission _map(AuthorizationStatus s) => switch (s) {
+        AuthorizationStatus.authorized || AuthorizationStatus.provisional => PushPermission.granted,
+        AuthorizationStatus.denied || AuthorizationStatus.deniedPermanently => PushPermission.denied,
+        AuthorizationStatus.notDetermined => PushPermission.notDetermined,
+      };
+
+  @override
+  Future<PushPermission> permission() async {
+    final fm = await _fm();
+    if (fm == null) return PushPermission.unavailable;
+    return _map((await fm.getNotificationSettings()).authorizationStatus);
+  }
+
+  @override
+  Future<PushPermission> request() async {
+    final fm = await _fm();
+    if (fm == null) return PushPermission.unavailable;
+    return _map((await fm.requestPermission()).authorizationStatus);
+  }
+
+  @override
+  Future<String?> token() async => (await _fm())?.getToken();
+}
+
+class SupabasePushTokenStore implements PushTokenStore {
+  SupabasePushTokenStore(this._c);
+  final SupabaseClient _c;
+  @override
+  Future<void> save(String token) async {
+    await _c.from('device_tokens').upsert({'token': token, 'platform': 'android'}, onConflict: 'token');
+  }
+
+  @override
+  Future<void> remove(String token) async {
+    await _c.from('device_tokens').delete().eq('token', token);
+  }
+}
+
+final pushGatewayProvider = Provider<PushGateway?>((ref) => null);
+final pushTokenStoreProvider = Provider<PushTokenStore?>((ref) => null);
+
+/// true فقط حين يكون مرسل إشعارات حقيقي شغّالًا على الخادم. لا يوجد الآن، فالواجهة لا تدّعي توصيلًا.
+final pushSenderLiveProvider = Provider<bool>((ref) => false);
+
+enum PushPhase { idle, working, registered, denied, unavailable, failed }
+
+class PushState {
+  const PushState({this.phase = PushPhase.idle});
+  final PushPhase phase;
+}
+
+class PushController extends Notifier<PushState> {
+  @override
+  PushState build() => const PushState();
+
+  /// يُنادى بعد شرح داخل التطبيق وضغط صريح. كل أو لا شيء: التوكن لا يُعتبر مسجّلًا إلا بعد حفظه على الخادم.
+  Future<void> enable() async {
+    final g = ref.read(pushGatewayProvider);
+    final store = ref.read(pushTokenStoreProvider);
+    if (g == null || store == null) {
+      state = const PushState(phase: PushPhase.unavailable);
+      return;
+    }
+    if (ref.read(authProvider).isGuest) {
+      state = const PushState(phase: PushPhase.failed);
+      return;
+    }
+    state = const PushState(phase: PushPhase.working);
+    try {
+      final p = await g.request();
+      if (p == PushPermission.unavailable) {
+        state = const PushState(phase: PushPhase.unavailable);
+        return;
+      }
+      if (p != PushPermission.granted) {
+        state = const PushState(phase: PushPhase.denied);
+        return;
+      }
+      final t = await g.token();
+      if (t == null || t.isEmpty) {
+        state = const PushState(phase: PushPhase.failed);
+        return;
+      }
+      await store.save(t);
+      state = const PushState(phase: PushPhase.registered);
+    } catch (_) {
+      state = const PushState(phase: PushPhase.failed);
+    }
+  }
+}
+
+final pushControllerProvider = NotifierProvider<PushController, PushState>(PushController.new);
