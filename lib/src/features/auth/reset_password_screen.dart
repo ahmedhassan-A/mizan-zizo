@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/ui_lang.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -39,7 +40,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
     if (_pass.text.length < 8) {
       setState(() {
         _message = null;
-        _passError = 'كلمة السر ٨ حروف على الأقل.';
+        _passError = tr('كلمة السر ٨ حروف على الأقل.', 'The password must be at least 8 characters.');
         _againError = null;
       });
       _passFocus.requestFocus();
@@ -49,7 +50,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
       setState(() {
         _message = null;
         _passError = null;
-        _againError = 'الكلمتين مش متطابقتين.';
+        _againError = tr('الكلمتين مش متطابقتين.', 'The two passwords do not match.');
       });
       _againFocus.requestFocus();
       return;
@@ -66,10 +67,10 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
       context.go('/');
     } on AuthFailure {
       if (!mounted) return;
-      setState(() => _message = 'ماقدرناش نغيّر كلمة السر. افتح رابط الاسترجاع من الإيميل تاني.');
+      setState(() => _message = tr('ماقدرناش نغيّر كلمة السر. افتح رابط الاسترجاع من الإيميل تاني.', 'We couldn\'t change the password. Open the recovery link from the email again.'));
     } catch (_) {
       if (!mounted) return;
-      setState(() => _message = 'حصلت مشكلة. جرّب بعد شوية.');
+      setState(() => _message = tr('حصلت مشكلة. جرّب بعد شوية.', 'Something went wrong. Try again shortly.'));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -80,7 +81,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
     final p = context.palette;
     final hasSession = ref.watch(authProvider).status == AuthStatus.signedIn;
     return Scaffold(
-      appBar: AppBar(title: const Text('كلمة سر جديدة')),
+      appBar: AppBar(title: Text(tr('كلمة سر جديدة', 'New password'))),
       body: Padding(
         padding: const EdgeInsets.all(MizanSpacing.x4),
         child: hasSession
@@ -96,7 +97,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                     },
                     obscureText: true,
                     textDirection: TextDirection.ltr,
-                    decoration: InputDecoration(labelText: 'كلمة السر الجديدة', errorText: _passError, errorStyle: TextStyle(color: p.down)),
+                    decoration: InputDecoration(labelText: tr('كلمة السر الجديدة', 'New password'), errorText: _passError, errorStyle: TextStyle(color: p.down)),
                   ),
                   const SizedBox(height: MizanSpacing.x3),
                   TextField(
@@ -108,13 +109,13 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                     },
                     obscureText: true,
                     textDirection: TextDirection.ltr,
-                    decoration: InputDecoration(labelText: 'اكتبها تاني', errorText: _againError, errorStyle: TextStyle(color: p.down)),
+                    decoration: InputDecoration(labelText: tr('اكتبها تاني', 'Type it again'), errorText: _againError, errorStyle: TextStyle(color: p.down)),
                   ),
                   const SizedBox(height: MizanSpacing.x3),
                   FilledButton(
                     key: const Key('reset-save'),
                     onPressed: _busy ? null : _save,
-                    child: const Text('غيّر كلمة السر'),
+                    child: Text(tr('غيّر كلمة السر', 'Change password')),
                   ),
                   if (_message != null) ...[
                     const SizedBox(height: MizanSpacing.x3),
@@ -123,7 +124,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                 ],
               )
             : Center(
-                child: Text('افتح رابط الاسترجاع اللي وصلك في الإيميل من الموبايل ده، وهتيجي هنا.',
+                child: Text(tr('افتح رابط الاسترجاع اللي وصلك في الإيميل من الموبايل ده، وهتيجي هنا.', 'Open the recovery link from your email on this phone and you will land here.'),
                     textAlign: TextAlign.center,
                     style: TextStyle(color: p.muted, fontSize: MizanType.s14, height: 1.7)),
               ),

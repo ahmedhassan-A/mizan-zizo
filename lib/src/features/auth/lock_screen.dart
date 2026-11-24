@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../core/ui_lang.dart';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -54,7 +55,7 @@ class _LockScreenState extends ConsumerState<LockScreen> {
     setState(() => _error = null);
     try {
       final ok = await _auth.authenticate(
-        localizedReason: 'افتح ميزان ببصمتك',
+        localizedReason: tr('افتح ميزان ببصمتك', 'Unlock Mizan with your biometrics'),
         biometricOnly: true,
       );
       if (ok) {
@@ -64,22 +65,22 @@ class _LockScreenState extends ConsumerState<LockScreen> {
       // عدم تهيئة البصمة على أندرويد يُوجَّه لإعدادات النظام (19.5).
       if (!mounted) return;
       setState(() => _error = e.code == 'NotEnrolled'
-          ? 'مفيش بصمة متسجلة على الجهاز. سجّلها من إعدادات النظام الأول.'
-          : 'البصمة مش متاحة دلوقتي. جرّب الرقم السري.');
+          ? tr('مفيش بصمة متسجلة على الجهاز. سجّلها من إعدادات النظام الأول.', 'No biometrics enrolled on this device. Enrol them in system settings first.')
+          : tr('البصمة مش متاحة دلوقتي. جرّب الرقم السري.', 'Biometrics unavailable right now. Try the PIN.'));
     }
   }
 
   Future<void> _submitPin() async {
     final pin = _pinController.text.trim();
     if (pin.length < 4) {
-      setState(() => _error = 'الرقم السري 4 أرقام على الأقل');
+      setState(() => _error = tr('الرقم السري 4 أرقام على الأقل', 'The PIN must be at least 4 digits'));
       return;
     }
     final ok = await ref.read(lockProvider.notifier).verifyPin(pin);
     if (!mounted) return;
     _pinController.clear();
     if (!ok && !ref.read(lockProvider).isLockedOut) {
-      setState(() => _error = 'الرقم السري غلط');
+      setState(() => _error = tr('الرقم السري غلط', 'Wrong PIN'));
     } else {
       setState(() => _error = null);
     }
@@ -111,13 +112,13 @@ class _LockScreenState extends ConsumerState<LockScreen> {
                 const Spacer(),
                 Icon(Icons.lock_outline, size: 56, color: p.gold),
                 const SizedBox(height: MizanSpacing.x4),
-                Text('ميزان مقفول', style: TextStyle(color: p.text, fontSize: MizanType.s20, fontWeight: FontWeight.w600)),
+                Text(tr('ميزان مقفول', 'Mizan is locked'), style: TextStyle(color: p.text, fontSize: MizanType.s20, fontWeight: FontWeight.w600)),
                 const SizedBox(height: MizanSpacing.x6),
                 if (lockedOut) ...[
                   Icon(Icons.timer_outlined, color: p.down, size: 32),
                   const SizedBox(height: MizanSpacing.x2),
                   Text(
-                    'محاولات كتير غلط. استنى ${remaining.inMinutes > 0 ? '${remaining.inMinutes + 1} دقيقة' : '${remaining.inSeconds + 1} ثانية'} وجرب تاني',
+                    tr('محاولات كتير غلط. استنى ${remaining.inMinutes > 0 ? '${remaining.inMinutes + 1} دقيقة' : '${remaining.inSeconds + 1} ثانية'} وجرب تاني', 'Too many wrong attempts. Wait ${remaining.inMinutes > 0 ? '${remaining.inMinutes + 1} minutes' : '${remaining.inSeconds + 1} seconds'} and try again'),
                     textAlign: TextAlign.center,
                     style: TextStyle(color: p.down, fontSize: MizanType.s14),
                   ),
@@ -130,11 +131,11 @@ class _LockScreenState extends ConsumerState<LockScreen> {
                         style: FilledButton.styleFrom(backgroundColor: p.gold, foregroundColor: p.onGold),
                         onPressed: _tryBiometrics,
                         icon: const Icon(Icons.fingerprint, size: 28),
-                        label: const Text('افتح بالبصمة', style: TextStyle(fontSize: MizanType.s16)),
+                        label: Text(tr('افتح بالبصمة', 'Unlock with biometrics'), style: TextStyle(fontSize: MizanType.s16)),
                       ),
                     ),
                     const SizedBox(height: MizanSpacing.x4),
-                    Text('أو', style: TextStyle(color: p.faint, fontSize: MizanType.s12)),
+                    Text(tr('أو', 'or'), style: TextStyle(color: p.faint, fontSize: MizanType.s12)),
                     const SizedBox(height: MizanSpacing.x4),
                   ],
                   TextField(
@@ -148,7 +149,7 @@ class _LockScreenState extends ConsumerState<LockScreen> {
                     style: const TextStyle(fontSize: MizanType.s20, letterSpacing: 8, fontFeatures: [FontFeature.tabularFigures()]),
                     decoration: InputDecoration(
                       counterText: '',
-                      hintText: 'الرقم السري',
+                      hintText: tr('الرقم السري', 'PIN'),
                       hintStyle: TextStyle(color: p.faint, letterSpacing: 0),
                       errorText: _error,
                     ),
@@ -159,12 +160,12 @@ class _LockScreenState extends ConsumerState<LockScreen> {
                     width: double.infinity,
                     child: OutlinedButton(
                       onPressed: _submitPin,
-                      child: const Text('افتح بالرقم السري'),
+                      child: Text(tr('افتح بالرقم السري', 'Unlock with PIN')),
                     ),
                   ),
                   TextButton(
                     onPressed: () => setState(() => _showForgotInfo = !_showForgotInfo),
-                    child: Text('نسيت الرقم السري؟', style: TextStyle(color: p.muted)),
+                    child: Text(tr('نسيت الرقم السري؟', 'Forgot your PIN?'), style: TextStyle(color: p.muted)),
                   ),
                   // «نسيت الرقم» يشرح بصدق بلا أي مسح غير مشروط للقفل (19.5):
                   // الاسترجاع الحقيقي ينتظر تسجيل الدخول الفعلي غير المتاح بعد.
@@ -182,7 +183,7 @@ class _LockScreenState extends ConsumerState<LockScreen> {
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              'مفيش استعادة محلية للرقم السري. استرجاع القفل بيتطلب تسجيل دخول بحسابك، وده لسه مش متاح في النسخة دي. القفل هيفضل شغال لحماية بياناتك.',
+                              tr('مفيش استعادة محلية للرقم السري. استرجاع القفل بيتطلب تسجيل دخول بحسابك، وده لسه مش متاح في النسخة دي. القفل هيفضل شغال لحماية بياناتك.', 'There is no local PIN recovery. Recovering the lock requires signing in with your account, which is not available in this version yet. The lock stays on to protect your data.'),
                               style: TextStyle(color: p.muted, fontSize: MizanType.s12),
                             ),
                           ),
@@ -199,7 +200,7 @@ class _LockScreenState extends ConsumerState<LockScreen> {
                     const SizedBox(width: 6),
                     Flexible(
                       child: Text(
-                        'القفل حماية عرض على جهازك بس، مش بديل عن تشفير البيانات وأمان حسابك',
+                        tr('القفل حماية عرض على جهازك بس، مش بديل عن تشفير البيانات وأمان حسابك', 'The lock only protects what is shown on your device. It does not replace data encryption or your account security'),
                         textAlign: TextAlign.center,
                         style: TextStyle(color: p.faint, fontSize: MizanType.s12),
                       ),

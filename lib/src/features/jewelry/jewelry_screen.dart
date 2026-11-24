@@ -1,4 +1,5 @@
 import 'package:decimal/decimal.dart';
+import '../../core/ui_lang.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -49,11 +50,11 @@ class _JewelryScreenState extends ConsumerState<JewelryScreen> {
     return Scaffold(
       appBar: AppBar(
         backgroundColor: p.bg.withValues(alpha: 0.9),
-        title: const Text('حاسبة المشغولات'),
+        title: Text(tr('حاسبة المشغولات', 'Jewelry calculator')),
         actions: [
           if (board.value?['GOLD_$_karat'] != null)
             IconButton(
-              tooltip: 'شارك سعر النهارده',
+              tooltip: tr('شارك سعر النهارده', 'Share today\'s price'),
               icon: const Icon(Icons.share_outlined),
               onPressed: () => showPriceShareSheet(context, board.value!['GOLD_$_karat']!),
             ),
@@ -61,12 +62,12 @@ class _JewelryScreenState extends ConsumerState<JewelryScreen> {
       ),
       body: board.when(
         loading: () => const SkeletonBlocks(heights: [120, 72, 160]),
-        error: (e, _) => Center(child: Text('مقدرناش نحمّل الأسعار دلوقتي.', style: TextStyle(color: p.muted))),
+        error: (e, _) => Center(child: Text(tr('مقدرناش نحمّل الأسعار دلوقتي.', 'Couldn\'t load prices right now.'), style: TextStyle(color: p.muted))),
         data: (b) {
           final q = b['GOLD_$_karat'];
           final raw = q?.rawEgpPerGram;
           if (raw == null) {
-            return Center(child: Text('السعر غير متاح', style: TextStyle(color: p.muted)));
+            return Center(child: Text(tr('السعر غير متاح', 'Price unavailable'), style: TextStyle(color: p.muted)));
           }
           final weight = parsePositiveDecimal(_weight.text) ?? Decimal.zero;
           final makingValue = _mode == MakingMode.perGram
@@ -104,7 +105,7 @@ class _JewelryScreenState extends ConsumerState<JewelryScreen> {
                               textDirection: TextDirection.ltr,
                               textAlign: TextAlign.end,
                               decoration: InputDecoration(
-                                labelText: 'الوزن بالجرام',
+                                labelText: tr('الوزن بالجرام', 'Weight in grams'),
                                 labelStyle: TextStyle(color: p.muted),
                                 border: OutlineInputBorder(
                                     borderRadius: BorderRadius.circular(MizanRadii.sm)),
@@ -118,7 +119,7 @@ class _JewelryScreenState extends ConsumerState<JewelryScreen> {
                               for (final k in kJewelryKarats)
                                 DropdownMenuItem(
                                     value: k,
-                                    child: Text('عيار $k', style: TextStyle(color: p.text))),
+                                    child: Text(tr('عيار $k', 'Karat $k'), style: TextStyle(color: p.text))),
                             ],
                             onChanged: (v) => setState(() => _karat = v!),
                           );
@@ -137,17 +138,17 @@ class _JewelryScreenState extends ConsumerState<JewelryScreen> {
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           ChoiceChip(
-                            label: const Text('جنيه/جرام'),
+                            label: Text(tr('جنيه/جرام', 'EGP/gram')),
                             selected: _mode == MakingMode.perGram,
                             onSelected: (_) => setState(() => _mode = MakingMode.perGram),
                           ),
                           ChoiceChip(
-                            label: const Text('نسبة %'),
+                            label: Text(tr('نسبة %', 'Percent %')),
                             selected: _mode == MakingMode.percent,
                             onSelected: (_) => setState(() => _mode = MakingMode.percent),
                           ),
                           FilterChip(
-                            label: const FittedBox(fit: BoxFit.scaleDown, child: Text('ضريبة تقديرية 14%')),
+                            label: FittedBox(fit: BoxFit.scaleDown, child: Text(tr('ضريبة تقديرية 14%', 'Estimated tax 14%'))),
                             selected: _vatOn,
                             onSelected: (v) => setState(() => _vatOn = v),
                           ),
@@ -161,8 +162,8 @@ class _JewelryScreenState extends ConsumerState<JewelryScreen> {
                         textAlign: TextAlign.end,
                         decoration: InputDecoration(
                           labelText: _mode == MakingMode.perGram
-                              ? 'المصنعية (جنيه للجرام)'
-                              : 'المصنعية (نسبة من قيمة الذهب)',
+                              ? tr('المصنعية (جنيه للجرام)', 'Making charge (EGP per gram)')
+                              : tr('المصنعية (نسبة من قيمة الذهب)', 'Making charge (% of gold value)'),
                           labelStyle: TextStyle(color: p.muted),
                           border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(MizanRadii.sm)),
@@ -190,14 +191,14 @@ class _JewelryScreenState extends ConsumerState<JewelryScreen> {
                           padding: const EdgeInsets.only(top: MizanSpacing.x1, bottom: MizanSpacing.x2),
                           child: Text(
                             q.stale == StaleLevel.outdated
-                                ? 'السعر ده قديم (${ageLabel(q.capturedAt, mizanNow())}). الإجمالي تقدير على آخر سعر معروف، مش سعر دلوقتي، وبيع الكسر والخسارة مخفيين.'
-                                : 'السعر ده متأخر (${ageLabel(q.capturedAt, mizanNow())}). الأرقام تقدير على آخر سعر معروف مش سعر لحظي.',
+                                ? tr('السعر ده قديم (${ageLabel(q.capturedAt, mizanNow())}). الإجمالي تقدير على آخر سعر معروف، مش سعر دلوقتي، وبيع الكسر والخسارة مخفيين.', 'This price is old (${ageLabel(q.capturedAt, mizanNow())}). The total is an estimate on the last known price, not today\'s price, and scrap sale and loss are hidden.')
+                                : tr('السعر ده متأخر (${ageLabel(q.capturedAt, mizanNow())}). الأرقام تقدير على آخر سعر معروف مش سعر لحظي.', 'This price is delayed (${ageLabel(q.capturedAt, mizanNow())}). Numbers are an estimate on the last known price, not a live price.'),
                             style: TextStyle(color: p.warn, fontSize: MizanType.s12, height: 1.5),
                           ),
                         ),
-                      _line('قيمة الذهب الخام', format.egp(inv.rawGoldEgp), p),
-                      _line('المصنعية', format.egp(inv.makingEgp), p),
-                      _line('ضريبة تقديرية على المصنعية (نسبة تدخلها انت — مش قاعدة قانونية مؤكدة)', format.egp(inv.vatEgp), p),
+                      _line(tr('قيمة الذهب الخام', 'Raw gold value'), format.egp(inv.rawGoldEgp), p),
+                      _line(tr('المصنعية', 'Making charge'), format.egp(inv.makingEgp), p),
+                      _line(tr('ضريبة تقديرية على المصنعية (نسبة تدخلها انت — مش قاعدة قانونية مؤكدة)', 'Estimated tax on the making charge (a rate you enter, not a confirmed legal rule)'), format.egp(inv.vatEgp), p),
                       Divider(color: p.hairline),
                       Wrap(
                         alignment: WrapAlignment.spaceBetween,
@@ -209,7 +210,7 @@ class _JewelryScreenState extends ConsumerState<JewelryScreen> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Flexible(
-                                child: Text('الإجمالي «لو هتشتري»',
+                                child: Text(tr('الإجمالي «لو هتشتري»', 'Total "if you buy"'),
                                     style: TextStyle(
                                         color: p.text,
                                         fontSize: MizanType.s16,
@@ -223,7 +224,7 @@ class _JewelryScreenState extends ConsumerState<JewelryScreen> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               if (demoBoard)
-                                Text('تجريبي ', style: TextStyle(color: p.faint, fontSize: MizanType.s12)),
+                                Text(tr('تجريبي ', 'Demo '), style: TextStyle(color: p.faint, fontSize: MizanType.s12)),
                               Text(format.egp(inv.buyTotalEgp),
                                   textDirection: TextDirection.ltr,
                                   style: TextStyle(
@@ -237,14 +238,14 @@ class _JewelryScreenState extends ConsumerState<JewelryScreen> {
                       ),
                       if (inv.scrapSellEgp != null) ...[
                         Divider(color: p.hairline),
-                        _line('«لو هتبيع كسر»', format.egp(inv.scrapSellEgp!), p),
+                        _line(tr('«لو هتبيع كسر»', '"If you sell as scrap"'), format.egp(inv.scrapSellEgp!), p),
                         _line(
-                          'الخسارة مقابل الفاتورة',
+                          tr('الخسارة مقابل الفاتورة', 'Loss versus the invoice'),
                           '${format.egp(inv.lossVsInvoiceEgp!)} (${format.percent(inv.lossPct!)})',
                           p,
                         ),
                         Text(
-                          'المحل بيرجعلك سعر المعدن بس، المصنعية بتتحسب خسارة عند البيع',
+                          tr('المحل بيرجعلك سعر المعدن بس، المصنعية بتتحسب خسارة عند البيع', 'The shop pays back only the metal price; the making charge counts as a loss when you sell'),
                           style: TextStyle(color: p.faint, fontSize: MizanType.s12),
                         ),
                       ],
@@ -260,14 +261,14 @@ class _JewelryScreenState extends ConsumerState<JewelryScreen> {
                       padding: const EdgeInsets.all(MizanSpacing.x3),
                       child: Align(
                         alignment: AlignmentDirectional.centerStart,
-                        child: Text('مقارنة العيارات لنفس الوزن',
+                        child: Text(tr('مقارنة العيارات لنفس الوزن', 'Karats compared for the same weight'),
                             style: TextStyle(color: p.muted, fontSize: MizanType.s14)),
                       ),
                     ),
                     for (final r in rows) ...[
                       Divider(color: p.hairline, height: 1),
                       ListTile(
-                        title: Text('عيار ${r.karat}',
+                        title: Text(tr('عيار ${r.karat}', 'Karat ${r.karat}'),
                             style: TextStyle(
                                 color: r.karat == _karat ? p.gold : p.text,
                                 fontSize: MizanType.s14)),
@@ -280,9 +281,9 @@ class _JewelryScreenState extends ConsumerState<JewelryScreen> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             if (r.isPriciest)
-                              Text('الأغلى ', style: TextStyle(color: p.up, fontSize: MizanType.s12)),
+                              Text(tr('الأغلى ', 'Highest '), style: TextStyle(color: p.up, fontSize: MizanType.s12)),
                             if (r.isCheapest)
-                              Text('الأرخص ', style: TextStyle(color: p.down, fontSize: MizanType.s12)),
+                              Text(tr('الأرخص ', 'Lowest '), style: TextStyle(color: p.down, fontSize: MizanType.s12)),
                             Text(format.egp(r.valueEgp),
                                 textDirection: TextDirection.ltr,
                                 style: TextStyle(

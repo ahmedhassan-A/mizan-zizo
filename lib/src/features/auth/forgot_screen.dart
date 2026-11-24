@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/ui_lang.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -37,7 +38,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     if (!auth.isConfigured) {
       setState(() {
         _error = true;
-        _message = 'الحسابات مش متفعلة في النسخة دي.';
+        _message = tr('الحسابات مش متفعلة في النسخة دي.', 'Accounts are not enabled in this version.');
       });
       return;
     }
@@ -45,7 +46,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     if (!email.contains('@')) {
       setState(() {
         _message = null;
-        _emailError = 'اكتب إيميل صحيح.';
+        _emailError = tr('اكتب إيميل صحيح.', 'Enter a valid email.');
       });
       _emailFocus.requestFocus();
       return;
@@ -60,13 +61,13 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       if (!mounted) return;
       setState(() {
         _error = false;
-        _message = 'لو الإيميل ده مسجل عندنا، هيوصله رابط استرجاع. بص في الوارد والسبام وافتح الرابط من الموبايل ده.';
+        _message = tr('لو الإيميل ده مسجل عندنا، هيوصله رابط استرجاع. بص في الوارد والسبام وافتح الرابط من الموبايل ده.', 'If this email is registered with us, a recovery link will be sent to it. Check your inbox and spam, and open the link on this phone.');
       });
     } catch (_) {
       if (!mounted) return;
       setState(() {
         _error = true;
-        _message = 'ماقدرناش نبعت الرسالة دلوقتي. جرّب بعد شوية.';
+        _message = tr('ماقدرناش نبعت الرسالة دلوقتي. جرّب بعد شوية.', 'We couldn\'t send the message right now. Try again shortly.');
       });
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -77,7 +78,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   Widget build(BuildContext context) {
     final p = context.palette;
     return Scaffold(
-      appBar: AppBar(title: const Text('استرجاع كلمة السر')),
+      appBar: AppBar(title: Text(tr('استرجاع كلمة السر', 'Recover password'))),
       body: Padding(
         padding: const EdgeInsets.all(MizanSpacing.x4),
         child: Column(
@@ -92,7 +93,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
               keyboardType: TextInputType.emailAddress,
               textDirection: TextDirection.ltr,
               decoration: InputDecoration(
-                labelText: 'الإيميل',
+                labelText: tr('الإيميل', 'Email'),
                 errorText: _emailError,
                 errorStyle: TextStyle(color: p.down),
               ),
@@ -100,7 +101,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
             const SizedBox(height: MizanSpacing.x3),
             FilledButton(
               onPressed: _busy ? null : _send,
-              child: Text('ابعت رابط الاسترجاع'),
+              child: Text(tr('ابعت رابط الاسترجاع', 'Send recovery link')),
             ),
             if (_message != null) ...[
               const SizedBox(height: MizanSpacing.x3),
@@ -108,7 +109,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                   style: TextStyle(color: _error ? p.down : p.muted, fontSize: MizanType.s14, height: 1.7)),
             ],
             const SizedBox(height: MizanSpacing.x3),
-            TextButton(onPressed: () => context.go('/login'), child: const Text('ارجع لتسجيل الدخول')),
+            TextButton(onPressed: () => context.go('/login'), child: Text(tr('ارجع لتسجيل الدخول', 'Back to sign in'))),
           ],
         ),
       ),

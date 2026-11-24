@@ -1,4 +1,5 @@
 import 'package:decimal/decimal.dart';
+import '../../core/ui_lang.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -41,7 +42,7 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
   }
 
   String _dateLabel(DateTime? d) =>
-      d == null ? 'اختار التاريخ' : '${d.day}/${d.month}/${d.year}';
+      d == null ? tr('اختار التاريخ', 'Choose date') : '${d.day}/${d.month}/${d.year}';
 
   Future<void> _pickDate(bool isStart) async {
     final now = DateTime.now();
@@ -94,10 +95,10 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
       setState(() {
         _loading = false;
         _missing = sp == null && ep == null
-            ? 'مفيش بيانات للتاريخين دول'
+            ? tr('مفيش بيانات للتاريخين دول', 'No data for these two dates')
             : sp == null
-                ? 'مفيش بيانات للتاريخ ده: ${_dateLabel(start)}'
-                : 'مفيش بيانات للتاريخ ده: ${_dateLabel(end)}';
+                ? tr('مفيش بيانات للتاريخ ده: ${_dateLabel(start)}', 'No data for this date: ${_dateLabel(start)}')
+                : tr('مفيش بيانات للتاريخ ده: ${_dateLabel(end)}', 'No data for this date: ${_dateLabel(end)}');
       });
       return;
     }
@@ -124,7 +125,7 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        appBar: AppBar(title: const Text('قارن بين تاريخين')),
+        appBar: AppBar(title: Text(tr('قارن بين تاريخين', 'Compare two dates'))),
         body: ListView(
           padding: const EdgeInsets.all(MizanSpacing.x4).copyWith(bottom: 40),
           children: [
@@ -141,7 +142,7 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'أرقام من التاريخ المسجل، ماضٍ مش توقع — من غير «كان الأفضل» ولا توصية\nالتاريخ محفوظ على جهازك بس: مش بيتنسخ احتياطيًّا ومش بيتزامن مع أجهزة تانية، وبيبدأ من أول مرة شغّلت فيها التطبيق.',
+                      tr('أرقام من التاريخ المسجل، ماضٍ مش توقع — من غير «كان الأفضل» ولا توصية\nالتاريخ محفوظ على جهازك بس: مش بيتنسخ احتياطيًّا ومش بيتزامن مع أجهزة تانية، وبيبدأ من أول مرة شغّلت فيها التطبيق.', 'Numbers from recorded history: the past, not a forecast, with no "best choice" and no advice.\nHistory is stored on your device only: it is not backed up or synced to other devices, and it starts the first time you ran the app.'),
                       style: TextStyle(color: p.muted, fontSize: MizanType.s12),
                     ),
                   ),
@@ -153,7 +154,7 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
               Padding(
                 padding: const EdgeInsets.only(bottom: MizanSpacing.x3),
                 child: Text(
-                  'الأداة مفتوحة لحد ${format.dateTimeLabel(endsAt)} — بعدها بتتقفل لوحدها من غير خصم ولا رسوم.',
+                  tr('الأداة مفتوحة لحد ${format.dateTimeLabel(endsAt)} — بعدها بتتقفل لوحدها من غير خصم ولا رسوم.', 'The tool is open until ${format.dateTimeLabel(endsAt)}, then it closes by itself with no charge or fees.'),
                   style: TextStyle(color: p.muted, fontSize: MizanType.s12),
                 ),
               ),
@@ -164,11 +165,11 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('قارن سعر النهارده بيوم اشتريت فيه',
+                      Text(tr('قارن سعر النهارده بيوم اشتريت فيه', 'Compare today\'s price with the day you bought'),
                           style: TextStyle(color: p.text, fontSize: MizanType.s16, fontWeight: FontWeight.w600)),
                       const SizedBox(height: MizanSpacing.x2),
                       Text(
-                        'اختار نوع الذهب وتاريخين، وهتشوف سعر اليومين المسجل فعلًا والفرق بينهم بالجنيه والنسبة — وتقدر تدخل وزن اختياري تشوف أثر الفرق عليه. الأداة بتتفتح 12 ساعة بمشاهدة إعلان واحد اختياري.',
+                        tr('اختار نوع الذهب وتاريخين، وهتشوف سعر اليومين المسجل فعلًا والفرق بينهم بالجنيه والنسبة — وتقدر تدخل وزن اختياري تشوف أثر الفرق عليه. الأداة بتتفتح 12 ساعة بمشاهدة إعلان واحد اختياري.', 'Choose a gold type and two dates to see the recorded prices for both days and the difference in EGP and percent. You can enter an optional weight to see the effect on it. The tool opens for 12 hours by watching one optional ad.'),
                         style: TextStyle(color: p.muted, fontSize: MizanType.s14, height: 1.6),
                       ),
                       const SizedBox(height: MizanSpacing.x4),
@@ -180,17 +181,17 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
                           onPressed: () => showDialog<void>(
                             context: context,
                             builder: (c) => AlertDialog(
-                              title: const Text('الإعلانات لسه مش مربوطة'),
-                              content: const Text(
-                                'فتح الأداة بالإعلانات هيشتغل لما منصة الإعلانات تتربط فعلًا. مش هنعمل مشاهدة شكلية تفتح الأداة من غير إعلان حقيقي.',
+                              title: Text(tr('الإعلانات لسه مش مربوطة', 'Ads are not connected yet')),
+                              content: Text(
+                                tr('فتح الأداة بالإعلانات هيشتغل لما منصة الإعلانات تتربط فعلًا. مش هنعمل مشاهدة شكلية تفتح الأداة من غير إعلان حقيقي.', 'Opening the tool with ads will work once the ad platform is actually connected. We will not fake a view to open the tool without a real ad.'),
                               ),
                               actions: [
-                                TextButton(onPressed: () => Navigator.of(c).pop(), child: const Text('تمام')),
+                                TextButton(onPressed: () => Navigator.of(c).pop(), child: Text(tr('تمام', 'OK'))),
                               ],
                             ),
                           ),
                           icon: const Icon(Icons.play_circle_outline),
-                          label: const Text('افتحها بمشاهدة إعلان'),
+                          label: Text(tr('افتحها بمشاهدة إعلان', 'Open it by watching an ad')),
                         ),
                       ),
                     ],
@@ -206,7 +207,7 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
                     children: [
                       DropdownButtonFormField<String>(
                         initialValue: _assetCode,
-                        decoration: const InputDecoration(labelText: 'نوع الأصل'),
+                        decoration: InputDecoration(labelText: tr('نوع الأصل', 'Asset type')),
                         items: [
                           for (final a in kAssets)
                             DropdownMenuItem(value: a.code, child: Text(a.label)),
@@ -223,14 +224,14 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
                           Expanded(
                             child: OutlinedButton(
                               onPressed: () => _pickDate(true),
-                              child: Text('من: ${_dateLabel(_start)}'),
+                              child: Text(tr('من: ${_dateLabel(_start)}', 'From: ${_dateLabel(_start)}')),
                             ),
                           ),
                           const SizedBox(width: MizanSpacing.x2),
                           Expanded(
                             child: OutlinedButton(
                               onPressed: () => _pickDate(false),
-                              child: Text('إلى: ${_dateLabel(_end)}'),
+                              child: Text(tr('إلى: ${_dateLabel(_end)}', 'To: ${_dateLabel(_end)}')),
                             ),
                           ),
                         ],
@@ -240,8 +241,8 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
                         controller: _weightController,
                         keyboardType: const TextInputType.numberWithOptions(decimal: true),
                         textDirection: TextDirection.ltr,
-                        decoration: const InputDecoration(
-                          labelText: 'وزن اختياري بالجرامات',
+                        decoration: InputDecoration(
+                          labelText: tr('وزن اختياري بالجرامات', 'Optional weight in grams'),
                           hintText: '21',
                         ),
                       ),
@@ -252,7 +253,7 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
                           style: FilledButton.styleFrom(
                               backgroundColor: p.gold, foregroundColor: p.onGold),
                           onPressed: (_start == null || _end == null || _loading) ? null : _compare,
-                          child: Text(_loading ? 'بندور في السجل...' : 'قارن'),
+                          child: Text(_loading ? tr('بندور في السجل...', 'Searching history...') : tr('قارن', 'Compare')),
                         ),
                       ),
                     ],
@@ -357,13 +358,13 @@ class _ResultCard extends StatelessWidget {
             ),
             const SizedBox(height: MizanSpacing.x2),
             Text(
-              'الأرقام دي من لقطات يومية سجّلها الجهاز، تقديرية، مش سعر صايغ ولا سعر معاملة فعلية.',
+              tr('الأرقام دي من لقطات يومية سجّلها الجهاز، تقديرية، مش سعر صايغ ولا سعر معاملة فعلية.', 'These numbers come from daily snapshots the device recorded. They are estimates, not a jeweller\'s price or an actual transaction price.'),
               style: TextStyle(color: p.faint, fontSize: MizanType.s12, height: 1.5),
             ),
             if (result.weightEffectEgp != null) ...[
               const SizedBox(height: MizanSpacing.x2),
               Text(
-                'أثر الفرق على الوزن اللي دخلته: ${result.weightEffectEgp! >= Decimal.zero ? '+' : ''}${format.egp(result.weightEffectEgp!)}',
+                tr('أثر الفرق على الوزن اللي دخلته: ${result.weightEffectEgp! >= Decimal.zero ? '+' : ''}${format.egp(result.weightEffectEgp!)}', 'Effect of the difference on the weight you entered: ${result.weightEffectEgp! >= Decimal.zero ? '+' : ''}${format.egp(result.weightEffectEgp!)}'),
                 style: TextStyle(color: p.muted, fontSize: MizanType.s12),
               ),
             ],

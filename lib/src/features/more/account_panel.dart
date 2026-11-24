@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/ui_lang.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -16,12 +17,12 @@ class AccountPanel extends ConsumerWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('تسجيل الخروج'),
-        content: const Text(
-            'هتخرج من الحساب. بياناتك المزامنة محفوظة على السيرفر، وبيانات الحساب على الجهاز ده مش هتظهر لغاية ما تدخل تاني. أي تغيير ماتزامنش لسه هيفضل على الجهاز.'),
+        title: Text(tr('تسجيل الخروج', 'Sign out')),
+        content: Text(
+            tr('هتخرج من الحساب. بياناتك المزامنة محفوظة على السيرفر، وبيانات الحساب على الجهاز ده مش هتظهر لغاية ما تدخل تاني. أي تغيير ماتزامنش لسه هيفضل على الجهاز.', 'You will sign out. Your synced data stays on the server, and this account\'s data on this device will be hidden until you sign in again. Any change that has not synced yet stays on the device.')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('إلغاء')),
-          TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('اخرج')),
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('إلغاء', 'Cancel'))),
+          TextButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('اخرج', 'Sign out'))),
         ],
       ),
     );
@@ -31,7 +32,7 @@ class AccountPanel extends ConsumerWidget {
     } catch (_) {
       if (context.mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('الخروج ماكملش. جرّب تاني.')));
+            .showSnackBar(SnackBar(content: Text(tr('الخروج ماكملش. جرّب تاني.', 'Sign-out didn\'t complete. Try again.'))));
       }
     }
   }
@@ -45,15 +46,15 @@ class AccountPanel extends ConsumerWidget {
     try {
       await ref.read(authProvider.notifier).deleteAccount(password);
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('اتمسح حسابك وبياناته من السيرفر. البيانات اللي على الجهاز ده فضلت زي ما هي.')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(tr('اتمسح حسابك وبياناته من السيرفر. البيانات اللي على الجهاز ده فضلت زي ما هي.', 'Your account and its data were deleted from the server. The data on this device was left as it is.'))));
       }
     } catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
             content: Text(e is AuthFailure
-                ? 'الحذف ماكملش: ${e.message}. حسابك لسه زي ما هو.'
-                : 'الحذف ماكملش. حسابك لسه زي ما هو، جرّب تاني.')));
+                ? tr('الحذف ماكملش: ${e.message}. حسابك لسه زي ما هو.', 'Deletion didn\'t complete: ${e.message}. Your account is unchanged.')
+                : tr('الحذف ماكملش. حسابك لسه زي ما هو، جرّب تاني.', 'Deletion didn\'t complete. Your account is unchanged, try again.'))));
       }
     }
   }
@@ -65,7 +66,7 @@ class AccountPanel extends ConsumerWidget {
     if (auth.isGuest) {
       return ListTile(
         leading: Icon(Icons.login, color: p.gold, size: 20),
-        title: Text('تسجيل الدخول', style: TextStyle(color: p.text)),
+        title: Text(tr('تسجيل الدخول', 'Sign in'), style: TextStyle(color: p.text)),
         trailing: Icon(Icons.chevron_left, color: p.faint, size: 20),
         onTap: () => context.push('/login'),
       );
@@ -74,19 +75,19 @@ class AccountPanel extends ConsumerWidget {
     final canSync = ref.watch(remoteStoreProvider) != null && sync.phase != SyncPhase.running;
     final lastOk = sync.lastOkAt;
     final subtitle = switch (sync.phase) {
-      SyncPhase.running => 'بيزامن...',
-      _ => sync.message ?? (lastOk == null ? 'لسه ماتزامنش في الجلسة دي.' : null),
+      SyncPhase.running => tr('بيزامن...', 'Syncing...'),
+      _ => sync.message ?? (lastOk == null ? tr('لسه ماتزامنش في الجلسة دي.', 'Not synced yet in this session.') : null),
     };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         ListTile(
           leading: Icon(Icons.person_outline, color: p.gold, size: 20),
-          title: Text(auth.email ?? 'حسابك', style: TextStyle(color: p.text)),
+          title: Text(auth.email ?? tr('حسابك', 'Your account'), style: TextStyle(color: p.text)),
         ),
         ListTile(
           leading: Icon(Icons.sync, color: p.gold, size: 20),
-          title: Text('زامن دلوقتي', style: TextStyle(color: canSync ? p.text : p.faint)),
+          title: Text(tr('زامن دلوقتي', 'Sync now'), style: TextStyle(color: canSync ? p.text : p.faint)),
           subtitle: subtitle == null
               ? null
               : Text(subtitle,
@@ -98,23 +99,23 @@ class AccountPanel extends ConsumerWidget {
             key: const Key('conflicts-entry'),
             leading: Icon(Icons.rule_folder_outlined, color: p.down, size: 20),
             title: Text(
-                'تعارضات للمراجعة (${(ref.watch(conflictsProvider).value ?? const []).where((c) => !c.seen).length})',
+                tr('تعارضات للمراجعة (${(ref.watch(conflictsProvider).value ?? const []).where((c) => !c.seen).length})', 'Conflicts to review (${(ref.watch(conflictsProvider).value ?? const []).where((c) => !c.seen).length})'),
                 style: TextStyle(color: p.text)),
-            subtitle: Text('نسختك اللي خسرت محفوظة، راجعها أو رجّعها.',
+            subtitle: Text(tr('نسختك اللي خسرت محفوظة، راجعها أو رجّعها.', 'The version that lost is kept. Review it or restore it.'),
                 style: TextStyle(color: p.faint, fontSize: MizanType.s12)),
             trailing: Icon(Icons.chevron_left, color: p.faint, size: 20),
             onTap: () => context.push('/sync-conflicts'),
           ),
         ListTile(
           leading: Icon(Icons.logout, color: p.gold, size: 20),
-          title: Text('تسجيل الخروج', style: TextStyle(color: p.text)),
+          title: Text(tr('تسجيل الخروج', 'Sign out'), style: TextStyle(color: p.text)),
           onTap: () => _signOut(context, ref),
         ),
         if (ref.watch(accountDeletionEnabledProvider) && ref.watch(accountDeleterProvider) != null)
           ListTile(
             key: const Key('delete-account-entry'),
             leading: Icon(Icons.delete_forever_outlined, color: p.down, size: 20),
-            title: Text('حذف الحساب نهائيًا', style: TextStyle(color: p.down)),
+            title: Text(tr('حذف الحساب نهائيًا', 'Delete account permanently'), style: TextStyle(color: p.down)),
             onTap: () => _deleteAccount(context, ref),
           ),
       ],
@@ -148,23 +149,23 @@ class _DeleteAccountDialogState extends State<DeleteAccountDialog> {
     final p = context.palette;
     final ready = _c.text.trim() == DeleteAccountDialog.confirmWord && _pw.text.isNotEmpty;
     return AlertDialog(
-      title: const Text('حذف الحساب نهائيًا'),
+      title: Text(tr('حذف الحساب نهائيًا', 'Delete account permanently')),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-                'هيتمسح حسابك وكل بياناتك المزامنة من السيرفر (المحفظة والمبيعات والأهداف والتنبيهات وسجل الزكاة) وماينفعش نرجعها. النسخ الاحتياطية اللي حفظتها بنفسك مش بتتمسح، والبيانات اللي على الجهاز ده بتفضل.'),
+            Text(
+                tr('هيتمسح حسابك وكل بياناتك المزامنة من السيرفر (المحفظة والمبيعات والأهداف والتنبيهات وسجل الزكاة) وماينفعش نرجعها. النسخ الاحتياطية اللي حفظتها بنفسك مش بتتمسح، والبيانات اللي على الجهاز ده بتفضل.', 'Your account and all your synced data will be deleted from the server (wallet, sales, goals, alerts and zakat history) and cannot be recovered. Backups you saved yourself are not deleted, and the data on this device stays.')),
             const SizedBox(height: MizanSpacing.x3),
-            Text('اكتب «${DeleteAccountDialog.confirmWord}» للتأكيد', style: TextStyle(color: p.faint)),
+            Text(tr('اكتب «${DeleteAccountDialog.confirmWord}» للتأكيد', 'Type "${DeleteAccountDialog.confirmWord}" to confirm'), style: TextStyle(color: p.faint)),
             TextField(
               key: const Key('delete-confirm-field'),
               controller: _c,
               onChanged: (_) => setState(() {}),
             ),
             const SizedBox(height: MizanSpacing.x3),
-            Text('اكتب كلمة السر بتاعتك للتأكيد', style: TextStyle(color: p.faint)),
+            Text(tr('اكتب كلمة السر بتاعتك للتأكيد', 'Type your password to confirm'), style: TextStyle(color: p.faint)),
             TextField(
               key: const Key('delete-password-field'),
               controller: _pw,
@@ -177,11 +178,11 @@ class _DeleteAccountDialogState extends State<DeleteAccountDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('إلغاء')),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('إلغاء', 'Cancel'))),
         TextButton(
           key: const Key('delete-confirm-button'),
           onPressed: ready ? () => Navigator.pop(context, _pw.text) : null,
-          child: Text('احذف حسابي', style: TextStyle(color: ready ? p.down : p.faint)),
+          child: Text(tr('احذف حسابي', 'Delete my account'), style: TextStyle(color: ready ? p.down : p.faint)),
         ),
       ],
     );
