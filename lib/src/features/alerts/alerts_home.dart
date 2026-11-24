@@ -16,6 +16,7 @@ import '../../pricing/models.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
 import '../wallet/wallet_goals_sales.dart' show SaveErrorNote;
+import '../widgets/mizan_segmented.dart';
 import '../widgets/mizan_widgets.dart';
 
 /// التنبيهات بعد الدخول (7.5): نشطة/اتفعلت، إنشاء بمراعاة الأساس، 409 ودية، تجميد عند قِدم الأسعار.
@@ -71,13 +72,11 @@ class _AlertsHomeState extends ConsumerState<AlertsHome> {
           child: Builder(builder: (context) {
             // خط كبير: نكدّس الصفوف بدل ضغط التبويبين حتى لا يُقصّ النص.
             final large = MediaQuery.textScalerOf(context).scale(14) / 14 > 1.3;
-            final tabs = SegmentedButton<int>(
-              segments: [
-                ButtonSegment(value: 0, label: Text(tr('نشطة', 'Active'))),
-                ButtonSegment(value: 1, label: Text(tr('اتفعلت', 'Triggered'))),
-              ],
-              selected: {_tab},
-              onSelectionChanged: (s) => setState(() => _tab = s.first),
+            final tabs = MizanSegmented<int>(
+              options: const [0, 1],
+              labels: [tr('نشطة', 'Active'), tr('اتفعلت', 'Triggered')],
+              selected: _tab,
+              onChanged: (v) => setState(() => _tab = v),
             );
             final add = FilledButton.icon(
               style: FilledButton.styleFrom(backgroundColor: p.gold, foregroundColor: p.onGold),

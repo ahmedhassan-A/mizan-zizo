@@ -15,6 +15,7 @@ import '../../engines/portfolio_engine.dart';
 import '../../pricing/models.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
+import '../widgets/mizan_segmented.dart';
 import '../widgets/mizan_widgets.dart';
 import 'wallet_goals_sales.dart';
 import '../../data/sync_providers.dart';
@@ -315,14 +316,11 @@ class _WalletBodyState extends ConsumerState<_WalletBody> {
           ),
         ],
         const SizedBox(height: MizanSpacing.x3),
-        SegmentedButton<_Sort>(
-          segments: [
-            ButtonSegment(value: _Sort.newest, label: FittedBox(fit: BoxFit.scaleDown, child: Text(tr('بالأحدث', 'Newest')))),
-            ButtonSegment(value: _Sort.value, label: FittedBox(fit: BoxFit.scaleDown, child: Text(tr('بالقيمة', 'By value')))),
-            ButtonSegment(value: _Sort.weight, label: FittedBox(fit: BoxFit.scaleDown, child: Text(tr('بالوزن', 'By weight')))),
-          ],
-          selected: {_sort},
-          onSelectionChanged: (s) => setState(() => _sort = s.first),
+        MizanSegmented<_Sort>(
+          options: const [_Sort.newest, _Sort.value, _Sort.weight],
+          labels: [tr('بالأحدث', 'Newest'), tr('بالقيمة', 'By value'), tr('بالوزن', 'By weight')],
+          selected: _sort,
+          onChanged: (v) => setState(() => _sort = v),
         ),
         const SizedBox(height: MizanSpacing.x2),
         GoalsSection(bags: bags),

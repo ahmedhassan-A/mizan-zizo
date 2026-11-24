@@ -1,3 +1,4 @@
+import 'package:mizan/src/features/widgets/mizan_segmented.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -38,8 +39,8 @@ void main() {
       ),
     ));
     await t.pump(const Duration(milliseconds: 300));
-    final sb = t.widget<SegmentedButton<int>>(find.byType(SegmentedButton<int>));
-    return sb.selected;
+    final sb = t.widget<MizanSegmented<int>>(find.byType(MizanSegmented<int>));
+    return {sb.selected};
   }
 
   testWidgets('initialFired يفتح تبويب اتفعلت', (t) async {

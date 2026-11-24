@@ -12,6 +12,7 @@ import '../../data/settings.dart';
 import '../../pricing/models.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
+import '../widgets/mizan_segmented.dart';
 import '../widgets/mizan_widgets.dart';
 
 /// شاشة الأسعار (7.1): أهم شاشة في التطبيق.
@@ -59,19 +60,11 @@ class _PricesScreenState extends ConsumerState<PricesScreen> {
          child: ListView(
           padding: const EdgeInsets.all(MizanSpacing.x4).copyWith(bottom: 120),
           children: [
-            SegmentedButton<int>(
-              segments: [
-                for (var i = 0; i < _segments.length; i++)
-                  ButtonSegment(value: i, label: FittedBox(fit: BoxFit.scaleDown, child: Text([context.t.pricesSegGold, context.t.pricesSegSilver, context.t.pricesSegCurrencies][i]))),
-              ],
-              selected: {_segment},
-              onSelectionChanged: (s) => setState(() => _segment = s.first),
-              style: ButtonStyle(
-                backgroundColor: WidgetStateProperty.resolveWith(
-                    (st) => st.contains(WidgetState.selected) ? p.gold : p.surface),
-                foregroundColor: WidgetStateProperty.resolveWith((st) =>
-                    st.contains(WidgetState.selected) ? p.onGold : p.text),
-              ),
+            MizanSegmented<int>(
+              options: const [0, 1, 2],
+              labels: [context.t.pricesSegGold, context.t.pricesSegSilver, context.t.pricesSegCurrencies],
+              selected: _segment,
+              onChanged: (v) => setState(() => _segment = v),
             ),
             const SizedBox(height: MizanSpacing.x3),
             TextField(

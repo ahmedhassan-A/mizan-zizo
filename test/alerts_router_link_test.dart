@@ -1,3 +1,4 @@
+import 'package:mizan/src/features/widgets/mizan_segmented.dart';
 import 'support/flutter_paths.dart';
 import 'dart:io';
 
@@ -88,7 +89,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Set<int> selectedTab(WidgetTester t) => t.widget<SegmentedButton<int>>(find.byType(SegmentedButton<int>)).selected;
+  Set<int> selectedTab(WidgetTester t) => {t.widget<MizanSegmented<int>>(find.byType(MizanSegmented<int>)).selected};
 
   testWidgets('الرابط العميق /alerts?tab=fired عبر الموجّه الفعلي يفتح تبويب اتفعلت؛ /alerts وحده يفتح النشطة', (tester) async {
     await pumpApp(tester);
