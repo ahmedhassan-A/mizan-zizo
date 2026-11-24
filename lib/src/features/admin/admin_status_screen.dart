@@ -120,6 +120,7 @@ class AdminStatusScreen extends ConsumerWidget {
         error: (_, _) => [row('الأسعار', 'آخر جلب فشل', color: p.down)],
       ),
     ];
+    final conflicts = ref.watch(conflictsProvider);
     final syncCards = <Widget>[
       row('الدخول', auth.isGuest ? 'ضيف' : 'داخل'),
       row('المزامنة', switch (sync.phase) {
@@ -127,6 +128,8 @@ class AdminStatusScreen extends ConsumerWidget {
         SyncPhase.failed => 'آخر محاولة فشلت',
         _ => sync.lastOkAt == null ? 'لسه ماتزامنش' : 'آخر نجاح قبل ${_age(sync.lastOkAt!, now)}',
       }),
+      row('تعارضات محفوظة للمراجعة', conflicts.when(data: (l) => '${l.length}', loading: () => 'بيتحمّل...', error: (_, _) => 'القراءة فشلت'),
+          color: conflicts.hasError ? p.down : null),
     ];
     final backupCards = <Widget>[
       row('نسخ Drive', kDriveBackupEnabled ? 'مفعّل' : 'مقفول في البناء ده'),
