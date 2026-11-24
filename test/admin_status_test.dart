@@ -21,8 +21,8 @@ void main() {
     await t.pumpWidget(_host());
     await t.pumpAndSettle();
     expect(find.text('حالة المصادر'), findsOneWidget);
-    expect(find.text('تجريبي (مش سوق حقيقي)'), findsOneWidget, reason: 'المزود الافتراضي وهمي ويُقال صراحة');
-    expect(find.text('GOLD_21'), findsOneWidget);
+    expect(find.text('تجريبي (مش سوق حقيقي)', skipOffstage: false), findsOneWidget, reason: 'المزود الافتراضي وهمي ويُقال صراحة');
+    expect(find.text('GOLD_21', skipOffstage: false), findsOneWidget);
     expect(find.textContaining('مفيش سجلات سيرفر', skipOffstage: false), findsOneWidget);
     expect(find.text('مقفول في البناء ده', skipOffstage: false), findsOneWidget);
   });

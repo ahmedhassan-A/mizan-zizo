@@ -48,10 +48,9 @@ class AdminStatusScreen extends ConsumerWidget {
     final now = mizanNow();
     Widget row(String k, String v, {Color? color}) => Padding(
           padding: const EdgeInsets.symmetric(vertical: MizanSpacing.x1),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(child: Text(k, style: TextStyle(color: p.muted, fontSize: MizanType.s14))),
-            const SizedBox(width: MizanSpacing.x3),
-            Flexible(child: Text(v, style: TextStyle(color: color ?? p.text, fontSize: MizanType.s14))),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(k, style: TextStyle(color: p.muted, fontSize: MizanType.s12)),
+            Text(v, style: TextStyle(color: color ?? p.text, fontSize: MizanType.s14)),
           ]),
         );
     final children = <Widget>[
