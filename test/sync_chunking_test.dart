@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mizan/src/data/alerts_db.dart';
 import 'package:mizan/src/data/portfolio_db.dart';
 import 'package:mizan/src/data/sync_engine.dart';
+import 'package:mizan/src/data/sync_providers.dart';
 
 import 'support/fake_remote.dart';
 
@@ -200,8 +201,13 @@ void main() {
     remote.throwOnPush = 1;
     remote.throwMessage = 'sync_cap_changes: too many changes';
     final r = await engine().sync();
-    expect(r.failures.join(' '), contains('حد الحجم'));
-    expect(r.failures.join(' '), isNot(contains('التنبيهات')));
+    expect(r.quarantined, hasLength(1), reason: 'رفض حجم لوحدة منفردة = عزل دائم');
+    expect(r.failures, isEmpty);
+    expect(r.ok, isFalse);
+    final m = syncFailureMessage(r);
+    expect(m, isNot(contains('sync_cap_')));
+    expect(m, isNot(contains('التنبيهات')));
+    expect(m, contains('مش هيتحل بإعادة المحاولة'));
   });
 
   test('bare 54000 without the alerts text is not mapped to the alerts guidance', () async {
@@ -244,6 +250,39 @@ void main() {
     remote.throwOnPush = 1;
     remote.throwMessage = 'new row for relation "zakat_records" violates check constraint "zakat_report_json_size"';
     final r = await engine().sync();
-    expect(r.failures.join(' '), contains('حد الحجم'));
+    expect(r.quarantined, hasLength(1));
+    expect(syncFailureMessage(r), isNot(contains('zakat_report_json_size')));
+  });
+
+  test('الخادم يرفض حجم وحدة داخل جزء: تُقسَّم الوحدات وتُرفع الصالحة وتُعزل المرفوضة فقط، بلا نص خام', () async {
+    for (final id in ['g1', 'bad', 'g2']) {
+      db.upsert(bag(id, '1'));
+    }
+    remote.rejectSizeIf = (o) => o.id == 'bad';
+    final r = await engine().sync();
+    expect(remote.data['bags']!.keys.toSet(), {'g1', 'g2'});
+    expect(r.quarantined, ['قطعة ومبيعاتها (bad…)']);
+    expect(r.failures, isEmpty);
+    expect(syncFailureMessage(r), isNot(contains('sync_cap_')));
+    // المحلي سليم والمرفوضة تبقى معلّقة؛ مزامنة ثانية لا ترفع الصالحة ثانيةً ولا تُسقط شيئًا
+    expect(db.connection.select("SELECT 1 FROM bags WHERE id='bad'"), isNotEmpty);
+    final n = remote.data['bags']!.length;
+    final r2 = await engine().sync();
+    expect(remote.data['bags']!.length, n);
+    expect(r2.quarantined, hasLength(1));
+  });
+
+  test('رفض حجم لوحدة بيع+كيس مرتبطتين يعزل الوحدة كلها ولا يرفع نصفها', () async {
+    db.upsert(bag('p1', '10'));
+    await engine().sync();
+    db.upsert(bag('p1', '4'));
+    sale('s1', 'p1', '6');
+    db.upsert(bag('ok', '1'));
+    remote.rejectSizeIf = (o) => o.id == 's1';
+    final r = await engine().sync();
+    expect(remote.data['sales']!.isEmpty, isTrue);
+    expect(remote.data['bags']!['p1']!['weight_grams'].toString(), startsWith('10'), reason: 'تعديل الكيس لم يُرفع بدون بيعه');
+    expect(remote.data['bags']!.containsKey('ok'), isTrue);
+    expect(r.quarantined, hasLength(1));
   });
 }

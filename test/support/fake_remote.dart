@@ -26,6 +26,9 @@ class FakeRemote implements RemoteStore {
   int? throwOnPush;
   String throwMessage = 'boom';
 
+  /// يرمي رفض حجم من الخادم لأي حزمة تحوي عملية يطابقها هذا الشرط (يحاكي sync_cap_ لوحدة واحدة).
+  bool Function(PushOp)? rejectSizeIf;
+
   static const _money = {
     'weight_grams', 'paid_egp_per_gram', 'making_paid_egp', 'target_grams', 'threshold_egp', 'change_pct',
     'sold_grams', 'gross_egp', 'fees_egp', 'cost_basis_egp', 'realized_profit_egp',
@@ -77,6 +80,7 @@ class FakeRemote implements RemoteStore {
     pushes++;
     pushLog.add(List.of(ops));
     if (throwOnPush == pushes) throw Exception(throwMessage);
+    if (rejectSizeIf != null && ops.any(rejectSizeIf!)) throw Exception('sync_cap_change: single change too large');
     // نطبّق على نسخة ثم نثبّت كلها أو لا شيء.
     final d = {for (final t in names) t: Map<String, Map<String, Object?>>.of(data[t]!)};
     final tb = {for (final t in names) t: Map<String, int>.of(tombs[t]!)};

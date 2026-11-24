@@ -204,6 +204,54 @@ class PushPlan {
   final List<String> quarantined;
 }
 
+/// مفتاح وحدة الدفع الذرّية: بيع + كيسه (نفس bag_id، غير الحذف)؛ null لعملية مستقلة.
+String? _unitKey(_Planned p) {
+  if (p.op.kind == PushOpKind.delete) return null;
+  if (p.op.table == 'bags') return 'bag:${p.op.id}';
+  if (p.op.table == 'sales') {
+    final b = p.op.row?['bag_id'];
+    return b == null ? null : 'bag:$b';
+  }
+  return null;
+}
+
+/// اسم مقروء لوحدة معزولة: النوع + أول 6 من المعرف (لا نعرض بيانات المستخدم نفسها).
+String _unitLabel(String key) {
+  final i = key.indexOf(':');
+  final kind = key.substring(0, i);
+  final id = key.substring(i + 1);
+  final short = id.length > 6 ? id.substring(0, 6) : id;
+  final name = switch (kind) {
+    'bag' => 'قطعة ومبيعاتها',
+    'sales' => 'عملية بيع',
+    'bags' => 'قطعة',
+    'goals' => 'هدف',
+    'alerts' => 'تنبيه',
+    'zakat_records' => 'سجل زكاة',
+    _ => kind,
+  };
+  return '$name ($short…)';
+}
+
+/// يقسم جزءًا إلى وحدات ذرّية (بيع+كيس معًا، وكل عملية أخرى وحدها) بترتيبها.
+List<List<_Planned>> _unitsOf(List<_Planned> chunk) {
+  final out = <List<_Planned>>[];
+  final byKey = <String, List<_Planned>>{};
+  for (final p in chunk) {
+    final k = _unitKey(p);
+    if (k == null) {
+      out.add([p]);
+    } else if (byKey.containsKey(k)) {
+      byKey[k]!.add(p);
+    } else {
+      final l = [p];
+      byKey[k] = l;
+      out.add(l);
+    }
+  }
+  return out;
+}
+
 /// ملاحظة اتساق: كل جزء ذرّي في الخادم، لكن الأجزاء المتتالية ليست ذرّية معًا؛ جهاز آخر قد يرى أجزاءً مثبتة
 /// دون الباقي لحظيًّا (رؤية جزئية بين الوحدات). الثابت الوحيد المفترض أن البيع والكيس المرتبط (bag_id) يُدفعان
 /// معًا في جزء واحد؛ لا علاقات أخرى بين الجداول يعتمد عليها الرفع (أهداف وتنبيهات وزكاة مستقلة).
@@ -211,15 +259,7 @@ class PushPlan {
 /// وحدة أو تغيير فوق الحدود يُعزل (quarantine) بدل أن يوقف المزامنة كلها.
 PushPlan planPushChunks(List<_Planned> batch,
     {int max = kMaxChangesPerPush, int hardMax = 500, int maxBytes = kMaxPushBytes, int maxChangeBytes = kMaxChangeBytes}) {
-  String? unitOf(_Planned p) {
-    if (p.op.kind == PushOpKind.delete) return null;
-    if (p.op.table == 'bags') return 'bag:${p.op.id}';
-    if (p.op.table == 'sales') {
-      final b = p.op.row?['bag_id'];
-      return b == null ? null : 'bag:$b';
-    }
-    return null;
-  }
+  String? unitOf(_Planned p) => _unitKey(p);
 
   final bytes = <_Planned, int>{for (final p in batch) p: p.op.wireBytes};
   final unitMembers = <String, List<_Planned>>{};
@@ -227,15 +267,7 @@ PushPlan planPushChunks(List<_Planned> batch,
     final u = unitOf(p);
     if (u != null) (unitMembers[u] ??= []).add(p);
   }
-  String label(String key) {
-    // يُبنى اسم مقروء: النوع + أول 6 من المعرف (لا نعرض بيانات المستخدم نفسها).
-    final i = key.indexOf(':');
-    final kind = key.substring(0, i);
-    final id = key.substring(i + 1);
-    final short = id.length > 6 ? id.substring(0, 6) : id;
-    final name = switch (kind) { 'bag' => 'قطعة ومبيعاتها', 'sales' => 'عملية بيع', 'bags' => 'قطعة', _ => kind };
-    return '$name ($short…)';
-  }
+  String label(String key) => _unitLabel(key);
 
   final quarantined = <String>[];
   final bad = <_Planned>{};
@@ -277,6 +309,8 @@ PushPlan planPushChunks(List<_Planned> batch,
   if (cur.isNotEmpty) chunks.add(cur);
   return PushPlan(chunks, quarantined);
 }
+
+enum _ChunkResult { ok, conflict, fatal }
 
 class _Planned {
   _Planned(this.op, this.content);
@@ -734,31 +768,59 @@ class SyncEngine {
       final chunks = plan.chunks;
       var conflicted = false;
       for (final chunk in chunks) {
-        final PushResult res;
-        try {
-          res = await _remote.push([for (final p in chunk) p.op]);
-        } catch (e) {
-          final msg = '$e';
-          final alertsCap = msg.contains('alerts_cap') || msg.contains('alert limit') || msg.contains('too many alerts');
-          final syncCap = msg.contains('sync_cap_') || msg.contains('zakat_report_json_size');
-          rep.failures.add(alertsCap
-              ? 'المزامنة اتوقفت لأن عدد التنبيهات عدّى الحد الأقصى (٢٠٠). امسح تنبيهات زيادة ثم حاول تاني.'
-              : syncCap
-                  ? 'الخادم رفض حجم حزمة الرفع (حد الحجم). الأجزاء السابقة ثبتت؛ لم يُثبَّت هذا الجزء ($msg)'
-                  : 'الرفع لم يكتمل (لم يُثبَّت شيء في الخادم أو لم نعرف): $e');
-          return rep;
-        }
-        if (!res.ok) {
+        final r = await _pushChunk(chunk, rep);
+        if (r == _ChunkResult.fatal) return rep;
+        if (r == _ChunkResult.conflict) {
           conflicted = true;
           break;
         }
-        _commitPush(chunk, res, rep);
       }
       if (!conflicted) return rep;
       // تعارض: الخادم لم يطبق شيئًا؛ نجلب من جديد ونحسم ونعيد.
     }
     rep.failures.add('تعارض متكرر مع الخادم؛ ستُعاد المحاولة في المزامنة التالية');
     return rep;
+  }
+
+  /// يدفع جزءًا. لو رفض الخادم الحجم (sync_cap_* أو قيد حجم تقرير الزكاة) لا نُسقط الباقي: نقسم الجزء إلى
+  /// وحداته الذرّية ونُعيد دفع كل وحدة وحدها؛ ما رُفض منفردًا يُعزل (دائم، لا يُعاد بالمحاولة) ويكمل الباقي.
+  /// الرسائل للمستخدم لا تحوي نص استثناء الخادم الخام.
+  Future<_ChunkResult> _pushChunk(List<_Planned> chunk, SyncReport rep, {bool split = true}) async {
+    final PushResult res;
+    try {
+      res = await _remote.push([for (final p in chunk) p.op]);
+    } catch (e) {
+      final msg = '$e';
+      final alertsCap = msg.contains('alerts_cap') || msg.contains('alert limit') || msg.contains('too many alerts');
+      // اقتران بأسماء الخادم: رسائل 'sync_cap_*' في sync_push (0021) واسم قيد zakat_report_json_size (0021).
+      // تغيير أيٍّ منها في الخادم يكسر هذا التصنيف؛ يغطيه test/sync_chunking_test.dart ومعاينة tool/f14_live.py.
+      final syncCap = msg.contains('sync_cap_') || msg.contains('zakat_report_json_size');
+      if (alertsCap) {
+        rep.failures.add('المزامنة اتوقفت لأن عدد التنبيهات عدّى الحد الأقصى (٢٠٠). امسح تنبيهات زيادة ثم حاول تاني.');
+        return _ChunkResult.fatal;
+      }
+      if (syncCap) {
+        final units = _unitsOf(chunk);
+        if (units.length > 1 && split) {
+          for (final u in units) {
+            final r = await _pushChunk(u, rep, split: false);
+            if (r != _ChunkResult.ok) return r;
+          }
+          return _ChunkResult.ok;
+        }
+        // وحدة واحدة رفضها الخادم لحجمها: عزل دائم لا يُعاد بالمحاولة، ولا يمس الوحدات الصالحة.
+        final first = chunk.first;
+        final key = _unitKey(first) ?? '${first.op.table}:${first.op.id}';
+        final l = _unitLabel(key);
+        if (!rep.quarantined.contains(l)) rep.quarantined.add(l);
+        return _ChunkResult.ok;
+      }
+      rep.failures.add('الرفع لم يكتمل (لم يُثبَّت هذا الجزء في الخادم أو لم نعرف). بياناتك المحلية سليمة وهنعيد المحاولة.');
+      return _ChunkResult.fatal;
+    }
+    if (!res.ok) return _ChunkResult.conflict;
+    _commitPush(chunk, res, rep);
+    return _ChunkResult.ok;
   }
 
   void _commitPush(List<_Planned> batch, PushResult res, SyncReport rep) {
