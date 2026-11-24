@@ -1,0 +1,119 @@
+import '../test/support/flutter_paths.dart';
+import 'dart:io';
+import 'dart:ui' as ui;
+import 'package:flutter/rendering.dart';
+
+import 'package:flutter/services.dart' as services;
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart' hide LockState;
+import 'package:mizan/src/app.dart';
+import 'package:mizan/src/data/alerts_db.dart';
+import 'package:mizan/src/data/alerts_providers.dart';
+import 'package:mizan/src/data/lock_state.dart';
+import 'package:mizan/src/data/portfolio_db.dart';
+import 'package:mizan/src/data/portfolio_providers.dart';
+import 'package:mizan/src/data/pricing_service.dart';
+import 'package:mizan/src/features/widgets/mizan_widgets.dart' show kMaxContentWidth;
+import 'package:mizan/src/pricing/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class _Unlocked extends LockController {
+  @override
+  LockState build() => LockState(enabled: false, hasPin: false, isLocked: false);
+}
+
+Future<void> _fonts() async {
+  final loader = services.FontLoader('IBMPlexSansArabic');
+  for (final f in [
+    'assets/fonts/IBMPlexSansArabic-Regular.ttf',
+    'assets/fonts/IBMPlexSansArabic-Medium.ttf',
+  ]) {
+    loader.addFont(File(f).readAsBytes().then((b) => b.buffer.asByteData()));
+  }
+  await loader.load();
+  final icons = services.FontLoader('MaterialIcons')
+    ..addFont(File(materialIconsPath())
+        .readAsBytes()
+        .then((b) => b.buffer.asByteData()));
+  await icons.load();
+}
+
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  SharedPreferences.setMockInitialValues(<String, Object>{});
+  setUp(() async {
+    await _fonts();
+    const channel = MethodChannel('plugins.it_nomads.com/flutter_secure_storage');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async => null);
+  });
+
+  testWidgets('walkthrough capture of the REAL app shell (no APK, real fonts, mock prices)', (tester) async {
+    final scale = double.parse(Platform.environment['WT_SCALE'] ?? '1.0');
+    tester.view.physicalSize = const Size(780, 1688);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+    tester.platformDispatcher.textScaleFactorTestValue = scale;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final portfolioDb = PortfolioDb.openAt(':memory:');
+    final alertsDb = AlertsDb.openAt(':memory:');
+    addTearDown(portfolioDb.close);
+    addTearDown(alertsDb.close);
+    final container = ProviderContainer(overrides: [
+      lockProvider.overrideWith(() => _Unlocked()),
+      spotProviderProvider.overrideWithValue(MockProvider()),
+      portfolioDbProvider.overrideWith((ref) async => portfolioDb),
+      alertsDbProvider.overrideWith((ref) async => alertsDb),
+    ]);
+    addTearDown(container.dispose);
+    await tester.pumpWidget(UncontrolledProviderScope(container: container, child: const MizanApp()));
+    await tester.pumpAndSettle();
+    final out = Platform.environment['WT_OUT'] ?? '/tmp/wt';
+    Directory(out).createSync(recursive: true);
+    var n = 0;
+    Future<void> shot(String name) async {
+      await tester.pumpAndSettle();
+      final boundary = tester.renderObject<RenderRepaintBoundary>(find.byType(RepaintBoundary).first);
+      await tester.runAsync(() async {
+        final img = await boundary.toImage(pixelRatio: 1.0);
+        final bd = await img.toByteData(format: ui.ImageByteFormat.png);
+        File('$out/${(++n).toString().padLeft(2, '0')}_$name.png').writeAsBytesSync(bd!.buffer.asUint8List());
+      });
+    }
+    final router = container.read(appRouterProvider);
+    Future<void> go(String p, String name) async {
+      router.go(p);
+      await tester.pumpAndSettle();
+      await shot(name);
+    }
+    await shot('home');
+    await go('/prices', 'prices_gold');
+    for (final seg in ['فضة', 'عملات']) {
+      final f = find.text(seg);
+      if (f.evaluate().isNotEmpty) {
+        await tester.tap(f.first);
+        await tester.pumpAndSettle();
+        await shot('prices_$seg');
+      }
+    }
+    await go('/prices/USD', 'asset_USD');
+    await go('/prices/GOLD_21', 'asset_GOLD_21');
+    await go('/wallet', 'wallet');
+    await go('/alerts', 'alerts');
+    await go('/more', 'more_top');
+    final sc = find.byType(Scrollable);
+    if (sc.evaluate().isNotEmpty) {
+      await tester.drag(sc.first, const Offset(0, -2500));
+      await shot('more_scrolled_bottom');
+    }
+    await go('/zakat', 'zakat');
+    await go('/compare', 'compare');
+    await go('/jewelry', 'jewelry');
+    await go('/legal/privacy', 'legal_privacy');
+    await go('/login', 'login');
+  });
+}
