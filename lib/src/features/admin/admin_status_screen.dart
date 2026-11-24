@@ -1,10 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show SupabaseClient;
 
 import '../../core/assets/catalog.dart';
 import '../../core/clock.dart';
 import '../../data/auth_state.dart';
-import '../../data/auth_state.dart' show accountDeletionEnabledProvider;
 import '../../data/drive_backup.dart';
 import '../../data/gold_ohlc.dart';
 import '../../data/sync_providers.dart';
@@ -17,7 +17,27 @@ import '../../theme/tokens.dart';
 /// بلا سجلات أو عدادات خادم مخترعة ولا تعديل أسعار عام. مخفية افتراضيًّا:
 /// تظهر فقط لو [adminAccessProvider] صحيح، والتفعيل الفعلي مرتبط بدور مشرف من
 /// الخادم (لم يُنفَّذ بعد، قرار المالك).
-final adminAccessProvider = Provider<bool>((ref) => false);
+/// السلطة الوحيدة لدور المشرف هي الخادم (دالة is_admin() في الهجرة 0009). التطبيق يسأل فقط؛
+/// لا علم محلي ولا قيمة تُحفظ على الجهاز. null = غير موصّل في البناء.
+abstract class AdminRoleChecker {
+  Future<bool> isAdmin();
+}
+
+final adminRoleCheckerProvider = Provider<AdminRoleChecker?>((ref) => null);
+
+/// يُسأل الخادم عند كل تغيّر في هوية المستخدم. أي خطأ أو غياب الدالة أو ضيف = false (فشل مغلق).
+final adminRoleProvider = FutureProvider<bool>((ref) async {
+  final c = ref.watch(adminRoleCheckerProvider);
+  final signedIn = !ref.watch(authProvider).isGuest;
+  if (c == null || !signedIn) return false;
+  try {
+    return await c.isAdmin() == true;
+  } catch (_) {
+    return false;
+  }
+});
+
+final adminAccessProvider = Provider<bool>((ref) => ref.watch(adminRoleProvider).value ?? false);
 
 class AdminStatusScreen extends ConsumerWidget {
   const AdminStatusScreen({super.key});
@@ -148,4 +168,12 @@ class AdminStatusScreen extends ConsumerWidget {
       body: ListView(padding: const EdgeInsets.all(MizanSpacing.x4), children: children),
     );
   }
+}
+
+/// تنفيذ Supabase: استدعاء rpc('is_admin'). الخادم يحسم من auth.uid() فقط، ولا يقبل معرّفًا من العميل.
+class SupabaseAdminRoleChecker implements AdminRoleChecker {
+  SupabaseAdminRoleChecker(this._client);
+  final SupabaseClient _client;
+  @override
+  Future<bool> isAdmin() async => (await _client.rpc('is_admin')) == true;
 }
