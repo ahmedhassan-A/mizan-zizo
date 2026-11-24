@@ -1,5 +1,5 @@
 // Fetches the previous full UTC day's XAU candle from gold-api.com and stores it in gold_ohlc_daily.
-// DRAFT: not deployed. Secret GOLD_API_KEY lives only in Supabase function secrets (never in the app or repo).
+// Deployed to the dev project (JWT verify on). Secret GOLD_API_KEY lives only in Supabase function secrets (never in the app or repo).
 // Idempotent and quota-safe: if yesterday's row exists it makes NO upstream call, so at most one call per UTC day
 // (the free plan allows 10 history+OHLC requests per hour account-wide).
 import { createClient } from "npm:@supabase/supabase-js@2";
