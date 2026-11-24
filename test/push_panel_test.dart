@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/services.dart' as services;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'support/secure_mock.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mizan/src/data/auth_state.dart';
@@ -31,6 +32,8 @@ class _G implements PushGateway {
   Future<String?> token() async => 'tok';
   @override
   Future<void> revokeToken() async {}
+  @override
+  Stream<Map<String, String>> get messages => const Stream.empty();
 }
 
 class _S implements PushTokenStore {
@@ -41,6 +44,8 @@ class _S implements PushTokenStore {
   Future<void> release(String secret) async {}
   @override
   Future<void> touch(String t, String secret) async {}
+  @override
+  Future<bool> confirm(String t, String secret, String nonce) async => true;
 }
 
 Future<void> _fonts() async {
@@ -72,6 +77,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
+    mockSecureStorage();
     await _fonts();
   });
 

@@ -4,6 +4,7 @@ import 'dart:math';
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show SupabaseClient;
@@ -23,6 +24,9 @@ abstract class PushGateway {
 
   /// يبطل التوكن الحالي عند FCM (يتولّد غيره لاحقًا). يُنادى عند الخروج.
   Future<void> revokeToken();
+
+  /// رسائل البيانات (data-only) الواصلة والتطبيق في المقدمة. لا شيء يُعرض منها تلقائيًا.
+  Stream<Map<String, String>> get messages;
 }
 
 /// مخزن توكنات الأجهزة على الخادم (جدول device_tokens، الهجرة 0010): صفوف المستخدم نفسه فقط.
@@ -35,19 +39,23 @@ abstract class PushTokenStore {
 
   /// نبض: المالك الداخل يجدد last_seen_at. المرسل يتجاهل الصفوف الأقدم من حد الطزاجة.
   Future<void> touch(String token, String secret);
+
+  /// يردّ النونس الذي أرسله الخادم إلى هذا التوكن. true فقط لو طابق (مالك + سر جهاز + نونس غير منتهٍ).
+  Future<bool> confirm(String token, String secret, String nonce);
 }
 
 const _kDeviceSecret = 'push.deviceSecret';
 
-/// سر عشوائي لكل تثبيت (32 بايت). يُخزَّن محليًا ويُرسَل للخادم مرة مع التسجيل؛ الخادم يحفظ بصمته فقط.
-/// ملاحظة: التخزين SharedPreferences (مساحة التطبيق الخاصة) لا Keystore.
+/// سر عشوائي لكل تثبيت (32 بايت) في التخزين الآمن (Keystore عبر flutter_secure_storage)، لا SharedPreferences.
+/// يُرسَل للخادم مرة مع التسجيل؛ الخادم يحفظ بصمته فقط. لو تعذّرت القراءة/الكتابة نرمي: لا تسجيل بلا سر آمن.
+/// حدود: الجهاز المكسور (root) يقرأه؛ نسخة احتياطية مستعادة على جهاز آخر لا تفكّ مفتاح Keystore (غير مُجرَّب على جهاز).
 Future<String> deviceSecret() async {
-  final prefs = await SharedPreferences.getInstance();
-  var v = prefs.getString(_kDeviceSecret);
+  const store = FlutterSecureStorage();
+  var v = await store.read(key: _kDeviceSecret);
   if (v == null || v.length < 32) {
     final r = Random.secure();
     v = base64Url.encode(List<int>.generate(32, (_) => r.nextInt(256)));
-    await prefs.setString(_kDeviceSecret, v);
+    await store.write(key: _kDeviceSecret, value: v);
   }
   return v;
 }
@@ -87,6 +95,10 @@ class FirebasePushGateway implements PushGateway {
 
   @override
   Future<void> revokeToken() async => (await _fm())?.deleteToken();
+
+  @override
+  Stream<Map<String, String>> get messages => FirebaseMessaging.onMessage
+      .map((m) => m.data.map((k, v) => MapEntry(k, v.toString())));
 }
 
 class SupabasePushTokenStore implements PushTokenStore {
@@ -106,6 +118,10 @@ class SupabasePushTokenStore implements PushTokenStore {
   Future<void> touch(String token, String secret) async {
     await _c.rpc('touch_device_token', params: {'p_token': token, 'p_secret': secret});
   }
+
+  @override
+  Future<bool> confirm(String token, String secret, String nonce) async =>
+      (await _c.rpc('confirm_device_token', params: {'p_token': token, 'p_secret': secret, 'p_nonce': nonce})) == true;
 }
 
 final pushGatewayProvider = Provider<PushGateway?>((ref) => null);
@@ -213,5 +229,34 @@ final pushUnregisterProvider = Provider<Future<void> Function()>((ref) {
       await g.revokeToken();
     } catch (_) {}
     ref.read(pushControllerProvider.notifier).reset();
+  };
+});
+
+/// قرار جهاز واحد لرسالة بيانات: تحقق المستلم على الجهاز نفسه. الرسالة تحمل uid المالك المقصود؛
+/// لو لا يطابق الحساب الداخل الآن (أو لا حساب) تُسقَط ولا يُعرض شيء ولا يُردّ شيء.
+enum PushAction { confirm, drop }
+
+PushAction routePushMessage(Map<String, String> data, String? signedInUid) {
+  final uid = data['uid'];
+  if (signedInUid == null || uid == null || uid != signedInUid) return PushAction.drop;
+  if (data['kind'] == 'confirm' && (data['nonce'] ?? '').isNotEmpty) return PushAction.confirm;
+  return PushAction.drop;
+}
+
+/// يستمع لرسائل البيانات ويطبّق تحقق المستلم. يُنادى مرة بعد التسجيل/عند البدء وهو داخل.
+/// حد معلوم: الاستقبال والتطبيق في الخلفية يحتاج معالج خلفية أصلي لم يُنفَّذ؛ التأكيد يتم والتطبيق في المقدمة فقط.
+final pushListenerProvider = Provider<Future<StreamSubscription<Map<String, String>>?> Function()>((ref) {
+  return () async {
+    final g = ref.read(pushGatewayProvider);
+    final store = ref.read(pushTokenStoreProvider);
+    if (g == null || store == null) return null;
+    return g.messages.listen((m) async {
+      try {
+        if (routePushMessage(m, ref.read(authProvider).userId) != PushAction.confirm) return;
+        final t = await g.token();
+        if (t == null || t.isEmpty) return;
+        await store.confirm(t, await deviceSecret(), m['nonce']!);
+      } catch (_) {}
+    });
   };
 });

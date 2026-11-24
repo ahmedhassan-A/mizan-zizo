@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'support/secure_mock.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mizan/src/data/auth_state.dart';
 import 'package:mizan/src/data/push_service.dart';
@@ -26,6 +27,8 @@ class _G implements PushGateway {
   Future<String?> token() async => tok;
   @override
   Future<void> revokeToken() async {}
+  @override
+  Stream<Map<String, String>> get messages => const Stream.empty();
 }
 
 class _S implements PushTokenStore {
@@ -42,6 +45,8 @@ class _S implements PushTokenStore {
   Future<void> release(String secret) async {}
   @override
   Future<void> touch(String t, String secret) async {}
+  @override
+  Future<bool> confirm(String t, String secret, String nonce) async => true;
 }
 
 Future<(PushPhase, _G, _S)> _run(_G g, _S s, {bool signedIn = true, bool noStore = false}) async {
@@ -56,7 +61,10 @@ Future<(PushPhase, _G, _S)> _run(_G g, _S s, {bool signedIn = true, bool noStore
 }
 
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues(<String, Object>{}));
+  setUp(() {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    mockSecureStorage();
+  });
   test('الإذن + توكن + حفظ ناجح: registered والتوكن على الخادم', () async {
     final (ph, _, s) = await _run(_G(PushPermission.granted), _S());
     expect(ph, PushPhase.registered);

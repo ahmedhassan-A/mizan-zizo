@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'support/secure_mock.dart';
 import 'package:mizan/src/data/auth_gateway.dart';
 import 'package:mizan/src/data/auth_state.dart';
 import 'package:mizan/src/data/push_service.dart';
@@ -42,6 +43,9 @@ class _G implements PushGateway {
     order.add('revoke');
     if (failRevoke) throw Exception('x');
   }
+
+  @override
+  Stream<Map<String, String>> get messages => const Stream.empty();
 }
 
 class _S implements PushTokenStore {
@@ -58,6 +62,8 @@ class _S implements PushTokenStore {
 
   @override
   Future<void> touch(String t, String secret) async {}
+  @override
+  Future<bool> confirm(String t, String secret, String nonce) async => true;
 }
 
 ProviderContainer _c(_Auth a, _G g, _S s) => ProviderContainer(overrides: [
@@ -68,7 +74,11 @@ ProviderContainer _c(_Auth a, _G g, _S s) => ProviderContainer(overrides: [
     ]);
 
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues(<String, Object>{}));
+  late Map<String, String> secure;
+  setUp(() {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    secure = mockSecureStorage();
+  });
   test('الخروج: صف التوكن يُحذف أولًا (والجلسة قائمة) ثم يُبطل عند FCM ثم signOut', () async {
     final a = _Auth();
     final c = _c(a, _G(a.order), _S(a.order));
@@ -126,8 +136,9 @@ void main() {
     final s1 = await deviceSecret();
     expect(s1.length >= 32, true);
     expect(await deviceSecret(), s1);
-    SharedPreferences.setMockInitialValues(<String, Object>{});
+    secure.clear();
     expect(await deviceSecret(), isNot(s1));
+    expect(await SharedPreferences.getInstance().then((p) => p.getKeys().any((k) => k.contains('deviceSecret'))), false, reason: 'السر ليس في SharedPreferences');
   });
 
   test('التسجيل يدوّر التوكن أولًا (إبطال ثم جلب) ولا يعيد توكنًا قديمًا', () async {
@@ -138,4 +149,66 @@ void main() {
     await c.read(pushControllerProvider.notifier).enable();
     expect(a.order.first, 'revoke');
   });
+
+  test('تحقق المستلم على الجهاز: لا تأكيد إلا لرسالة uid فيها = الحساب الداخل الآن', () {
+    const ok = {'kind': 'confirm', 'nonce': 'n1', 'uid': 'u1'};
+    expect(routePushMessage(ok, 'u1'), PushAction.confirm);
+    expect(routePushMessage(ok, 'u2'), PushAction.drop, reason: 'حساب آخر على نفس الجهاز');
+    expect(routePushMessage(ok, null), PushAction.drop, reason: 'مسجّل خروج');
+    expect(routePushMessage({'kind': 'confirm', 'nonce': 'n1'}, 'u1'), PushAction.drop, reason: 'بلا uid');
+    expect(routePushMessage({'kind': 'confirm', 'uid': 'u1'}, 'u1'), PushAction.drop, reason: 'بلا نونس');
+    expect(routePushMessage({'kind': 'alert', 'nonce': 'n1', 'uid': 'u1'}, 'u1'), PushAction.drop, reason: 'نوع غير معروف لا يُعرض');
+  });
+
+  test('المستمع: رسالة لحساب آخر تُسقَط بلا أي رد للخادم؛ رسالة الحساب الصحيح تُردّ بنونسها', () async {
+    final a = _Auth();
+    final ctl = StreamController<Map<String, String>>();
+    final confirms = <String>[];
+    final c = ProviderContainer(overrides: [
+      authGatewayProvider.overrideWithValue(a),
+      pushGatewayProvider.overrideWithValue(_Gw2(ctl.stream)),
+      pushTokenStoreProvider.overrideWithValue(_Cs(confirms)),
+    ]);
+    addTearDown(() async {
+      await ctl.close();
+      c.dispose();
+    });
+    c.read(authProvider);
+    final sub = await c.read(pushListenerProvider)();
+    ctl.add({'kind': 'confirm', 'nonce': 'bad', 'uid': 'someone-else'});
+    ctl.add({'kind': 'confirm', 'nonce': 'good', 'uid': 'u1'});
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(confirms, ['good']);
+    await sub!.cancel();
+  });
+}
+
+class _Gw2 implements PushGateway {
+  _Gw2(this.messages);
+  @override
+  final Stream<Map<String, String>> messages;
+  @override
+  Future<PushPermission> permission() async => PushPermission.granted;
+  @override
+  Future<PushPermission> request() async => PushPermission.granted;
+  @override
+  Future<String?> token() async => 'device-token-0123456789';
+  @override
+  Future<void> revokeToken() async {}
+}
+
+class _Cs implements PushTokenStore {
+  _Cs(this.confirms);
+  final List<String> confirms;
+  @override
+  Future<void> register(String t, String secret) async {}
+  @override
+  Future<void> release(String secret) async {}
+  @override
+  Future<void> touch(String t, String secret) async {}
+  @override
+  Future<bool> confirm(String t, String secret, String nonce) async {
+    confirms.add(nonce);
+    return true;
+  }
 }

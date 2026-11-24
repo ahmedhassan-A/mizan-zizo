@@ -40,7 +40,7 @@ Future<void> main() async {
       if (Supabase.instance.client.auth.currentSession != null) return pushHeartbeat(FirebasePushGateway(), pushStore);
     }));
   }
-  runApp(ProviderScope(
+  final container = ProviderContainer(
     overrides: [
       freshnessTickerEnabledProvider.overrideWithValue(true),
       priceHistoryRecorderProvider.overrideWithValue(history),
@@ -56,6 +56,10 @@ Future<void> main() async {
       spotProviderProvider.overrideWithValue(
           LiveWithCacheProvider(live: LiveSpotProvider(), cache: PrefsSpotCache())),
     ],
-    child: const MizanApp(),
-  ));
+  );
+  if (supabaseConfigured) {
+    // رسائل تأكيد التوكن (بيانات فقط) مع تحقق المستلم على الجهاز؛ التأكيد والتطبيق في المقدمة فقط.
+    unawaited(container.read(pushListenerProvider)());
+  }
+  runApp(UncontrolledProviderScope(container: container, child: const MizanApp()));
 }
