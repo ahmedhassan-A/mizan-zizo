@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/assets/catalog.dart';
 import '../../data/pricing_service.dart';
 import '../../data/settings.dart';
+import '../../pricing/models.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
 import '../widgets/mizan_widgets.dart';
@@ -17,6 +18,7 @@ const kConverterEgp = 'EGP';
 
 /// يحسب التحويل؛ null لو سعر أي طرف غير متاح أو الهدف صفر. دالة نقية للاختبار.
 Decimal? convertAmount(Decimal amount, String from, String to, Decimal? Function(String code) egpPerUnit) {
+  if (amount < Decimal.zero) return null; // لا مبالغ سالبة
   if (from == to) return amount;
   final f = from == kConverterEgp ? Decimal.one : egpPerUnit(from);
   final t = to == kConverterEgp ? Decimal.one : egpPerUnit(to);
@@ -44,6 +46,9 @@ class _ConverterScreenState extends ConsumerState<ConverterScreen> {
   }
 
   static final _codes = [kConverterEgp, for (final a in kAssets) if (a.kind == AssetKind.currency) a.code];
+
+  bool _anyOutdated(PriceBoard b) =>
+      [_from, _to].any((c) => c != kConverterEgp && b[c]?.stale == StaleLevel.outdated);
 
   String _name(String c) => c == kConverterEgp ? 'جنيه مصري' : kAssets.firstWhere((a) => a.code == c).nameAr;
 
@@ -82,7 +87,7 @@ class _ConverterScreenState extends ConsumerState<ConverterScreen> {
             key: const Key('converter-amount'),
             controller: _controller,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
+            inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')), LengthLimitingTextInputFormatter(18)],
             textDirection: TextDirection.ltr,
             decoration: const InputDecoration(labelText: 'المبلغ'),
             onChanged: (_) => setState(() {}),
@@ -126,6 +131,11 @@ class _ConverterScreenState extends ConsumerState<ConverterScreen> {
                         style: TextStyle(color: p.gold, fontSize: MizanType.s28, fontWeight: FontWeight.w600),
                       ),
                     ),
+                  if (b != null && _anyOutdated(b)) ...[
+                    const SizedBox(height: MizanSpacing.x2),
+                    Text('سعر الصرف قديم، النتيجة تقريبية وممكن تكون اختلفت.',
+                        key: const Key('converter-stale'), style: TextStyle(color: p.warn, fontSize: MizanType.s12)),
+                  ],
                   if (b != null) ...[
                     const SizedBox(height: MizanSpacing.x3),
                     StampBadge(stamp: b.stamp, capturedAt: b.capturedAt, fxAsOf: b.fxAsOf),
