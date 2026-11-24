@@ -449,13 +449,11 @@ class _AddAlertSheetState extends ConsumerState<_AddAlertSheet> {
             children: [
               Text(tr('تنبيه جديد', 'New alert'), style: TextStyle(color: p.text, fontSize: 18, fontWeight: FontWeight.w600)),
               SizedBox(height: MizanSpacing.x3),
-              SegmentedButton<AlertKind>(
-                segments: [
-                  ButtonSegment(value: AlertKind.threshold, label: Text(tr('عند سعر', 'At a price'))),
-                  ButtonSegment(value: AlertKind.changePct, label: Text(tr('عند حركة', 'On a move'))),
-                ],
-                selected: {_kind},
-                onSelectionChanged: (s) => setState(() => _kind = s.first),
+              MizanSegmented<AlertKind>(
+                options: const [AlertKind.threshold, AlertKind.changePct],
+                labels: [tr('عند سعر', 'At a price'), tr('عند حركة', 'On a move')],
+                selected: _kind,
+                onChanged: (v) => setState(() => _kind = v),
               ),
               const SizedBox(height: MizanSpacing.x2),
               DropdownButtonFormField<String>(
@@ -537,15 +535,11 @@ class _AddAlertSheetState extends ConsumerState<_AddAlertSheet> {
                 child: Text(_advanced ? tr('اخفِ المتقدم', 'Hide advanced') : tr('خيارات متقدمة', 'Advanced options')),
               ),
               if (_advanced)
-                SegmentedButton<int>(
-                  segments: [
-                    ButtonSegment(value: 15, label: Text(tr('15د', '15m'))),
-                    ButtonSegment(value: 30, label: Text(tr('30د', '30m'))),
-                    ButtonSegment(value: 60, label: Text(tr('60د', '60m'))),
-                    ButtonSegment(value: 1440, label: Text(tr('يوم', 'Day'))),
-                  ],
-                  selected: {_cooldown},
-                  onSelectionChanged: (s) => setState(() => _cooldown = s.first),
+                MizanSegmented<int>(
+                  options: const [15, 30, 60, 1440],
+                  labels: [tr('15د', '15m'), tr('30د', '30m'), tr('60د', '60m'), tr('يوم', 'Day')],
+                  selected: _cooldown,
+                  onChanged: (v) => setState(() => _cooldown = v),
                 ),
               const SizedBox(height: MizanSpacing.x3),
               SaveErrorNote(_failed),

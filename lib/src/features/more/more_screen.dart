@@ -8,6 +8,7 @@ import '../../core/assets/catalog.dart';
 import '../../core/format/numfmt.dart';
 import '../../data/lock_state.dart';
 import '../../data/settings.dart';
+import '../widgets/mizan_segmented.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
 import '../admin/admin_status_screen.dart';
@@ -270,13 +271,11 @@ class _LockSection extends ConsumerWidget {
                 const SizedBox(height: MizanSpacing.x2),
                 SizedBox(
                   width: double.infinity,
-                  child: SegmentedButton<LockTimeout>(
-                    segments: [
-                      for (final t in LockTimeout.values)
-                        ButtonSegment(value: t, label: Text(t.label, style: const TextStyle(fontSize: MizanType.s12))),
-                    ],
-                    selected: {lock.timeout},
-                    onSelectionChanged: (s) => ref.read(lockProvider.notifier).setTimeout(s.first),
+                  child: MizanSegmented<LockTimeout>(
+                    options: LockTimeout.values,
+                    labels: [for (final t in LockTimeout.values) t.label],
+                    selected: lock.timeout,
+                    onChanged: (v) => ref.read(lockProvider.notifier).setTimeout(v),
                   ),
                 ),
               ],
