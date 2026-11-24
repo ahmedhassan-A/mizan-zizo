@@ -1,5 +1,5 @@
 // Push sender (FCM HTTP v1). NOT DEPLOYED, NOT RUN: needs the FCM service identity (Supabase function secret FCM_SERVICE_ACCOUNT)
-// and PUSH_CRON_SECRET. Secrets live only in Supabase function secrets, never in the app or repo.
+// (function secret). Cron auth is a vault secret checked via public.push_cron_ok (no env secret). Secrets live only in Supabase function secrets, never in the app or repo.
 // Modes:
 //   {mode:"challenge", token}  user JWT required. Issues a 10-min nonce for the caller's OWN unconfirmed device row and sends it via FCM.
 //   {mode:"evaluate"}          header x-push-secret required (cron). Evaluates server-supported threshold rules and sends data-only alerts
@@ -14,13 +14,6 @@ import { alertMessage, confirmMessage, eligibleDevices, isUnregistered } from ".
 
 const sb = () => createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { "content-type": "application/json" } });
-
-function safeEq(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let d = 0;
-  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return d === 0;
-}
 
 // ---- FCM auth (service account JWT -> access token, cached per isolate)
 let cached: { tok: string; exp: number } | null = null;
@@ -151,8 +144,9 @@ Deno.serve(async (req) => {
   try {
     if (body.mode === "challenge") return await challenge(req, body);
     if (body.mode === "evaluate") {
-      const want = Deno.env.get("PUSH_CRON_SECRET") ?? "";
-      if (!want || !safeEq(req.headers.get("x-push-secret") ?? "", want)) return json({ ok: false }, 401);
+      const given = req.headers.get("x-push-secret") ?? "";
+      const chk = given ? await sb().rpc("push_cron_ok", { p: given }) : null;
+      if (!chk || chk.error || chk.data !== true) return json({ ok: false }, 401);
       return await evaluate();
     }
   } catch (_) { return json({ ok: false, error: "internal" }, 500); }

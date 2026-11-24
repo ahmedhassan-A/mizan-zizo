@@ -463,3 +463,8 @@ google-services.json: contains only the client API key and ids (public by design
 - Found and fixed on first run: service_role had no table grants on alerts/device_tokens (0016) and no usage on sync_rev_seq (0017).
 - Synthetic E2E (rows created then deleted, users/alerts/devices back to 0): rule fired, claim taken, FCM v1 call authorized (validate_only probe: 400 INVALID_ARGUMENT for the fake token, not 403), failed send gave the claim back (reverted=1). NOT tested: delivery to a real device, UNREGISTERED cleanup against real FCM, challenge mode end to end, cron schedule for evaluate (not created).
 - changePct rules never fire from the server. Residual: a client-side local firing and a server push can both notify the same crossing until last_triggered_at syncs (double notice possible; no lost alert).
+
+## 20:00 push-alerts cron auth (dev)
+- Evaluate mode authenticates via RPC push_cron_ok (vault secret 'push_cron_secret', generated inside the DB; no plaintext in repo/SQL). Verified on dev: first */5 cron run succeeded, HTTP 200 {"ok":true,"rules":0,...}; old env secret, no secret, short secret all 401.
+- Cadence: 5 min = 288 runs/day. gold-api min interval 30s, frankfurter daily. Edge Function free-quota fit is an assumption, not verified.
+- Residual: unused function secret PUSH_CRON_SECRET still exists on dev (deletable). No real-device delivery tested.
