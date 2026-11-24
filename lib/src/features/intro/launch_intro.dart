@@ -83,7 +83,9 @@ class _LaunchIntroState extends State<LaunchIntro> with SingleTickerProviderStat
                       SizedBox(
                         width: 220,
                         height: 200,
-                        child: CustomPaint(painter: _BalancePainter(t: t, gold: p.gold, goldDeep: p.goldDeep)),
+                        child: CustomPaint(
+                          painter: _BalancePainter(t: t, gold: p.gold, goldBright: p.goldBright, goldDeep: p.goldDeep, bg: p.bg),
+                        ),
                       ),
                       const SizedBox(height: 12),
                       Opacity(
@@ -91,7 +93,7 @@ class _LaunchIntroState extends State<LaunchIntro> with SingleTickerProviderStat
                         child: Text(
                           'ميزان',
                           style: TextStyle(
-                            color: p.text,
+                            color: p.gold,
                             fontSize: 40,
                             fontWeight: FontWeight.w600,
                             height: 1.2,
@@ -110,87 +112,185 @@ class _LaunchIntroState extends State<LaunchIntro> with SingleTickerProviderStat
   }
 }
 
-/// يرسم الميزان: عمود وقاعدة، عارضة تتأرجح حتى تستوي، وكفّتان معلّقتان.
-/// الإحساس بالعمق من تدرّج ذهبي وظل ناعم وتوازٍ خفيف في القاعدة — بلا مكتبات ثلاثية الأبعاد.
+/// يرسم الميزان بحجم وعمق حقيقيين: وجهان لكل جزء (جانب داكن وأمامي متدرّج)،
+/// إضاءة من أعلى اليمين (لمعة على الحواف المقابلة)، ظل أرضي يتنفس مع الارتفاع،
+/// وتوهّج خلف المفصل. الدخول يدور قليلًا حول المحور الرأسي بمنظور خفيف.
+/// كل الألوان من الرموز المعتمدة فقط، وبلا مكتبات ثلاثية الأبعاد.
 class _BalancePainter extends CustomPainter {
-  _BalancePainter({required this.t, required this.gold, required this.goldDeep});
+  _BalancePainter({required this.t, required this.gold, required this.goldBright, required this.goldDeep, required this.bg});
 
   final double t;
   final Color gold;
+  final Color goldBright;
   final Color goldDeep;
+  final Color bg;
+
+  static const Offset _depth = Offset(4.5, 5.5); // إزاحة الوجه الجانبي نحو أسفل اليسار
+
+  Paint _face(Rect bounds, double opacity) => Paint()
+    ..shader = LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: [
+        goldBright.withValues(alpha: opacity),
+        gold.withValues(alpha: opacity),
+        goldDeep.withValues(alpha: opacity),
+      ],
+      stops: const [0.0, 0.45, 1.0],
+    ).createShader(bounds);
+
+  Paint get _sidePaint => Paint()..color = goldDeep.withValues(alpha: 0.95);
 
   @override
   void paint(Canvas canvas, Size size) {
-    final entrance = Curves.easeOut.transform(const Interval(0.0, 0.28).transform(t));
+    final entrance = Curves.easeOutCubic.transform(const Interval(0.0, 0.3).transform(t));
     if (entrance <= 0) return;
     final cx = size.width / 2;
-    final baseY = size.height - 18;
-    // ارتفاع الدخول: الميزان يصعد من أسفل قليلًا مع ظهوره.
-    final rise = (1 - entrance) * 40;
+    final baseY = size.height - 14;
+    final rise = (1 - entrance) * 46;
     final opacity = entrance;
-
-    final goldPaint = Paint()
-      ..shader = LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [gold.withValues(alpha: opacity), goldDeep.withValues(alpha: opacity)],
-      ).createShader(Rect.fromLTWH(0, 0, size.width, size.height));
-    final glowPaint = Paint()
-      ..color = gold.withValues(alpha: 0.18 * opacity)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 12);
 
     // العارضة: تبدأ مائلة ١٢ درجة وتتأرجح بتخميد حتى تستوي عند 0.7.
     final settle = (t / 0.7).clamp(0.0, 1.0);
     final angle = (1 - settle) * 12 * math.pi / 180 * math.cos(3 * math.pi * t);
+    // دوران دخول حول المحور الرأسي بمنظور خفيف: من ٢٠ درجة إلى صفر.
+    final tiltY = (1 - Curves.easeOut.transform((t / 0.38).clamp(0.0, 1.0))) * -0.35;
 
     canvas.save();
     canvas.translate(cx, baseY + rise);
+    if (tiltY != 0) {
+      final m = Matrix4.identity()
+        ..setEntry(3, 2, 0.0012)
+        ..rotateY(tiltY);
+      canvas.transform(m.storage);
+    }
 
-    // القاعدة: شبه منحرف خفيف يوحي بالعمق.
-    final base = Path()
-      ..moveTo(-26, 0)
-      ..lineTo(26, 0)
-      ..lineTo(18, -10)
-      ..lineTo(-18, -10)
+    // ظل أرضي ناعم تحت القاعدة يخفت كلما ارتفع الميزان.
+    final shadowAlpha = 0.5 * opacity * (1 - (rise / 60).clamp(0.0, 1.0));
+    canvas.drawOval(
+      Rect.fromCenter(center: const Offset(0, 8), width: 128, height: 15),
+      Paint()
+        ..color = bg.withValues(alpha: shadowAlpha)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7),
+    );
+
+    // توهّج الإضاءة خلف المفصل.
+    canvas.drawCircle(
+      const Offset(0, -122),
+      88,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [gold.withValues(alpha: 0.16 * opacity), gold.withValues(alpha: 0.0)],
+        ).createShader(Rect.fromCircle(center: const Offset(0, -122), radius: 88)),
+    );
+
+    // القاعدة: طبقتان بوجهين — سطح علوي مائل مضاء وواجهة أمامية أغمق.
+    final baseTop = Path()
+      ..moveTo(-30, -14)
+      ..lineTo(30, -14)
+      ..lineTo(20, -24)
+      ..lineTo(-20, -24)
       ..close();
-    canvas.drawPath(base.shift(const Offset(1.5, 1.5)), glowPaint);
-    canvas.drawPath(base, goldPaint);
+    final baseFront = Path()
+      ..moveTo(-30, -14)
+      ..lineTo(30, -14)
+      ..lineTo(30, 0)
+      ..lineTo(-30, 0)
+      ..close();
+    canvas.drawPath(baseTop.shift(_depth), _sidePaint);
+    canvas.drawPath(baseFront.shift(_depth), _sidePaint);
+    canvas.drawPath(baseFront, Paint()..color = goldDeep.withValues(alpha: opacity));
+    canvas.drawPath(baseTop, _face(const Rect.fromLTWH(-30, -24, 60, 12), opacity));
+    // لمعة حافة القاعدة العليا (جهة الضوء).
+    canvas.drawLine(
+      const Offset(-19, -23),
+      const Offset(19, -23),
+      Paint()
+        ..color = goldBright.withValues(alpha: 0.9 * opacity)
+        ..strokeWidth = 1.4,
+    );
 
-    // العمود.
-    final pillar = Rect.fromLTWH(-3.5, -118, 7, 112);
-    canvas.drawRect(pillar.shift(const Offset(1.5, 1.5)), glowPaint);
-    canvas.drawRect(pillar, goldPaint);
+    // العمود: وجه جانبي ثم أمامي متدرّج، وحافة مضيئة يمينًا.
+    const pillar = Rect.fromLTWH(-5, -120, 10, 98);
+    canvas.drawRect(pillar.shift(_depth), _sidePaint);
+    canvas.drawRect(pillar, _face(pillar, opacity));
+    canvas.drawLine(
+      const Offset(4.2, -118),
+      const Offset(4.2, -26),
+      Paint()
+        ..color = goldBright.withValues(alpha: 0.65 * opacity)
+        ..strokeWidth = 1.2,
+    );
 
-    // رأس العمود (مفصل العارضة).
-    canvas.drawCircle(const Offset(0, -122), 6, goldPaint);
+    // المفصل: كرة بتدرّج قطري يوحي بالكروية، ولمعة صغيرة أعلى يمينه.
+    const pivot = Offset(0, -124);
+    canvas.drawCircle(pivot + _depth, 7.5, _sidePaint);
+    canvas.drawCircle(
+      pivot,
+      7.5,
+      Paint()
+        ..shader = RadialGradient(
+          center: const Alignment(0.45, -0.45),
+          radius: 1.1,
+          colors: [goldBright.withValues(alpha: opacity), gold.withValues(alpha: opacity), goldDeep.withValues(alpha: opacity)],
+          stops: const [0.0, 0.55, 1.0],
+        ).createShader(Rect.fromCircle(center: pivot, radius: 7.5)),
+    );
+    canvas.drawCircle(pivot + const Offset(2.6, -2.6), 1.6, Paint()..color = goldBright.withValues(alpha: opacity));
 
     // مجموعة العارضة والكفّتين تدور حول المفصل.
     canvas.save();
-    canvas.translate(0, -122);
+    canvas.translate(0, -124);
     canvas.rotate(angle);
 
-    final beam = RRect.fromRectAndRadius(const Rect.fromLTWH(-92, -3.5, 184, 7), const Radius.circular(3.5));
-    canvas.drawRRect(beam.shift(const Offset(1.5, 1.5)), glowPaint);
-    canvas.drawRRect(beam, goldPaint);
+    const beam = Rect.fromLTWH(-94, -4.5, 188, 9);
+    final beamR = RRect.fromRectAndRadius(beam, const Radius.circular(4.5));
+    canvas.drawRRect(beamR.shift(_depth), _sidePaint);
+    canvas.drawRRect(beamR, _face(beam, opacity));
+    canvas.drawLine(
+      const Offset(-88, -3.2),
+      const Offset(88, -3.2),
+      Paint()
+        ..color = goldBright.withValues(alpha: 0.55 * opacity)
+        ..strokeWidth = 1.1,
+    );
 
-    // الكفّتان: خيطان وطبقان مقعّران — تبقى كل كفّة رأسية بالجاذبية مهما مالت العارضة.
+    // الكفّتان: طبق مقعّر بحجم — حافة مضيئة وجسم متدرّج وداخل أغمق،
+    // وتبقى كل كفّة رأسية بالجاذبية مهما مالت العارضة.
     for (final side in [-1.0, 1.0]) {
-      final x = 84 * side;
+      final x = 86 * side;
       canvas.save();
       canvas.translate(x, 0);
       canvas.rotate(-angle);
       final thread = Paint()
-        ..color = gold.withValues(alpha: 0.85 * opacity)
+        ..color = goldBright.withValues(alpha: 0.85 * opacity)
         ..strokeWidth = 1.6;
-      canvas.drawLine(Offset.zero, const Offset(0, 34), thread);
-      final pan = Path()
-        ..moveTo(-20, 34)
-        ..quadraticBezierTo(0, 52, 20, 34);
-      canvas.drawPath(pan, Paint()
-        ..color = gold.withValues(alpha: opacity)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 3.2
-        ..strokeCap = StrokeCap.round);
+      canvas.drawLine(Offset.zero, const Offset(0, 32), thread);
+      // جسم الطبق (مملوء بتدرّج) فوق حوض داكن يوحي بالتقعر.
+      final bowl = Path()
+        ..moveTo(-21, 32)
+        ..quadraticBezierTo(0, 54, 21, 32)
+        ..close();
+      canvas.drawPath(bowl.shift(const Offset(2.5, 3)), _sidePaint);
+      canvas.drawPath(bowl, _face(const Rect.fromLTWH(-21, 32, 42, 20), opacity));
+      canvas.drawPath(
+        Path()
+          ..moveTo(-14, 33.5)
+          ..quadraticBezierTo(0, 46, 14, 33.5)
+          ..close(),
+        Paint()..color = goldDeep.withValues(alpha: 0.8 * opacity),
+      );
+      // الحافة المضيئة للطبق.
+      canvas.drawPath(
+        Path()
+          ..moveTo(-21, 32)
+          ..quadraticBezierTo(0, 54, 21, 32),
+        Paint()
+          ..color = goldBright.withValues(alpha: 0.7 * opacity)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.6
+          ..strokeCap = StrokeCap.round,
+      );
       canvas.restore();
     }
     canvas.restore();
