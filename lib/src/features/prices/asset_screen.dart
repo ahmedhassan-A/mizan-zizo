@@ -8,6 +8,7 @@ import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
 import '../alerts/alerts_home.dart';
 import '../widgets/mizan_widgets.dart';
+import 'gold_ohlc_card.dart';
 import 'history_chart.dart';
 import 'price_share.dart';
 
@@ -94,6 +95,7 @@ class AssetScreen extends ConsumerWidget {
               ],
               const SizedBox(height: MizanSpacing.x4),
               HistoryChart(code: code, supported: q.asset.kind == AssetKind.goldGram || q.asset.kind == AssetKind.silverGram),
+              if (q.asset.kind == AssetKind.goldGram) const GoldOhlcCard(),
               const SizedBox(height: MizanSpacing.x4),
               StampBadge(stamp: q.stamp, stale: q.stale, capturedAt: q.capturedAt, fxAsOf: q.fxAsOf),
               const SizedBox(height: MizanSpacing.x4),

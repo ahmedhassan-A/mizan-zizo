@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import 'src/app.dart';
+import 'src/data/gold_ohlc.dart';
 import 'src/data/auth_gateway.dart';
 import 'src/data/auth_state.dart';
 import 'src/data/local_price_history.dart';
@@ -20,10 +21,12 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   AuthGateway? gateway;
   RemoteStore? remote;
+  GoldOhlcSource? ohlc;
   if (supabaseConfigured) {
     await Supabase.initialize(url: kSupabaseUrl, publishableKey: kSupabasePublishableKey);
     gateway = SupabaseAuthGateway(Supabase.instance.client);
     remote = SupabaseRemoteStore(Supabase.instance.client);
+    ohlc = SupabaseGoldOhlcSource(Supabase.instance.client);
   }
   final dir = await getApplicationDocumentsDirectory();
   final history = LocalPriceHistory.openAt(p.join(dir.path, 'mizan_prices.db'));
@@ -35,6 +38,7 @@ Future<void> main() async {
       authGatewayProvider.overrideWithValue(gateway),
       accountDeleterProvider.overrideWithValue(gateway is AccountDeleter ? gateway as AccountDeleter : null),
       remoteStoreProvider.overrideWithValue(remote),
+      goldOhlcSourceProvider.overrideWithValue(ohlc),
       spotProviderProvider.overrideWithValue(
           LiveWithCacheProvider(live: LiveSpotProvider(), cache: PrefsSpotCache())),
     ],
