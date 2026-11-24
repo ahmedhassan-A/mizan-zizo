@@ -123,7 +123,7 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
     final format = ref.watch(formatProvider);
 
     return Directionality(
-      textDirection: TextDirection.rtl,
+      textDirection: UiLang.dir,
       child: Scaffold(
         appBar: AppBar(title: Text(tr('قارن بين تاريخين', 'Compare two dates'))),
         body: ListView(

@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/ui_lang.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -133,7 +134,7 @@ class MoreScreen extends ConsumerWidget {
     return ListTile(
       leading: Icon(icon, color: p.gold, size: 20),
       title: Text(label, style: TextStyle(color: p.text)),
-      trailing: Icon(Icons.chevron_left, color: p.faint, size: 20),
+      trailing: Icon(UiLang.chevron, color: p.faint, size: 20),
       onTap: onTap,
     );
   }

@@ -1,4 +1,5 @@
 import 'package:decimal/decimal.dart';
+import '../../core/ui_lang.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -50,10 +51,10 @@ class _ZakatScreenState extends ConsumerState<ZakatScreen> {
     final p = context.palette;
 
     return Scaffold(
-      appBar: AppBar(backgroundColor: p.bg.withValues(alpha: 0.9), title: const Text('حاسبة الزكاة')),
+      appBar: AppBar(backgroundColor: p.bg.withValues(alpha: 0.9), title: Text(tr('حاسبة الزكاة', 'Zakat calculator'))),
       body: board.when(
         loading: () => const SkeletonBlocks(heights: [120, 220, 72]),
-        error: (e, _) => Center(child: Text('مقدرناش نحمّل الأسعار دلوقتي.', style: TextStyle(color: p.muted))),
+        error: (e, _) => Center(child: Text(tr('مقدرناش نحمّل الأسعار دلوقتي.', 'Couldn\'t load prices right now.'), style: TextStyle(color: p.muted))),
         data: (b) {
           final gold24 = b['GOLD_24']?.rawEgpPerGram;
           // غياب الأسعار: لا حساب على أرقام قديمة أو معدومة (7.6 STALE_DATA).
@@ -62,7 +63,7 @@ class _ZakatScreenState extends ConsumerState<ZakatScreen> {
               child: Padding(
                 padding: const EdgeInsets.all(MizanSpacing.x6),
                 child: Text(
-                  'الأسعار قديمة أو غير متاحة، مش هينفع نحسب على أرقام قديمة',
+                  tr('الأسعار قديمة أو غير متاحة، مش هينفع نحسب على أرقام قديمة', 'Prices are stale or unavailable, so we can\'t calculate on old numbers'),
                   textAlign: TextAlign.center,
                   style: TextStyle(color: p.warn, fontSize: MizanType.s16),
                 ),
@@ -105,32 +106,45 @@ class _ZakatScreenState extends ConsumerState<ZakatScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('إجمالي مالك: ${format.egpExact(result.totalWealthEgp)}',
+                      Text(tr('إجمالي مالك: ${format.egpExact(result.totalWealthEgp)}', 'Your total wealth: ${format.egpExact(result.totalWealthEgp)}'),
                           style: TextStyle(color: p.muted, fontSize: MizanType.s14)),
                       const SizedBox(height: MizanSpacing.x1),
-                      Text('النصاب النهارده: ${format.egpExact(result.nisabValueEgp)}',
+                      Text(tr('النصاب النهارده: ${format.egpExact(result.nisabValueEgp)}', 'Today\'s nisab: ${format.egpExact(result.nisabValueEgp)}'),
                           style: TextStyle(color: p.muted, fontSize: MizanType.s14)),
                       const SizedBox(height: MizanSpacing.x2),
                       if (result.hasExcludedWealthNote) ...[
                         Text(
-                            'ملحوظة: ${format.egpExact(result.excludedEgp)} من مالك مدخلتش الحساب. $kZakatExcludedNote',
+                            tr('ملحوظة: ${format.egpExact(result.excludedEgp)} من مالك مدخلتش الحساب. $kZakatExcludedNote', 'Note: ${format.egpExact(result.excludedEgp)} of your wealth was not included. Gold and cash are pooled into one asset base whose nisab is the value of 85 grams of pure gold. How to combine silver or an amount that is below nisab on its own is an open question in this calculator, so it was left out. Consult a fatwa authority. (Arabic original: $kZakatExcludedNote)'),
                             style: TextStyle(color: p.warn, fontSize: MizanType.s12, height: 1.5)),
                         const SizedBox(height: MizanSpacing.x2),
                       ],
                       if (result.hasExcludedWealthNote)
-                        Text('حساب الزكاة قيد المراجعة ومش نهائي — راجع جهة الفتوى',
+                        Text(tr('حساب الزكاة قيد المراجعة ومش نهائي — راجع جهة الفتوى', 'The zakat calculation is under review and not final. Consult a fatwa authority.'),
                             style: TextStyle(color: p.warn, fontSize: MizanType.s16, fontWeight: FontWeight.w600))
                       else if (result.reached)
-                        Text('مالك بلغ النصاب، زكاتك: ${format.egpExact(result.dueEgp)}',
+                        Text(tr('مالك بلغ النصاب، زكاتك: ${format.egpExact(result.dueEgp)}', 'Your wealth reached nisab. Your zakat: ${format.egpExact(result.dueEgp)}'),
                             style: TextStyle(
                                 color: p.up,
                                 fontSize: MizanType.s20,
                                 fontWeight: FontWeight.w600))
                       else
-                        Text('مالك لسه أقل من النصاب، ومفيش زكاة مستحقة — والصدقة مستحبة',
+                        Text(tr('مالك لسه أقل من النصاب، ومفيش زكاة مستحقة — والصدقة مستحبة', 'Your wealth is still below nisab, so no zakat is due. Voluntary charity is encouraged.'),
                             style: TextStyle(color: p.muted, fontSize: MizanType.s14)),
                       const SizedBox(height: MizanSpacing.x2),
                       // الأساس الشرعي ظاهر دائمًا بلا طي (7.6).
+                      if (UiLang.english) ...[
+                        Text(
+                          'English translation pending qualified review. The Arabic original is shown below and is the reference text.',
+                          key: const Key('zakat-translation-caveat'),
+                          style: TextStyle(color: p.warn, fontSize: MizanType.s12, height: 1.5),
+                        ),
+                        const SizedBox(height: MizanSpacing.x1),
+                        Text(
+                          'Nisab = 85 grams of pure gold (24k) at today\'s price; karats count by their pure content (weight x karat / 24). Gold and cash are pooled into one asset base whose nisab is the value of 85 grams of gold. Other sources, including Ibn Baz, Ibn Uthaymeen and IslamWeb, hold another view: the lower of the gold and silver nisabs, which this calculator does not apply. The basis is IslamWeb\'s two fatwas (514738 and 205648). The disagreement is documented: the Ibn Baz site gives 92 grams, and both figures appear in Ibn Uthaymeen\'s texts. The calculator does not verify that a full lunar year (hawl) has passed on the money; zakat is due after the hawl, so check it yourself. For guidance only, consult a fatwa authority.',
+                          style: TextStyle(color: p.faint, fontSize: MizanType.s12, height: 1.6),
+                        ),
+                        const SizedBox(height: MizanSpacing.x1),
+                      ],
                       Text(
                         'النصاب = 85 جرام ذهب خالص (عيار 24) بحساب سعر النهارده، والعيارات تُحسب بخالصها (الوزن × العيار ÷ 24). الذهب والنقد يتضموا في وعاء واحد نصابه قيمة 85 جرام ذهب. وفي مصادر منها ابن باز وابن عثيمين وإسلام ويب قول تاني: الأقل من نصابي الذهب والفضة، والحاسبة مش بتاخد بيه. الأساس على نصي إسلام ويب (فتويا 514738 و205648). الخلاف موثق: موقع ابن باز يذكر 92 جرامًا، وورد الرقمان في نصوص ابن عثيمين. $kZakatHawlNote للاسترشاد، راجع جهة الفتوى.',
                         style: TextStyle(color: p.faint, fontSize: MizanType.s12, height: 1.6),
@@ -144,7 +158,7 @@ class _ZakatScreenState extends ConsumerState<ZakatScreen> {
                           child: TextButton.icon(
                             onPressed: () => showZakatHistory(context),
                             icon: Icon(Icons.history, size: 18, color: p.gold),
-                            label: Text('سجل الزكاة', style: TextStyle(color: p.gold)),
+                            label: Text(tr('سجل الزكاة', 'Zakat record'), style: TextStyle(color: p.gold)),
                           ),
                         ),
                       Align(
@@ -160,14 +174,14 @@ class _ZakatScreenState extends ConsumerState<ZakatScreen> {
                                   fxAsOf: b.fxAsOf,
                                 ),
                                 icon: Icon(Icons.picture_as_pdf_outlined, size: 18, color: p.gold),
-                                label: Text('اطبع أو حمّل PDF', style: TextStyle(color: p.gold)),
+                                label: Text(tr('اطبع أو حمّل PDF', 'Print or download PDF'), style: TextStyle(color: p.gold)),
                               )
                             : Tooltip(
-                                message: 'احسب الأول',
+                                message: tr('احسب الأول', 'Calculate first'),
                                 child: TextButton.icon(
                                   onPressed: null,
                                   icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
-                                  label: const Text('اطبع أو حمّل PDF'),
+                                  label: Text(tr('اطبع أو حمّل PDF', 'Print or download PDF')),
                                 ),
                               ),
                       ),
@@ -183,14 +197,14 @@ class _ZakatScreenState extends ConsumerState<ZakatScreen> {
                                   fxAsOf: b.fxAsOf,
                                 ),
                                 icon: Icon(Icons.share_outlined, size: 18, color: p.gold),
-                                label: Text('شارك النتيجة', style: TextStyle(color: p.gold)),
+                                label: Text(tr('شارك النتيجة', 'Share the result'), style: TextStyle(color: p.gold)),
                               )
                             : Tooltip(
-                                message: 'احسب الأول',
+                                message: tr('احسب الأول', 'Calculate first'),
                                 child: TextButton.icon(
                                   onPressed: null,
                                   icon: const Icon(Icons.share_outlined, size: 18),
-                                  label: const Text('شارك النتيجة'),
+                                  label: Text(tr('شارك النتيجة', 'Share the result')),
                                 ),
                               ),
                       ),
@@ -205,13 +219,13 @@ class _ZakatScreenState extends ConsumerState<ZakatScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('الذهب بالجرام', style: TextStyle(color: p.gold, fontSize: MizanType.s16)),
+                      Text(tr('الذهب بالجرام', 'Gold in grams'), style: TextStyle(color: p.gold, fontSize: MizanType.s16)),
                       for (final k in kJewelryKarats)
-                        _weightField('g$k', 'عيار $k', goldPrices[k]!, format),
+                        _weightField('g$k', tr('عيار $k', 'Karat $k'), goldPrices[k]!, format),
                       Divider(color: p.hairline),
-                      Text('الفضة بالجرام', style: TextStyle(color: p.silver, fontSize: MizanType.s16)),
+                      Text(tr('الفضة بالجرام', 'Silver in grams'), style: TextStyle(color: p.silver, fontSize: MizanType.s16)),
                       for (final f in kZakatSilverPurities)
-                        _weightField('s$f', 'نقاء $f', silverPrices[f]!, format),
+                        _weightField('s$f', tr('نقاء $f', 'Purity $f'), silverPrices[f]!, format),
                       Divider(color: p.hairline),
                       _cashField(format),
                     ],
@@ -228,11 +242,11 @@ class _ZakatScreenState extends ConsumerState<ZakatScreen> {
                 onPressed: () {
                   final auth = ref.read(authProvider);
                   if (auth.isGuest) {
-                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                        content: Text('سجل الدخول عشان تحفظ حساب زكاتك وترجعله')));
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                        content: Text(tr('سجل الدخول عشان تحفظ حساب زكاتك وترجعله', 'Sign in to save your zakat calculation and come back to it'))));
                   }
                 },
-                child: const Text('احفظ الحساب'),
+                child: Text(tr('احفظ الحساب', 'Save calculation')),
               ),
             ],
           );
@@ -273,16 +287,16 @@ class _ZakatScreenState extends ConsumerState<ZakatScreen> {
       child: ExpansionTile(
         tilePadding: EdgeInsets.zero,
         childrenPadding: EdgeInsets.zero,
-        title: Text('تفصيل الحساب', style: TextStyle(color: p.gold, fontSize: MizanType.s14)),
+        title: Text(tr('تفصيل الحساب', 'Calculation breakdown'), style: TextStyle(color: p.gold, fontSize: MizanType.s14)),
         children: [
-          line('الذهب (الخالص ${format.number(r.gold.pureGrams, decimals: 2)} جم)', format.egpExact(r.gold.valueEgp)),
-          line('الفضة (الخالص ${format.number(r.silver.pureGrams, decimals: 2)} جم)', format.egpExact(r.silver.valueEgp)),
-          line('النقد', format.egpExact(r.cashValueEgp)),
-          line('إجمالي مالك', format.egpExact(r.totalWealthEgp)),
-          line('النصاب (قيمة 85 جم ذهب خالص)', format.egpExact(r.nisabValueEgp)),
-          line('الخاضع للزكاة', review ? 'قيد المراجعة' : format.egpExact(r.zakatableEgp)),
-          line('النسبة', '2.5%'),
-          line('الزكاة المستحقة', review ? 'قيد المراجعة' : format.egpExact(r.dueEgp)),
+          line(tr('الذهب (الخالص ${format.number(r.gold.pureGrams, decimals: 2)} جم)', 'Gold (pure ${format.number(r.gold.pureGrams, decimals: 2)} g)'), format.egpExact(r.gold.valueEgp)),
+          line(tr('الفضة (الخالص ${format.number(r.silver.pureGrams, decimals: 2)} جم)', 'Silver (pure ${format.number(r.silver.pureGrams, decimals: 2)} g)'), format.egpExact(r.silver.valueEgp)),
+          line(tr('النقد', 'Cash'), format.egpExact(r.cashValueEgp)),
+          line(tr('إجمالي مالك', 'Total wealth'), format.egpExact(r.totalWealthEgp)),
+          line(tr('النصاب (قيمة 85 جم ذهب خالص)', 'Nisab (value of 85 g pure gold)'), format.egpExact(r.nisabValueEgp)),
+          line(tr('الخاضع للزكاة', 'Zakatable amount'), review ? tr('قيد المراجعة', 'Under review') : format.egpExact(r.zakatableEgp)),
+          line(tr('النسبة', 'Rate'), '2.5%'),
+          line(tr('الزكاة المستحقة', 'Zakat due'), review ? tr('قيد المراجعة', 'Under review') : format.egpExact(r.dueEgp)),
         ],
       ),
     );
@@ -314,7 +328,7 @@ class _ZakatScreenState extends ConsumerState<ZakatScreen> {
           SizedBox(
             width: 110,
             child: Semantics(
-              label: v == null ? 'قيمة $label: لسه مفيش وزن' : 'قيمة $label بالجنيه، تقديرية: ${format.egpExact(v * gramPrice)}',
+              label: v == null ? tr('قيمة $label: لسه مفيش وزن', 'Value of $label: no weight yet') : tr('قيمة $label بالجنيه، تقديرية: ${format.egpExact(v * gramPrice)}', 'Value of $label in EGP, estimated: ${format.egpExact(v * gramPrice)}'),
               excludeSemantics: true,
               child: Text(
               v == null ? '—' : format.egpExact(v * gramPrice),
@@ -343,7 +357,7 @@ class _ZakatScreenState extends ConsumerState<ZakatScreen> {
         textDirection: TextDirection.ltr,
         textAlign: TextAlign.end,
         decoration: InputDecoration(
-          labelText: 'النقد بالجنيه المصري',
+          labelText: tr('النقد بالجنيه المصري', 'Cash in Egyptian pounds'),
           labelStyle: TextStyle(color: p.muted),
           isDense: true,
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(MizanRadii.sm)),

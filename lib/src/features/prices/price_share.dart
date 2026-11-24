@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import '../../core/ui_lang.dart';
 
 import 'package:decimal/decimal.dart';
 
@@ -78,7 +79,7 @@ class PriceShareCard extends StatelessWidget {
         final hide = stale == StaleLevel.outdated;
         final lines = priceShareLines(quote, format, displayTime ?? quote.capturedAt.toLocal(), stale: stale);
         return Directionality(
-          textDirection: TextDirection.rtl,
+          textDirection: UiLang.dir,
           child: Container(
             width: 360,
             height: 450,

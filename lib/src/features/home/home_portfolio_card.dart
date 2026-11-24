@@ -1,4 +1,5 @@
 import 'package:decimal/decimal.dart';
+import '../../core/ui_lang.dart';
 import '../../../l10n/strings_ext.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -134,7 +135,7 @@ class HomePortfolioCard extends ConsumerWidget {
                       ],
                     ),
                   ),
-                  Icon(Icons.chevron_left, color: p.faint),
+                  Icon(UiLang.chevron, color: p.faint),
                 ],
               ),
                 ),

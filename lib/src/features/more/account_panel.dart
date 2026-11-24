@@ -67,7 +67,7 @@ class AccountPanel extends ConsumerWidget {
       return ListTile(
         leading: Icon(Icons.login, color: p.gold, size: 20),
         title: Text(tr('تسجيل الدخول', 'Sign in'), style: TextStyle(color: p.text)),
-        trailing: Icon(Icons.chevron_left, color: p.faint, size: 20),
+        trailing: Icon(UiLang.chevron, color: p.faint, size: 20),
         onTap: () => context.push('/login'),
       );
     }
@@ -103,7 +103,7 @@ class AccountPanel extends ConsumerWidget {
                 style: TextStyle(color: p.text)),
             subtitle: Text(tr('نسختك اللي خسرت محفوظة، راجعها أو رجّعها.', 'The version that lost is kept. Review it or restore it.'),
                 style: TextStyle(color: p.faint, fontSize: MizanType.s12)),
-            trailing: Icon(Icons.chevron_left, color: p.faint, size: 20),
+            trailing: Icon(UiLang.chevron, color: p.faint, size: 20),
             onTap: () => context.push('/sync-conflicts'),
           ),
         ListTile(

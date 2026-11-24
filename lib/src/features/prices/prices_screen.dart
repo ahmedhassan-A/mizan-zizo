@@ -1,4 +1,5 @@
 import 'package:mizan/src/core/clock.dart';
+import '../../core/ui_lang.dart';
 import '../../../l10n/strings_ext.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -74,7 +75,7 @@ class _PricesScreenState extends ConsumerState<PricesScreen> {
             ),
             const SizedBox(height: MizanSpacing.x3),
             TextField(
-              textDirection: TextDirection.rtl,
+              textDirection: UiLang.dir,
               decoration: InputDecoration(
                 hintText: context.t.searchByName,
                 hintStyle: TextStyle(color: p.faint),
@@ -108,7 +109,7 @@ class _PricesScreenState extends ConsumerState<PricesScreen> {
               child: ListTile(
                 leading: Icon(Icons.calculate_outlined, color: p.gold),
                 title: Text(context.t.jewelryCalc, style: TextStyle(color: p.text)),
-                trailing: Icon(Icons.chevron_left, color: p.faint),
+                trailing: Icon(UiLang.chevron, color: p.faint),
                 onTap: () => context.push('/jewelry'),
               ),
             ),
@@ -214,7 +215,7 @@ class _AssetRow extends StatelessWidget {
           );
           final trailing = [
             ChangeBadge(changePct: quote?.changePct, format: format),
-            Icon(Icons.chevron_left, color: p.faint, size: 20),
+            Icon(UiLang.chevron, color: p.faint, size: 20),
           ];
           if (large) {
             return Column(

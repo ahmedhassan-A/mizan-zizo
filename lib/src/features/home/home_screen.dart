@@ -1,4 +1,5 @@
 import 'package:mizan/src/core/clock.dart';
+import '../../core/ui_lang.dart';
 import '../../../l10n/strings_ext.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -339,7 +340,7 @@ class _UnreadAlertsRow extends ConsumerWidget {
                     child: Text(context.t.newAlerts(n),
                         style: TextStyle(color: p.text, fontSize: MizanType.s14)),
                   ),
-                  Icon(Icons.chevron_left, color: p.muted),
+                  Icon(UiLang.chevron, color: p.muted),
                 ],
               ),
             ),

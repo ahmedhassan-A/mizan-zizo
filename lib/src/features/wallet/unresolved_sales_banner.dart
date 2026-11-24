@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/ui_lang.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -47,7 +48,7 @@ class UnresolvedSalesBanner extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(width: MizanSpacing.x2),
-                  Icon(Icons.chevron_left, color: p.faint),
+                  Icon(UiLang.chevron, color: p.faint),
                 ],
               ),
             ),

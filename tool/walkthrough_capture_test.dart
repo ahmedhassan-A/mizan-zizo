@@ -158,6 +158,9 @@ void main() {
     await shot('en_prices_currencies');
     await go('/prices/USD', 'en_asset_USD');
     await go('/alerts', 'en_alerts');
+    await go('/zakat', 'en_zakat');
+    await go('/compare', 'en_compare');
+    await go('/jewelry', 'en_jewelry');
     await go('/wallet', 'en_wallet');
     await go('/more', 'en_more_top2');
     final sc2 = find.byType(Scrollable);
