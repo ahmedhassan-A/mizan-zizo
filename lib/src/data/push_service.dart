@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show SupabaseClient;
 
 import 'auth_state.dart';
@@ -75,7 +76,7 @@ class SupabasePushTokenStore implements PushTokenStore {
 
   @override
   Future<void> remove(String token) async {
-    await _c.from('device_tokens').delete().eq('token', token);
+    await _c.rpc('unregister_device_token', params: {'p_token': token});
   }
 }
 
@@ -111,6 +112,7 @@ class PushController extends Notifier<PushState> {
       return;
     }
     state = const PushState(phase: PushPhase.working);
+    await retryPendingPushCleanup(store);
     try {
       final p = await g.request();
       if (p == PushPermission.unavailable) {
@@ -121,6 +123,10 @@ class PushController extends Notifier<PushState> {
         state = const PushState(phase: PushPhase.denied);
         return;
       }
+      // توكن جديد دائمًا: لا نعيد استخدام توكن قد يكون مرتبطًا بحساب سابق على نفس الجهاز.
+      try {
+        await g.revokeToken();
+      } catch (_) {}
       final t = await g.token();
       if (t == null || t.isEmpty) {
         state = const PushState(phase: PushPhase.failed);
@@ -138,15 +144,37 @@ final pushControllerProvider = NotifierProvider<PushController, PushState>(PushC
 
 /// عند الخروج: نحذف صف التوكن من الخادم (وما زال المستخدم داخلًا) ثم نبطل التوكن عند FCM،
 /// فلا تصل إشعارات الحساب السابق لمن يدخل بعده على نفس الجهاز. أفضل جهد: الفشل لا يمنع الخروج.
+const _kPendingCleanup = 'push.pendingCleanup';
+
+/// يعيد محاولة حذف توكن تُرك من خروج فشل فيه الحذف. حذف التوكن لا يحتاج جلسة (من يحمل النص يحذف صفه).
+Future<void> retryPendingPushCleanup(PushTokenStore store) async {
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    final t = prefs.getString(_kPendingCleanup);
+    if (t == null || t.isEmpty) return;
+    await store.remove(t);
+    await prefs.remove(_kPendingCleanup);
+  } catch (_) {}
+}
+
+/// عند الخروج: نسجّل التوكن كـ"قيد التنظيف"، نحذف صفه من الخادم، نبطله عند FCM، ثم نمسح العلامة.
+/// لو فشل الحذف تبقى العلامة وتُعاد المحاولة عند بدء التطبيق التالي وقبل أي تسجيل جديد (بلا جلسة).
+/// الإبطال عند FCM يقطع التوصيل حتى لو فشل الخادم. أفضل جهد: الفشل لا يمنع الخروج.
 final pushUnregisterProvider = Provider<Future<void> Function()>((ref) {
   return () async {
     final g = ref.read(pushGatewayProvider);
     final store = ref.read(pushTokenStoreProvider);
     if (g == null) return;
+    String? t;
     try {
-      final t = await g.token();
-      if (t != null && t.isNotEmpty && store != null) await store.remove(t);
+      t = await g.token();
     } catch (_) {}
+    if (t != null && t.isNotEmpty && store != null) {
+      try {
+        (await SharedPreferences.getInstance()).setString(_kPendingCleanup, t);
+      } catch (_) {}
+      await retryPendingPushCleanup(store);
+    }
     try {
       await g.revokeToken();
     } catch (_) {}

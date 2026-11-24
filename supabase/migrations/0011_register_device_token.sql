@@ -1,3 +1,4 @@
+-- SUPERSEDED by 0012: the takeover behaviour here was removed (a token string alone must not move a row between accounts).
 -- APPLIED to the dev project (Nov 24 evening). A device token belongs to whichever signed-in user presents it (tokens are secret and device-bound).
 -- This lets a second user on the same device take over a token left by the first, instead of failing under RLS.
 -- Rollback: drop function public.register_device_token(text, text);

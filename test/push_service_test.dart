@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mizan/src/data/auth_state.dart';
 import 'package:mizan/src/data/push_service.dart';
 
@@ -53,6 +54,7 @@ Future<(PushPhase, _G, _S)> _run(_G g, _S s, {bool signedIn = true, bool noStore
 }
 
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues(<String, Object>{}));
   test('الإذن + توكن + حفظ ناجح: registered والتوكن على الخادم', () async {
     final (ph, _, s) = await _run(_G(PushPermission.granted), _S());
     expect(ph, PushPhase.registered);

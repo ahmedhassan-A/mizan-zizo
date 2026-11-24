@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mizan/src/data/auth_gateway.dart';
 import 'package:mizan/src/data/auth_state.dart';
 import 'package:mizan/src/data/push_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _Auth implements AuthGateway {
   final order = <String>[];
@@ -64,6 +65,7 @@ ProviderContainer _c(_Auth a, _G g, _S s) => ProviderContainer(overrides: [
     ]);
 
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues(<String, Object>{}));
   test('الخروج: صف التوكن يُحذف أولًا (والجلسة قائمة) ثم يُبطل عند FCM ثم signOut', () async {
     final a = _Auth();
     final c = _c(a, _G(a.order), _S(a.order));
@@ -101,5 +103,28 @@ void main() {
     expect(c.read(pushControllerProvider).phase, PushPhase.registered);
     await c.read(authProvider.notifier).signOut();
     expect(c.read(pushControllerProvider).phase, PushPhase.idle);
+  });
+
+  test('فشل الحذف + فشل الإبطال: العلامة تبقى، وإعادة المحاولة التالية (بلا جلسة) تحذف الصف وتمسحها', () async {
+    final a = _Auth();
+    final c = _c(a, _G(a.order, failRevoke: true), _S(a.order, failRemove: true));
+    addTearDown(c.dispose);
+    c.read(authProvider);
+    await c.read(authProvider.notifier).signOut();
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('push.pendingCleanup'), 'device-token-0123456789');
+    final later = <String>[];
+    await retryPendingPushCleanup(_S(later));
+    expect(later, ['remove:device-token-0123456789']);
+    expect(prefs.getString('push.pendingCleanup'), isNull);
+  });
+
+  test('التسجيل يدوّر التوكن أولًا (إبطال ثم جلب) ولا يعيد توكنًا قديمًا', () async {
+    final a = _Auth();
+    final c = _c(a, _G(a.order), _S(a.order));
+    addTearDown(c.dispose);
+    c.read(authProvider);
+    await c.read(pushControllerProvider.notifier).enable();
+    expect(a.order.first, 'revoke');
   });
 }

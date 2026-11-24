@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'src/features/admin/admin_status_screen.dart';
@@ -32,6 +33,10 @@ Future<void> main() async {
   }
   final dir = await getApplicationDocumentsDirectory();
   final history = LocalPriceHistory.openAt(p.join(dir.path, 'mizan_prices.db'));
+  if (supabaseConfigured) {
+    // تنظيف توكن إشعارات متبقٍ من خروج سابق فشل فيه الحذف (لا يحتاج جلسة).
+    unawaited(retryPendingPushCleanup(SupabasePushTokenStore(Supabase.instance.client)));
+  }
   runApp(ProviderScope(
     overrides: [
       freshnessTickerEnabledProvider.overrideWithValue(true),

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/services.dart' as services;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mizan/src/data/auth_state.dart';
 import 'package:mizan/src/data/push_service.dart';
@@ -67,7 +68,10 @@ Widget _host(_G g, _S s, double scale, {bool signedIn = true}) => ProviderScope(
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  setUp(_fonts);
+  setUp(() async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    await _fonts();
+  });
 
   testWidgets('بدون بوابة: لا شيء يظهر', (t) async {
     await t.pumpWidget(ProviderScope(
