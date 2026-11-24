@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:mizan/src/core/ui_lang.dart';
 
 import 'package:decimal/decimal.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -142,6 +143,29 @@ void main() {
     expect(r.totalWealthEgp, isNot(r.totalWealthEgp.floor()));
     expect(format.egpExact(r.totalWealthEgp), contains('.'));
     expect(text, contains(format.egpExact(r.nisabValueEgp)));
+  });
+
+  test('English PDF: new export follows the chosen language, pending-review note, no Arabic body text', () async {
+    UiLang.english = true;
+    addTearDown(() => UiLang.english = false);
+    final d = buildZakatReportData(
+      inputs: inputs,
+      result: engineResult(inputs),
+      format: format,
+      stamp: SourceStamp.global,
+      capturedAt: captured,
+      date: date,
+      fxAsOf: DateTime.utc(2026, 11, 20),
+    );
+    final bytes = await buildZakatPdf(
+      d,
+      loadFont: () async => File('assets/fonts/IBMPlexSansArabic-Regular.ttf').readAsBytes().then((b) => b.buffer.asByteData()),
+    );
+    File('/tmp/zakat_report_en.pdf').writeAsBytesSync(bytes);
+    final txt = (await Process.run('pdftotext', ['/tmp/zakat_report_en.pdf', '-'])).stdout.toString();
+    expect(txt, contains('pending qualified review'));
+    expect(txt, contains('Zakat report'));
+    expect(RegExp(r'[\u0600-\u06FF]').hasMatch(txt), isFalse, reason: txt);
   });
 
   test('PDF بمرجع الصرف: التاريخ يظهر في الملف نفسه للسوق العالمي', () async {
