@@ -52,7 +52,7 @@ Future<void> _fonts() async {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  SharedPreferences.setMockInitialValues(<String, Object>{});
+  SharedPreferences.setMockInitialValues(<String, Object>{if (Platform.environment['WT_LIGHT'] == '1') 'settings.theme': 'light'});
   setUp(() async {
     await _fonts();
     const channel = MethodChannel('plugins.it_nomads.com/flutter_secure_storage');
