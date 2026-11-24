@@ -100,4 +100,39 @@ void main() {
     await s2.persistSession('AGAIN');
     expect(await s2.accessToken(), 'AGAIN');
   });
+  test('failed rotation write also deletes the OLD secure token (next launch has none)', () async {
+    SharedPreferences.setMockInitialValues({});
+    final f = _Fake()..m[k] = 'OLD';
+    final s = SecureSessionStorage(persistSessionKey: k, secure: _FailWriteOnly(f));
+    await s.persistSession('ROTATED');
+    expect(await s.accessToken(), 'ROTATED');
+    expect(f.m.containsKey(k), isFalse);
+    final s2 = SecureSessionStorage(persistSessionKey: k, secure: f);
+    await s2.initialize();
+    expect(await s2.accessToken(), isNull);
+  });
+  test('failed rotation write and failed delete: marker hides OLD next launch, fresh memory still served now', () async {
+    SharedPreferences.setMockInitialValues({});
+    final f = _Fake(failWrite: true, failDelete: true)..m[k] = 'OLD';
+    final s = SecureSessionStorage(persistSessionKey: k, secure: f);
+    await s.persistSession('ROTATED');
+    expect(await s.accessToken(), 'ROTATED');
+    final s2 = SecureSessionStorage(persistSessionKey: k, secure: _Fake()..m[k] = 'OLD');
+    expect(await s2.accessToken(), isNull);
+  });
+  test('fresh login with pending signout marker and failed secure write keeps the new memory session', () async {
+    SharedPreferences.setMockInitialValues({'$k.signout_pending': true});
+    final s = SecureSessionStorage(persistSessionKey: k, secure: _Fake(failWrite: true, failDelete: true));
+    await s.persistSession('FRESH');
+    expect(await s.accessToken(), 'FRESH');
+  });
+}
+
+class _FailWriteOnly extends _Fake {
+  _FailWriteOnly(this.inner) : super(failWrite: true);
+  final _Fake inner;
+  @override
+  Future<String?> read({required String key, iOptions, aOptions, lOptions, webOptions, mOptions, wOptions}) => inner.read(key: key);
+  @override
+  Future<void> delete({required String key, iOptions, aOptions, lOptions, webOptions, mOptions, wOptions}) => inner.delete(key: key);
 }

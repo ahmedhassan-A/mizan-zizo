@@ -6,7 +6,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 /// - جلسة قديمة في SharedPreferences تُنقل مرة واحدة ثم تُحذف من هناك (لا تسجيل خروج للمستخدم).
 /// - لو التخزين الآمن فشل في القراءة: لا جلسة (تسجيل خروج هادئ)، لا انهيار.
 /// - لو فشلت الكتابة أثناء النقل: تبقى النسخة القديمة ولا تُحذف (لا فقد جلسة).
-/// - فشل كتابة جلسة مُدوَّرة: تبقى الجلسة الحالية في الذاكرة فقط، ونحذف النسخة القديمة (توكن مُدوَّر وغير صالح)؛ الإطلاق التالي بلا جلسة.
+/// - فشل كتابة جلسة مُدوَّرة: تبقى الجلسة الحالية في الذاكرة فقط، وتُحذف القيمة المحفوظة القديمة (أو علامة دائمة لو فشل الحذف)؛ الإطلاق التالي بلا جلسة.
+/// - المتبقي: لو فشل النقل الأول، تبقى النسخة القديمة نصاً صريحاً حتى أول persist ناجح أو خروج (غير محدودة زمنياً)؛ وفشل كتابة/قراءة العلامة نفسها غير مختبر.
 /// - فشل حذف الجلسة عند الخروج: علامة خروج دائمة في SharedPreferences تمنع إرجاع أي جلسة وتُعاد محاولة الحذف عند التشغيل.
 /// لا يدّعي هذا الصنف تشفير النسخ الاحتياطية للجهاز؛ ذلك يخص إعدادات النظام.
 /// نفس صيغة مفتاح supabase_flutter الافتراضي، لتطابق مفتاح الجلسة القديمة عند الترحيل.
@@ -50,8 +51,8 @@ class SecureSessionStorage extends LocalStorage {
 
   @override
   Future<String?> accessToken() async {
+    if (_memory != null) return _memory; // جلسة حية في هذه العملية تسبق علامة تخص القيمة المحفوظة القديمة
     if (await _signoutPending()) return null;
-    if (_memory != null) return _memory;
     try {
       return await _secure.read(key: persistSessionKey);
     } catch (_) {
@@ -67,8 +68,16 @@ class SecureSessionStorage extends LocalStorage {
       _memory = null;
       await prefs.remove(_signoutKey);
     } catch (_) {
-      // الجلسة المُدوَّرة تبقى في الذاكرة فقط؛ النسخة القديمة (توكن مُدوَّر) تُحذف حتى لا تبقى نصاً صريحاً.
+      // الجلسة المُدوَّرة تبقى في الذاكرة فقط. القيمة المحفوظة (توكن مُدوَّر وغير صالح) تُحذف،
+      // ولو فشل الحذف تُسجَّل علامة دائمة حتى لا تُخدم في الإطلاق التالي.
       _memory = persistSessionString;
+      try {
+        await _secure.delete(key: persistSessionKey);
+      } catch (_) {
+        try {
+          await prefs.setBool(_signoutKey, true);
+        } catch (_) {}
+      }
     }
     await prefs.remove(persistSessionKey);
   }
