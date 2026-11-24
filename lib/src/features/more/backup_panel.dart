@@ -11,10 +11,15 @@ import '../../data/alerts_providers.dart';
 import '../../data/auth_state.dart';
 import '../../data/backup_crypto.dart';
 import '../../data/backup_service.dart';
+import '../../data/drive_backup.dart';
 import '../../data/portfolio_db.dart';
 import '../../data/portfolio_providers.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
+
+/// خدمة Drive: null افتراضيًّا (غير مهيّأة في البناء). حتى لو وُجدت، الواجهة
+/// لا تظهر إلا لو kDriveBackupEnabled صحيح — التفعيل قرار المالك.
+final driveBackupServiceProvider = Provider<DriveBackupService?>((ref) => null);
 
 const _kLastBackupKey = 'backup.lastFileAt';
 
@@ -129,7 +134,10 @@ class _AskPassphraseDialogState extends State<_AskPassphraseDialog> {
 /// نسخة الملف المحمولة (12.6أ، القناة 1) والاستعادة منه بمعاينة واختيار دمج/استبدال.
 /// حدود صادقة معروضة للمستخدم: الملف غير مشفر في هذا الإصدار، وDrive غير متاح بعد.
 class BackupPanel extends ConsumerStatefulWidget {
-  const BackupPanel({super.key, this.pickBytes, this.restoreRunner});
+  const BackupPanel({super.key, this.pickBytes, this.restoreRunner, this.driveEnabled = kDriveBackupEnabled});
+
+  /// حقن للاختبار فقط؛ الافتراضي هو مفتاح البناء.
+  final bool driveEnabled;
 
   /// حقن للاختبار: بدل منتقي الملفات الحقيقي.
   final Future<List<int>?> Function()? pickBytes;
@@ -154,7 +162,7 @@ class _BackupPanelState extends ConsumerState<BackupPanel> {
     });
   }
 
-  Future<void> _backup() async {
+  Future<void> _backup({bool toDrive = false}) async {
     final pass = await showDialog<String>(context: context, builder: (_) => const _NewPassphraseDialog());
     if (pass == null || !mounted) return;
     setState(() => _busy = true);
@@ -162,6 +170,16 @@ class _BackupPanelState extends ConsumerState<BackupPanel> {
       final pf = await ref.read(portfolioDbProvider.future);
       final now = DateTime.now();
       final text = encodeBackup(readSnapshot(pf), now: now);
+      if (toDrive) {
+        final svc = ref.read(driveBackupServiceProvider);
+        if (svc == null) {
+          _say('النسخ على Drive مش متاح في البناء ده.', error: true);
+          return;
+        }
+        final r = await svc.uploadBackup(text, passphrase: pass);
+        _say(r.message, error: !r.ok);
+        return;
+      }
       final encrypted = await encryptBackupBytes(utf8.encode(text), pass);
       final d = now.toUtc();
       final name =
@@ -180,11 +198,23 @@ class _BackupPanelState extends ConsumerState<BackupPanel> {
     }
   }
 
-  Future<void> _restore() async {
+  Future<void> _restore({bool fromDrive = false}) async {
     setState(() => _busy = true);
     try {
       final List<int> bytes;
-      if (widget.pickBytes != null) {
+      if (fromDrive) {
+        final svc = ref.read(driveBackupServiceProvider);
+        if (svc == null) {
+          _say('الاستعادة من Drive مش متاحة في البناء ده.', error: true);
+          return;
+        }
+        final all = await svc.listBackups();
+        if (all.isEmpty) {
+          _say('مفيش نسخ على Drive للحساب ده.');
+          return;
+        }
+        bytes = await svc.downloadBackup(all.first.id);
+      } else if (widget.pickBytes != null) {
         final b = await widget.pickBytes!();
         if (b == null) return;
         bytes = b;
@@ -280,6 +310,20 @@ class _BackupPanelState extends ConsumerState<BackupPanel> {
           title: Text('استعادة من ملف', style: TextStyle(color: enabled ? p.text : p.faint)),
           onTap: enabled ? _restore : null,
         ),
+        if (widget.driveEnabled && ref.watch(driveBackupServiceProvider) != null) ...[
+          ListTile(
+            key: const Key('drive-backup'),
+            leading: Icon(Icons.cloud_upload_outlined, color: p.gold, size: 20),
+            title: Text('انسخ على Drive (مشفّرة)', style: TextStyle(color: enabled ? p.text : p.faint)),
+            onTap: enabled ? () => _backup(toDrive: true) : null,
+          ),
+          ListTile(
+            key: const Key('drive-restore'),
+            leading: Icon(Icons.cloud_download_outlined, color: p.gold, size: 20),
+            title: Text('استعد آخر نسخة من Drive', style: TextStyle(color: enabled ? p.text : p.faint)),
+            onTap: enabled ? () => _restore(fromDrive: true) : null,
+          ),
+        ],
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: MizanSpacing.x4, vertical: MizanSpacing.x2),
           child: Text(
