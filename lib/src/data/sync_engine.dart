@@ -617,7 +617,10 @@ class SyncEngine {
       try {
         res = await _remote.push([for (final p in batch) p.op]);
       } catch (e) {
-        rep.failures.add('الرفع لم يكتمل (لم يُثبَّت شيء في الخادم أو لم نعرف): $e');
+        final capHit = '$e'.contains('54000') || '$e'.contains('alerts_cap') || '$e'.contains('alert limit') || '$e'.contains('too many alerts');
+        rep.failures.add(capHit
+            ? 'المزامنة اتوقفت لأن عدد التنبيهات عدّى الحد الأقصى (٢٠٠). امسح تنبيهات زيادة ثم حاول تاني بنفسك؛ مفيش إعادة محاولة تلقائية وبياناتك على الجهاز سليمة'
+            : 'الرفع لم يكتمل (لم يُثبَّت شيء في الخادم أو لم نعرف): $e');
         return rep;
       }
       if (res.ok) {

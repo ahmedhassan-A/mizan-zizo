@@ -203,6 +203,10 @@ const int kBackupMaxChars = 12 * 1024 * 1024;
 const int kBackupMaxPerList = 50000;
 const int kBackupMaxAlerts = 200;
 
+/// حقول البيع المحسوبة (تكلفة/ربح، وأي قيمة ناتجة عن قسمة بدقة 28) تُخزَّن محليًا بدقة المحرك. الخادم numeric(18,6) يقرّبها ولا يرفضها،
+/// فالرفض هنا كان سيحبس المستخدم خارج نسخته هو. مدخلات المستخدم المباشرة (وزن، سعر) تبقى بحد 6 خانات مثل الواجهة.
+const int _engineScale = 28;
+
 BackupFormatException _bad(String why) => BackupFormatException('الملف مرفوض: $why');
 
 void _idOk(String id, String where, Set<String> seen) {
@@ -211,14 +215,14 @@ void _idOk(String id, String where, Set<String> seen) {
 }
 
 /// حدود مثل قيود الخادم (numeric(18,6) وCHECK): ما يُرفض هنا كان سيعطّل المزامنة كلها لاحقًا (الدفع كله أو لا شيء).
-void _money(Decimal d, String what, {bool positive = false}) {
-  if (d.scale > 6) throw _bad('$what بدقة أكبر من المسموح');
+void _money(Decimal d, String what, {bool positive = false, int maxScale = 6}) {
+  if (d.scale > maxScale) throw _bad('$what بدقة أكبر من المسموح');
   if (d.abs() >= _maxMoney) throw _bad('$what أكبر من المعقول');
   if (positive ? d <= Decimal.zero : d < Decimal.zero) throw _bad('$what سالب أو صفر');
 }
 
 void _signedMoney(Decimal d, String what) {
-  if (d.scale > 6 || d.abs() >= _maxMoney) throw _bad('$what خارج المعقول');
+  if (d.scale > _engineScale || d.abs() >= _maxMoney) throw _bad('$what خارج المعقول');
 }
 
 /// يقرأ الملف ويتحقق من هويته وإصداره وبصمته وحقوله. أي خلل يرمي [BackupFormatException]
@@ -356,9 +360,9 @@ BackupFile decodeBackup(String text) {
   for (final x in sales) {
     _idOk(x.id, 'عملية بيع', seenS);
     if (!_idRe.hasMatch(x.bagId)) throw _bad('معرّف قطعة البيع غير صالح');
-    _money(x.soldGrams, 'وزن البيع', positive: true);
-    _money(x.grossEgp, 'إجمالي البيع');
-    _money(x.feesEgp, 'رسوم البيع');
+    _money(x.soldGrams, 'وزن البيع', positive: true, maxScale: _engineScale);
+    _money(x.grossEgp, 'إجمالي البيع', maxScale: _engineScale);
+    _money(x.feesEgp, 'رسوم البيع', maxScale: _engineScale);
     _signedMoney(x.costBasisEgp, 'تكلفة البيع');
     _signedMoney(x.realizedProfitEgp, 'ربح البيع');
   }
@@ -492,6 +496,12 @@ void applyRestore(PortfolioDb portfolio, BackupSnapshot incoming, RestoreMode mo
     final bagIds = portfolio.loadAll().map((b) => b.id).toSet();
     final goalIds = portfolio.loadGoals().map((g) => g.id).toSet();
     final ruleIds = alerts.loadRules().map((r) => r.id).toSet();
+    // سقف مشترك قبل أي كتابة: المحلي + الجديد غير المكرر. لا اقتطاع صامت ولا تجاهل؛ الرفض كامل وتبقى القاعدة كما هي.
+    final newAlerts = incoming.alerts.where((a) => !ruleIds.contains(a.id)).length;
+    if (ruleIds.length + newAlerts > kBackupMaxAlerts) {
+      throw BackupFormatException(
+          'الدمج هيعدّي الحد الأقصى ($kBackupMaxAlerts تنبيه): عندك ${ruleIds.length} وجديد $newAlerts. امسح تنبيهات أو استخدم الاستبدال');
+    }
     for (final b in incoming.bags) {
       if (!bagIds.contains(b.id)) portfolio.upsert(b);
     }
