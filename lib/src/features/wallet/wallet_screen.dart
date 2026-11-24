@@ -24,7 +24,7 @@ class WalletScreen extends ConsumerWidget {
       return _LoginGate(
         icon: Icons.account_balance_wallet_outlined,
         title: tr('محفظتك محتاجة حساب', 'Your wallet needs an account'),
-        reason: tr('سجل الدخول عشان تحفظ محفظتك وتشوفها من أي جهاز', 'Sign in to save your wallet and see it on any device'),
+        reason: tr('كضيف تقدر تتصفح الأسعار وتستخدم الحاسبات. إضافة قطع للمحفظة وحفظها وتشوفها من أي جهاز محتاجة حساب.', 'As a guest you can browse prices and use the calculators. Adding pieces to your wallet, saving them and seeing them on any device needs an account.'),
         reasonKey: 'wallet',
       );
     }

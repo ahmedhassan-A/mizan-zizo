@@ -1,3 +1,4 @@
+import 'package:mizan/src/core/ui_lang.dart';
 import 'package:mizan/src/core/clock.dart';
 import '../../../l10n/strings_ext.dart';
 import 'package:decimal/decimal.dart';
@@ -264,7 +265,7 @@ class SkeletonBlocks extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     return Semantics(
-      label: 'بيحمّل',
+      label: tr('بيحمّل', 'Loading'),
       liveRegion: true,
       child: ExcludeSemantics(
         child: ListView(
@@ -276,7 +277,8 @@ class SkeletonBlocks extends StatelessWidget {
                 height: h,
                 margin: const EdgeInsets.only(bottom: MizanSpacing.x3),
                 decoration: BoxDecoration(
-                  color: p.surface2,
+                  color: Color.alphaBlend(p.text.withValues(alpha: 0.10), p.surface2),
+                  border: Border.all(color: p.hairline),
                   borderRadius: BorderRadius.circular(MizanRadii.md),
                 ),
               ),
@@ -298,12 +300,12 @@ class SkeletonBox extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     return Semantics(
-      label: 'بيحمّل',
+      label: tr('بيحمّل', 'Loading'),
       liveRegion: true,
       child: ExcludeSemantics(
         child: Container(
           height: height,
-          decoration: BoxDecoration(color: p.surface2, borderRadius: BorderRadius.circular(MizanRadii.md)),
+          decoration: BoxDecoration(color: Color.alphaBlend(p.text.withValues(alpha: 0.10), p.surface2), border: Border.all(color: p.hairline), borderRadius: BorderRadius.circular(MizanRadii.md)),
         ),
       ),
     );
