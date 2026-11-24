@@ -13,12 +13,17 @@ class _Gw implements AuthGateway, AccountDeleter {
   final _c = StreamController<AuthIdentity?>.broadcast();
   bool failDelete = false;
   int deleteCalls = 0;
+  int signInCalls = 0;
   @override
   AuthIdentity? get current => _cur;
   @override
   Stream<AuthIdentity?> get changes => _c.stream;
   @override
-  Future<AuthIdentity> signIn(String e, String p) async => throw UnimplementedError();
+  Future<AuthIdentity> signIn(String e, String p) async {
+    signInCalls++;
+    if (p != 'right-pass-1') throw const AuthFailure('كلمة السر غلط');
+    return _cur!;
+  }
   @override
   Future<SignUpOutcome> signUp(String e, String p) async => throw UnimplementedError();
   @override
@@ -76,6 +81,7 @@ void main() {
     await t.tap(find.byKey(const Key('delete-account-entry')));
     await t.pumpAndSettle();
     await t.enterText(find.byKey(const Key('delete-confirm-field')), 'احذف');
+    await t.enterText(find.byKey(const Key('delete-password-field')), 'right-pass-1');
     await t.pump();
     await t.tap(find.byKey(const Key('delete-confirm-button')));
     await t.pumpAndSettle();
@@ -90,11 +96,38 @@ void main() {
     await t.tap(find.byKey(const Key('delete-account-entry')));
     await t.pumpAndSettle();
     await t.enterText(find.byKey(const Key('delete-confirm-field')), 'احذف');
+    await t.enterText(find.byKey(const Key('delete-password-field')), 'right-pass-1');
     await t.pump();
     await t.tap(find.byKey(const Key('delete-confirm-button')));
     await t.pumpAndSettle();
     expect(gw.deleteCalls, 1);
     expect(find.byKey(const Key('delete-account-entry')), findsNothing);
     expect(find.text('تسجيل الدخول'), findsOneWidget);
+  });
+
+  testWidgets('كلمة سر غلط: لا حذف والحساب باقٍ والرسالة صادقة', (t) async {
+    final gw = _Gw();
+    await t.pumpWidget(_host(gw, enabled: true));
+    await t.tap(find.byKey(const Key('delete-account-entry')));
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const Key('delete-confirm-field')), 'احذف');
+    await t.enterText(find.byKey(const Key('delete-password-field')), 'wrong');
+    await t.pump();
+    await t.tap(find.byKey(const Key('delete-confirm-button')));
+    await t.pumpAndSettle();
+    expect(gw.signInCalls, 1);
+    expect(gw.deleteCalls, 0, reason: 'التحقق فشل: لا يُنفَّذ الحذف');
+    expect(find.textContaining('كلمة السر غلط'), findsOneWidget);
+    expect(find.byKey(const Key('delete-account-entry')), findsOneWidget);
+  });
+
+  testWidgets('كلمة الحذف وحدها لا تكفي: الزر مقفول بدون كلمة سر', (t) async {
+    final gw = _Gw();
+    await t.pumpWidget(_host(gw, enabled: true));
+    await t.tap(find.byKey(const Key('delete-account-entry')));
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const Key('delete-confirm-field')), 'احذف');
+    await t.pump();
+    expect(t.widget<TextButton>(find.byKey(const Key('delete-confirm-button'))).onPressed, isNull);
   });
 }

@@ -68,9 +68,13 @@ class AuthController extends Notifier<AuthState> {
 
   /// حذف نهائي للحساب على الخادم. عند الفشل يرمي ويبقى المستخدم داخلًا بلا تغيير
   /// (لا نفترض أن الحذف تم). عند النجاح يرجع الضيف.
-  Future<void> deleteAccount() async {
+  /// نعيد التحقق بكلمة السر أولًا؛ لو غلط نرمي ولا يُحذف شيء.
+  Future<void> deleteAccount(String password) async {
     final d = ref.read(accountDeleterProvider);
     if (d == null) throw const AuthFailure('حذف الحساب مش متاح في النسخة دي');
+    final email = state.email;
+    if (email == null || password.isEmpty) throw const AuthFailure('اكتب كلمة السر عشان نتأكد إنه إنت');
+    await _g.signIn(email, password);
     await d.deleteMyAccount();
     state = const AuthState();
   }

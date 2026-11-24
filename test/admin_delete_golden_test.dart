@@ -104,7 +104,8 @@ void main() {
       await boot(t, s, const Scaffold(body: SingleChildScrollView(child: AccountPanel())));
       await t.tap(find.byKey(const Key('delete-account-entry')));
       await t.pumpAndSettle();
-      await t.enterText(find.byKey(const Key('delete-confirm-field')), 'احذ');
+      await t.enterText(find.byKey(const Key('delete-confirm-field')), 'احذف');
+      await t.enterText(find.byKey(const Key('delete-password-field')), 'synthetic-pass');
       await t.pumpAndSettle();
       await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/delete_dialog_$tag.png'));
     });

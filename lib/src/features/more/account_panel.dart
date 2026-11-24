@@ -37,13 +37,13 @@ class AccountPanel extends ConsumerWidget {
   }
 
   Future<void> _deleteAccount(BuildContext context, WidgetRef ref) async {
-    final ok = await showDialog<bool>(
+    final password = await showDialog<String>(
       context: context,
       builder: (_) => const DeleteAccountDialog(),
     );
-    if (ok != true) return;
+    if (password == null) return;
     try {
-      await ref.read(authProvider.notifier).deleteAccount();
+      await ref.read(authProvider.notifier).deleteAccount(password);
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
             content: Text('اتمسح حسابك وبياناته من السيرفر. البيانات اللي على الجهاز ده فضلت زي ما هي.')));
@@ -134,9 +134,11 @@ class DeleteAccountDialog extends StatefulWidget {
 
 class _DeleteAccountDialogState extends State<DeleteAccountDialog> {
   final _c = TextEditingController();
+  final _pw = TextEditingController();
 
   @override
   void dispose() {
+    _pw.dispose();
     _c.dispose();
     super.dispose();
   }
@@ -144,7 +146,7 @@ class _DeleteAccountDialogState extends State<DeleteAccountDialog> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final ready = _c.text.trim() == DeleteAccountDialog.confirmWord;
+    final ready = _c.text.trim() == DeleteAccountDialog.confirmWord && _pw.text.isNotEmpty;
     return AlertDialog(
       title: const Text('حذف الحساب نهائيًا'),
       content: SingleChildScrollView(
@@ -161,14 +163,24 @@ class _DeleteAccountDialogState extends State<DeleteAccountDialog> {
               controller: _c,
               onChanged: (_) => setState(() {}),
             ),
+            const SizedBox(height: MizanSpacing.x3),
+            Text('اكتب كلمة السر بتاعتك للتأكيد', style: TextStyle(color: p.faint)),
+            TextField(
+              key: const Key('delete-password-field'),
+              controller: _pw,
+              obscureText: true,
+              autocorrect: false,
+              enableSuggestions: false,
+              onChanged: (_) => setState(() {}),
+            ),
           ],
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('إلغاء')),
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('إلغاء')),
         TextButton(
           key: const Key('delete-confirm-button'),
-          onPressed: ready ? () => Navigator.pop(context, true) : null,
+          onPressed: ready ? () => Navigator.pop(context, _pw.text) : null,
           child: Text('احذف حسابي', style: TextStyle(color: ready ? p.down : p.faint)),
         ),
       ],
