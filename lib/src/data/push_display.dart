@@ -1,6 +1,9 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/assets/catalog.dart';
 
@@ -32,15 +35,17 @@ class AlertNotice {
 /// يقرر ماذا يُعرض. null = لا شيء (الإسقاط هو الافتراضي).
 /// يعرض فقط: kind=='alert' + uid يطابق الحساب الداخل + أصل معروف + معرّف قاعدة صالح.
 /// النص لا يذكر سعرًا (الخادم لا يرسل رقمًا)، فلا رقم مضلل؛ التطبيق يعرض السعر الحي عند الفتح.
-AlertNotice? decideAlertNotice(Map<String, String> data, String? signedInUid) {
+AlertNotice? decideAlertNotice(Map<String, String> data, String? signedInUid, {bool english = false}) {
   if (signedInUid == null || data['uid'] != signedInUid) return null;
   if (data['kind'] != 'alert') return null;
   final asset = kAssetByCode[data['asset'] ?? ''];
   final rule = data['rule'] ?? '';
   if (asset == null || rule.isEmpty || rule.length > 64) return null;
   return AlertNotice(
-    title: 'تنبيه سعر: ${asset.label}',
-    body: 'السعر وصل للحد اللي حددته. افتح ميزان لتشوف السعر الحالي.',
+    title: english ? 'Price alert: ${kAssetNamesEn[asset.code] ?? asset.label}' : 'تنبيه سعر: ${asset.nameAr}',
+    body: english
+        ? 'The price reached the limit you set. Open Mizan to see the current price.'
+        : 'السعر وصل للحد اللي حددته. افتح ميزان لتشوف السعر الحالي.',
     payload: 'alert:${asset.code}',
     id: rule.hashCode & 0x7fffffff,
   );
@@ -105,12 +110,28 @@ class LocalNoticeSink implements NoticeSink {
   }
 }
 
+/// لغة الإشعار من الإعداد المحفوظ (settings.language) لا من متغير عام: عملية الخلفية لا تشغّل MizanApp.
+/// أي فشل في القراءة = العربية (الافتراضي).
+Future<bool> readPushEnglish() async {
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    return switch (prefs.getString('settings.language')) {
+      'en' => true,
+      'system' => ui.PlatformDispatcher.instance.locale.languageCode == 'en',
+      _ => false,
+    };
+  } catch (_) {
+    return false;
+  }
+}
+
 /// نقطة دخول رسائل الخلفية/المنتهي: تحقق المستلم ثم العرض. لا شبكة ولا جلسة. أي فشل = لا شيء.
-Future<void> handleBackgroundData(Map<String, String> data, {NoticeSink? sink, Future<String?> Function()? readUid}) async {
+Future<void> handleBackgroundData(Map<String, String> data,
+    {NoticeSink? sink, Future<String?> Function()? readUid, Future<bool> Function()? readEnglish}) async {
   try {
     final read = readUid ?? readPushUidMarker;
     final uid = await read();
-    final n = decideAlertNotice(data, uid);
+    final n = decideAlertNotice(data, uid, english: await (readEnglish ?? readPushEnglish)());
     if (n == null) return;
     final s = sink ?? LocalNoticeSink();
     await s.show(n);

@@ -23,6 +23,21 @@ void main() {
     expect(n.body.contains(RegExp(r'\d')), isFalse, reason: 'لا رقم سعر مفبرك في النص');
   });
 
+  test('English notice comes from the explicit persisted-locale flag, not UiLang', () async {
+    final n = decideAlertNotice(ok, 'u1', english: true)!;
+    expect(n.title, startsWith('Price alert:'));
+    expect(n.title, isNot(contains(RegExp(r'[\u0600-\u06FF]'))));
+    expect(n.body, isNot(contains(RegExp(r'[\u0600-\u06FF]'))));
+    expect(n.body.contains(RegExp(r'\d')), isFalse);
+    expect(n.payload, 'alert:GOLD_21');
+    final sink = _Sink();
+    await handleBackgroundData(ok, sink: sink, readUid: () async => 'u1', readEnglish: () async => true);
+    expect(sink.shown.single.title, startsWith('Price alert:'));
+    final ar = _Sink();
+    await handleBackgroundData(ok, sink: ar, readUid: () async => 'u1', readEnglish: () async => false);
+    expect(ar.shown.single.title, contains('تنبيه سعر'));
+  });
+
   test('إسقاط: حساب مختلف، بلا حساب، نوع غير alert، أصل مجهول، قاعدة فارغة/طويلة', () {
     expect(decideAlertNotice(ok, 'u2'), isNull);
     expect(decideAlertNotice(ok, null), isNull);
