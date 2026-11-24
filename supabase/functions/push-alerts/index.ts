@@ -109,18 +109,20 @@ async function evaluate() {
     .eq("active", true).eq("kind", "threshold").limit(1000);
   if (rules.error) return json({ ok: false, error: "db_read" }, 500);
   const now = Date.now();
-  let fired = 0, sent = 0, dropped = 0, reverted = 0;
+  let fired = 0, sent = 0, dropped = 0, reverted = 0, noDevice = 0, claimLost = 0;
+  const why: Record<string, number> = {};
   for (const r of rules.data as Rule[]) {
     const thr = r.threshold_egp === null ? null : parse(String(r.threshold_egp));
-    if (!evaluateRule(r, spot, now, thr).fire) continue;
+    const v = evaluateRule(r, spot, now, thr);
+    if (!v.fire) { why[v.reason ?? "?"] = (why[v.reason ?? "?"] ?? 0) + 1; continue; }
     const devs = await c.from("device_tokens").select("token,user_id,confirmed_at,last_seen_at").eq("user_id", r.owner_id);
     const ok = eligibleDevices(devs.data ?? [], r.owner_id, now);
-    if (ok.length === 0) continue; // nothing deliverable: do not burn the cooldown
+    if (ok.length === 0) { noDevice++; continue; } // nothing deliverable: do not burn the cooldown
     // Atomic claim so overlapping runs cannot double-notify.
     const cutoff = new Date(now - r.cooldown_min * 60000).toISOString();
     const claim = await c.from("alerts").update({ last_triggered_at: new Date(now).toISOString() })
       .eq("id", r.id).eq("owner_id", r.owner_id).or(`last_triggered_at.is.null,last_triggered_at.lte.${cutoff}`).select("id");
-    if (claim.error || !claim.data?.length) continue;
+    if (claim.error || !claim.data?.length) { claimLost++; continue; }
     fired++;
     let okCount = 0, failed = 0;
     for (const d of ok) {
@@ -139,7 +141,7 @@ async function evaluate() {
     }
   }
   await c.rpc("device_purge_stale");
-  return json({ ok: true, fired, sent, dropped, reverted });
+  return json({ ok: true, rules: rules.data.length, fired, sent, dropped, reverted, noDevice, claimLost, why });
 }
 
 Deno.serve(async (req) => {
