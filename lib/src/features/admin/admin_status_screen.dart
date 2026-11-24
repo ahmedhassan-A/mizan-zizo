@@ -4,7 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/assets/catalog.dart';
 import '../../core/clock.dart';
 import '../../data/auth_state.dart';
+import '../../data/auth_state.dart' show accountDeletionEnabledProvider;
 import '../../data/drive_backup.dart';
+import '../../data/gold_ohlc.dart';
 import '../../data/sync_providers.dart';
 import '../../data/pricing_service.dart';
 import '../../pricing/models.dart';
@@ -54,31 +56,90 @@ class AdminStatusScreen extends ConsumerWidget {
             Text(v, style: TextStyle(color: color ?? p.text, fontSize: MizanType.s14)),
           ]),
         );
-    final children = <Widget>[
+    final ohlc = ref.watch(goldOhlcProvider);
+    final hasSource = ref.watch(goldOhlcSourceProvider) != null;
+    Widget card(String title, IconData icon, List<Widget> kids) => Container(
+          margin: const EdgeInsets.only(bottom: MizanSpacing.x3),
+          padding: const EdgeInsets.all(MizanSpacing.x4),
+          decoration: BoxDecoration(
+            color: p.surface,
+            borderRadius: BorderRadius.circular(MizanRadii.md),
+            border: Border.all(color: p.hairline),
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Icon(icon, color: p.gold, size: 18),
+              const SizedBox(width: MizanSpacing.x2),
+              Expanded(child: Text(title, style: TextStyle(color: p.gold, fontSize: MizanType.s16))),
+            ]),
+            const SizedBox(height: MizanSpacing.x2),
+            ...kids,
+          ]),
+        );
+    Widget flag(String name, bool on) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: MizanSpacing.x1),
+          child: Row(children: [
+            Expanded(child: Text(name, style: TextStyle(color: p.text, fontSize: MizanType.s14))),
+            Text(on ? 'شغّال' : 'مقفول', style: TextStyle(color: on ? p.up : p.faint, fontSize: MizanType.s14)),
+          ]),
+        );
+    final srcCards = <Widget>[
       Text('حالة المصادر', style: TextStyle(color: p.gold, fontSize: MizanType.s16)),
       ...board.when(
         data: (b) => [
           row('المصدر', _src(b.stamp)),
           row('آخر لقطة', _age(b.capturedAt, now)),
+          row('الأصول الحديثة', '${b.quotes.values.where((q) => q.stale == StaleLevel.fresh).length} من ${b.quotes.length}'),
           for (final e in b.quotes.entries)
-            row(kAssets.where((a) => a.code == e.key).map((a) => a.nameAr).firstOrNull ?? e.key, '${_level(e.value.stale)} · ${_age(e.value.capturedAt, now)}',
-                color: e.value.stale == StaleLevel.fresh ? null : p.down),
+            if (e.value.stale != StaleLevel.fresh)
+              row(kAssets.where((a) => a.code == e.key).map((a) => a.nameAr).firstOrNull ?? e.key,
+                  '${_level(e.value.stale)} · ${_age(e.value.capturedAt, now)}',
+                  color: p.down),
         ],
         loading: () => [row('الأسعار', 'بيتحمّل...')],
         error: (_, _) => [row('الأسعار', 'آخر جلب فشل', color: p.down)],
       ),
-      const SizedBox(height: MizanSpacing.x4),
-      Text('الحساب والمزامنة', style: TextStyle(color: p.gold, fontSize: MizanType.s16)),
+    ];
+    final syncCards = <Widget>[
       row('الدخول', auth.isGuest ? 'ضيف' : 'داخل'),
       row('المزامنة', switch (sync.phase) {
         SyncPhase.running => 'شغالة',
         SyncPhase.failed => 'آخر محاولة فشلت',
         _ => sync.lastOkAt == null ? 'لسه ماتزامنش' : 'آخر نجاح قبل ${_age(sync.lastOkAt!, now)}',
       }),
-      const SizedBox(height: MizanSpacing.x4),
-      Text('النسخ الاحتياطي', style: TextStyle(color: p.gold, fontSize: MizanType.s16)),
+    ];
+    final backupCards = <Widget>[
       row('نسخ Drive', kDriveBackupEnabled ? 'مفعّل' : 'مقفول في البناء ده'),
-      const SizedBox(height: MizanSpacing.x4),
+    ];
+    final children = <Widget>[
+      card('الشموع اليومية (عالمي × دولار/أونصة)', Icons.candlestick_chart_outlined, [
+        if (!hasSource)
+          row('المصدر', 'غير موصّل في البناء ده')
+        else
+          ...ohlc.when(
+            data: (d) => d.isEmpty
+                ? [row('الحالة', 'مفيش أيام مسجلة')]
+                : [
+                    row('عدد الأيام المسجلة', '${d.length}'),
+                    row('آخر يوم (UTC)', d.last.day.toIso8601String().substring(0, 10)),
+                  ],
+            loading: () => [row('الحالة', 'بيتحمّل...')],
+            error: (_, _) => [row('الحالة', 'القراءة فشلت', color: p.down)],
+          ),
+      ]),
+      card('حالة المصادر', Icons.show_chart, srcCards.skip(1).toList()),
+      card('الحساب والمزامنة', Icons.sync, syncCards),
+      card('لوحة المفاتيح (قراءة فقط)', Icons.toggle_on_outlined, [
+        flag('نسخ Drive', kDriveBackupEnabled),
+        flag('حذف الحساب', ref.watch(accountDeletionEnabledProvider)),
+        flag('لوحة المالك', ref.watch(adminAccessProvider)),
+        flag('الشموع اليومية', hasSource),
+      ]),
+      card('النسخ الاحتياطي', Icons.cloud_outlined, backupCards),
+      card('تحكم حساس (مقفول)', Icons.lock_outline, [
+        Text('تعديل الأسعار العام وصلاحيات المشرفين وأي حذف: مش شغّالة في البناء ده. محتاجة دور مشرف من الخادم وتأكيد صريح منك قبل التفعيل.',
+            style: TextStyle(color: p.muted, fontSize: MizanType.s12)),
+      ]),
       Text('اللوحة دي بتعرض اللي التطبيق شافه فعلًا على الجهاز. مفيش سجلات سيرفر ولا تعديل أسعار عام هنا.',
           style: TextStyle(color: p.faint, fontSize: MizanType.s12)),
     ];
