@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/ui_lang.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show SupabaseClient;
 
@@ -44,22 +45,22 @@ class AdminStatusScreen extends ConsumerWidget {
 
   String _age(DateTime at, DateTime now) {
     final d = now.difference(at);
-    if (d.inMinutes < 1) return 'أقل من دقيقة';
-    if (d.inMinutes < 60) return '${d.inMinutes} دقيقة';
-    if (d.inHours < 48) return '${d.inHours} ساعة';
-    return '${d.inDays} يوم';
+    if (d.inMinutes < 1) return tr('أقل من دقيقة', 'Less than a minute');
+    if (d.inMinutes < 60) return tr('${d.inMinutes} دقيقة', '${d.inMinutes} min');
+    if (d.inHours < 48) return tr('${d.inHours} ساعة', '${d.inHours} h');
+    return tr('${d.inDays} يوم', '${d.inDays} d');
   }
 
   String _level(StaleLevel l) => switch (l) {
-        StaleLevel.fresh => 'حديث',
-        StaleLevel.stale => 'قديم نسبيًّا',
-        StaleLevel.outdated => 'قديم جدًّا',
+        StaleLevel.fresh => tr('حديث', 'Fresh'),
+        StaleLevel.stale => tr('قديم نسبيًّا', 'Somewhat old'),
+        StaleLevel.outdated => tr('قديم جدًّا', 'Very old'),
       };
 
   String _src(SourceStamp s) => switch (s) {
-        SourceStamp.global => 'عالمي × دولار',
-        SourceStamp.local => 'مغذٍّ محلي',
-        SourceStamp.demo => 'تجريبي (مش سوق حقيقي)',
+        SourceStamp.global => tr('عالمي × دولار', 'Global x dollar'),
+        SourceStamp.local => tr('مغذٍّ محلي', 'Local feed'),
+        SourceStamp.demo => tr('تجريبي (مش سوق حقيقي)', 'Demo (not a real market)'),
       };
 
   @override
@@ -100,74 +101,74 @@ class AdminStatusScreen extends ConsumerWidget {
           padding: const EdgeInsets.symmetric(vertical: MizanSpacing.x1),
           child: Row(children: [
             Expanded(child: Text(name, style: TextStyle(color: p.text, fontSize: MizanType.s14))),
-            Text(on ? 'شغّال' : 'مقفول', style: TextStyle(color: on ? p.up : p.faint, fontSize: MizanType.s14)),
+            Text(on ? tr('شغّال', 'On') : tr('مقفول', 'Off'), style: TextStyle(color: on ? p.up : p.faint, fontSize: MizanType.s14)),
           ]),
         );
     final srcCards = <Widget>[
-      Text('حالة المصادر', style: TextStyle(color: p.gold, fontSize: MizanType.s16)),
+      Text(tr('حالة المصادر', 'Source status'), style: TextStyle(color: p.gold, fontSize: MizanType.s16)),
       ...board.when(
         data: (b) => [
-          row('المصدر', _src(b.stamp)),
-          row('آخر لقطة', _age(b.capturedAt, now)),
-          row('الأصول الحديثة', '${b.quotes.values.where((q) => q.stale == StaleLevel.fresh).length} من ${b.quotes.length}'),
+          row(tr('المصدر', 'Source'), _src(b.stamp)),
+          row(tr('آخر لقطة', 'Last snapshot'), _age(b.capturedAt, now)),
+          row(tr('الأصول الحديثة', 'Fresh assets'), tr('${b.quotes.values.where((q) => q.stale == StaleLevel.fresh).length} من ${b.quotes.length}', '${b.quotes.values.where((q) => q.stale == StaleLevel.fresh).length} of ${b.quotes.length}')),
           for (final e in b.quotes.entries)
             if (e.value.stale != StaleLevel.fresh)
               row(kAssets.where((a) => a.code == e.key).map((a) => a.label).firstOrNull ?? e.key,
                   '${_level(e.value.stale)} · ${_age(e.value.capturedAt, now)}',
                   color: p.down),
         ],
-        loading: () => [row('الأسعار', 'بيتحمّل...')],
-        error: (_, _) => [row('الأسعار', 'آخر جلب فشل', color: p.down)],
+        loading: () => [row(tr('الأسعار', 'Prices'), tr('بيتحمّل...', 'Loading...'))],
+        error: (_, _) => [row(tr('الأسعار', 'Prices'), tr('آخر جلب فشل', 'Last fetch failed'), color: p.down)],
       ),
     ];
     final conflicts = ref.watch(conflictsProvider);
     final syncCards = <Widget>[
-      row('الدخول', auth.isGuest ? 'ضيف' : 'داخل'),
-      row('المزامنة', switch (sync.phase) {
-        SyncPhase.running => 'شغالة',
-        SyncPhase.failed => 'آخر محاولة فشلت',
-        _ => sync.lastOkAt == null ? 'لسه ماتزامنش' : 'آخر نجاح قبل ${_age(sync.lastOkAt!, now)}',
+      row(tr('الدخول', 'Sign-in'), auth.isGuest ? tr('ضيف', 'Guest') : tr('داخل', 'Signed in')),
+      row(tr('المزامنة', 'Sync'), switch (sync.phase) {
+        SyncPhase.running => tr('شغالة', 'Running'),
+        SyncPhase.failed => tr('آخر محاولة فشلت', 'Last attempt failed'),
+        _ => sync.lastOkAt == null ? tr('لسه ماتزامنش', 'Not synced yet') : tr('آخر نجاح قبل ${_age(sync.lastOkAt!, now)}', 'Last success ${_age(sync.lastOkAt!, now)} ago'),
       }),
-      row('تعارضات محفوظة للمراجعة', conflicts.when(data: (l) => '${l.length}', loading: () => 'بيتحمّل...', error: (_, _) => 'القراءة فشلت'),
+      row(tr('تعارضات محفوظة للمراجعة', 'Conflicts saved for review'), conflicts.when(data: (l) => '${l.length}', loading: () => tr('بيتحمّل...', 'Loading...'), error: (_, _) => tr('القراءة فشلت', 'Read failed')),
           color: conflicts.hasError ? p.down : null),
     ];
     final backupCards = <Widget>[
-      row('نسخ Drive', kDriveBackupEnabled ? 'مفعّل' : 'مقفول في البناء ده'),
+      row(tr('نسخ Drive', 'Drive backups'), kDriveBackupEnabled ? tr('مفعّل', 'Enabled') : tr('مقفول في البناء ده', 'Off in this build')),
     ];
     final children = <Widget>[
-      card('الشموع اليومية (عالمي × دولار/أونصة)', Icons.candlestick_chart_outlined, [
+      card(tr('الشموع اليومية (عالمي × دولار/أونصة)', 'Daily candles (global x dollar/ounce)'), Icons.candlestick_chart_outlined, [
         if (!hasSource)
-          row('المصدر', 'غير موصّل في البناء ده')
+          row(tr('المصدر', 'Source'), tr('غير موصّل في البناء ده', 'Not connected in this build'))
         else
           ...ohlc.when(
             data: (d) => d.isEmpty
-                ? [row('الحالة', 'مفيش أيام مسجلة')]
+                ? [row(tr('الحالة', 'Status'), tr('مفيش أيام مسجلة', 'No recorded days'))]
                 : [
-                    row('عدد الأيام المسجلة', '${d.length}'),
-                    row('آخر يوم (UTC)', d.last.day.toIso8601String().substring(0, 10)),
+                    row(tr('عدد الأيام المسجلة', 'Recorded days'), '${d.length}'),
+                    row(tr('آخر يوم (UTC)', 'Last day (UTC)'), d.last.day.toIso8601String().substring(0, 10)),
                   ],
-            loading: () => [row('الحالة', 'بيتحمّل...')],
-            error: (_, _) => [row('الحالة', 'القراءة فشلت', color: p.down)],
+            loading: () => [row(tr('الحالة', 'Status'), tr('بيتحمّل...', 'Loading...'))],
+            error: (_, _) => [row(tr('الحالة', 'Status'), tr('القراءة فشلت', 'Read failed'), color: p.down)],
           ),
       ]),
-      card('حالة المصادر', Icons.show_chart, srcCards.skip(1).toList()),
-      card('الحساب والمزامنة', Icons.sync, syncCards),
-      card('لوحة المفاتيح (قراءة فقط)', Icons.toggle_on_outlined, [
-        flag('نسخ Drive', kDriveBackupEnabled),
-        flag('حذف الحساب', ref.watch(accountDeletionEnabledProvider)),
-        flag('لوحة المالك', ref.watch(adminAccessProvider)),
-        flag('الشموع اليومية', hasSource),
+      card(tr('حالة المصادر', 'Source status'), Icons.show_chart, srcCards.skip(1).toList()),
+      card(tr('الحساب والمزامنة', 'Account and sync'), Icons.sync, syncCards),
+      card(tr('لوحة المفاتيح (قراءة فقط)', 'Switches (read only)'), Icons.toggle_on_outlined, [
+        flag(tr('نسخ Drive', 'Drive backups'), kDriveBackupEnabled),
+        flag(tr('حذف الحساب', 'Account deletion'), ref.watch(accountDeletionEnabledProvider)),
+        flag(tr('لوحة المالك', 'Owner panel'), ref.watch(adminAccessProvider)),
+        flag(tr('الشموع اليومية', 'Daily candles'), hasSource),
       ]),
-      card('النسخ الاحتياطي', Icons.cloud_outlined, backupCards),
-      card('تحكم حساس (مقفول)', Icons.lock_outline, [
-        Text('تعديل الأسعار العام وصلاحيات المشرفين وأي حذف: مش شغّالة في البناء ده. محتاجة دور مشرف من الخادم وتأكيد صريح منك قبل التفعيل.',
+      card(tr('النسخ الاحتياطي', 'Backup'), Icons.cloud_outlined, backupCards),
+      card(tr('تحكم حساس (مقفول)', 'Sensitive controls (locked)'), Icons.lock_outline, [
+        Text(tr('تعديل الأسعار العام وصلاحيات المشرفين وأي حذف: مش شغّالة في البناء ده. محتاجة دور مشرف من الخادم وتأكيد صريح منك قبل التفعيل.', 'Global price edits, admin permissions and any deletion are not active in this build. They need an admin role from the server and your explicit confirmation before activation.'),
             style: TextStyle(color: p.muted, fontSize: MizanType.s12)),
       ]),
-      Text('اللوحة دي بتعرض اللي التطبيق شافه فعلًا على الجهاز. مفيش سجلات سيرفر ولا تعديل أسعار عام هنا.',
+      Text(tr('اللوحة دي بتعرض اللي التطبيق شافه فعلًا على الجهاز. مفيش سجلات سيرفر ولا تعديل أسعار عام هنا.', 'This panel shows what the app actually saw on the device. There are no server logs and no global price editing here.'),
           style: TextStyle(color: p.faint, fontSize: MizanType.s12)),
     ];
     return Scaffold(
-      appBar: AppBar(title: const Text('لوحة المالك')),
+      appBar: AppBar(title: Text(tr('لوحة المالك', 'Owner panel'))),
       body: ListView(padding: const EdgeInsets.all(MizanSpacing.x4), children: children),
     );
   }
