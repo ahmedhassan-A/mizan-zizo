@@ -13,6 +13,15 @@ import 'pricing_service.dart';
 final alertsDbProvider = FutureProvider<AlertsDb>(
     (ref) => AlertsDb.open(ownerId: ref.watch(currentOwnerProvider)));
 
+/// سقف التنبيهات لكل مستخدم. نفس رقم الخادم (trigger alerts_cap، 200): تنبيه 201 محليًا كان سيسمم المزامنة الذرية.
+const int kMaxAlertRules = 200;
+
+class AlertLimitReached implements Exception {
+  const AlertLimitReached();
+  @override
+  String toString() => 'alert limit reached ($kMaxAlertRules)';
+}
+
 class AlertRulesController extends AsyncNotifier<List<AlertRule>> {
   @override
   Future<List<AlertRule>> build() async {
@@ -30,6 +39,7 @@ class AlertRulesController extends AsyncNotifier<List<AlertRule>> {
     final db = await ref.read(alertsDbProvider.future);
     final dup = db.findDuplicate(rule);
     if (dup != null) return dup;
+    if (db.loadRules().length >= kMaxAlertRules) throw const AlertLimitReached();
     db.upsertRule(rule);
     await _refresh();
     return null;
@@ -75,6 +85,7 @@ class AlertRulesController extends AsyncNotifier<List<AlertRule>> {
 
   Future<void> restore(AlertRule rule) async {
     final db = await ref.read(alertsDbProvider.future);
+    if (db.loadRules().every((r) => r.id != rule.id) && db.loadRules().length >= kMaxAlertRules) throw const AlertLimitReached();
     db.upsertRule(rule);
     await _refresh();
   }

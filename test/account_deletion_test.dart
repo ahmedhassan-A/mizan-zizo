@@ -14,6 +14,7 @@ class _Gw implements AuthGateway, AccountDeleter {
   bool failDelete = false;
   int deleteCalls = 0;
   int signInCalls = 0;
+  int signOutCalls = 0;
   @override
   AuthIdentity? get current => _cur;
   @override
@@ -27,7 +28,10 @@ class _Gw implements AuthGateway, AccountDeleter {
   @override
   Future<SignUpOutcome> signUp(String e, String p) async => throw UnimplementedError();
   @override
-  Future<void> signOut() async {}
+  Future<void> signOut() async {
+    signOutCalls++;
+    _cur = null;
+  }
   @override
   Future<void> sendPasswordReset(String email) async {}
   @override
@@ -153,9 +157,12 @@ void main() {
       if (fail) {
         expect(err, isNotNull);
         expect(hooks, isEmpty, reason: 'فشل الحذف: لا تنظيف');
+        expect(gw.signOutCalls, 0, reason: 'فشل الحذف: الجلسة باقية');
       } else {
         expect(err, isNull);
         expect(hooks, ['hook']);
+        expect(gw.signOutCalls, 1, reason: 'نجاح الحذف: مسح الجلسة المحلية صراحة');
+        expect(c.read(authProvider).status, AuthStatus.guest);
       }
     }
   });

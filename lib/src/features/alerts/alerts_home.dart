@@ -597,6 +597,11 @@ class _AddAlertSheetState extends ConsumerState<_AddAlertSheet> {
         return;
       }
       Navigator.of(context).pop();
+    } on AlertLimitReached {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('وصلت للحد الأقصى ٢٠٠ تنبيه. امسح تنبيهات قديمة قبل ما تضيف جديد')));
+      }
     } catch (_) {
       // لا نجاح معروض ولا إغلاق: المدخلات باقية والزر يعود (الكتابة المحلية فشلت).
       if (mounted) setState(() => _failed = true);

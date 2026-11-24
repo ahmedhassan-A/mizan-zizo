@@ -15,3 +15,6 @@ revoke execute on function public.forbid_owner_change() from public, anon, authe
 revoke execute on function public.forbid_snapshot_update() from public, anon, authenticated;
 revoke execute on function public.forbid_sales_update() from public, anon, authenticated;
 revoke execute on function public.cap_alerts_per_user() from public, anon, authenticated;
+-- Future tables: stop Supabase default privileges from re-adding TRUNCATE/REFERENCES/TRIGGER for API roles.
+-- Applies to objects later created by the role running this migration (postgres in the SQL editor). New migrations must still grant only what they need.
+alter default privileges in schema public revoke truncate, references, trigger on tables from anon, authenticated;

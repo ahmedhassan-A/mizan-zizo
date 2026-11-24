@@ -87,6 +87,10 @@ class AuthController extends Notifier<AuthState> {
     // الحذف أولًا: لو فشل يبقى المستخدم داخلًا وكل شيء (علامة الإشعارات، صفوف الجهاز) كما هو. التنظيف بعد نجاح الحذف فقط.
     await d.deleteMyAccount();
     await _runSignOutHooks();
+    // الجلسة المحلية تُمسح صراحة بعد حذف الخادم (لا نعتمد على فشل التجديد لاحقًا). فشل الطلب هنا لا يمنع الخروج.
+    try {
+      await _g.signOut();
+    } catch (_) {}
     state = const AuthState();
   }
 
