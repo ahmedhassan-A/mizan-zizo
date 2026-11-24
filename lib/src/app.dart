@@ -15,6 +15,7 @@ import 'features/auth/lock_screen.dart';
 import 'features/compare/compare_screen.dart';
 import 'features/auth/login_screen.dart';
 import 'features/home/home_screen.dart';
+import 'features/intro/launch_intro.dart';
 import 'features/jewelry/jewelry_screen.dart';
 import 'features/auth/forgot_screen.dart';
 import 'features/widgets/offline_banner.dart';
@@ -41,6 +42,7 @@ class MizanApp extends ConsumerStatefulWidget {
 
 class _MizanAppState extends ConsumerState<MizanApp> with WidgetsBindingObserver {
   DateTime? _backgroundedAt;
+  bool _introShowing = true;
 
   @override
   void initState() {
@@ -114,6 +116,12 @@ class _MizanAppState extends ConsumerState<MizanApp> with WidgetsBindingObserver
                 // لا استعادة محلية ولا مسح بلا إعادة مصادقة موثقة (19.5) —
                 // شرح «نسيت الرقم» يظهر داخل شاشة القفل نفسها والقفل باقٍ.
                 child: LockScreen(),
+              ),
+            // افتتاحية الإطلاق: فوق كل شيء مرة واحدة عند الإقلاع البارد، لا تمنع
+            // جاهزية التطبيق تحتها، تُتخطى بلمسة، ولا تظهر لمن يقلّل الحركة.
+            if (_introShowing)
+              Positioned.fill(
+                child: LaunchIntro(onDone: () => setState(() => _introShowing = false)),
               ),
           ],
         ),
