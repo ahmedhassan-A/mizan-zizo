@@ -163,6 +163,24 @@ void main() {
     await go('/compare', 'en_compare');
     await go('/jewelry', 'en_jewelry');
     await go('/wallet', 'en_wallet');
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -3000));
+    await shot('en_wallet_bottom');
+    final sortBtn = find.text('By value');
+    if (sortBtn.evaluate().isNotEmpty) {
+      await tester.ensureVisible(sortBtn.first);
+      await tester.pumpAndSettle();
+      await tester.tap(sortBtn.first, warnIfMissed: false);
+      await tester.pumpAndSettle();
+      await shot('en_wallet_sort_by_value_tapped');
+    }
+    await go('/', 'en_home_again');
+    tester.state<ScaffoldState>(find.byType(Scaffold).first).openDrawer();
+    await tester.pumpAndSettle();
+    await tester.drag(find.descendant(of: find.byType(Drawer), matching: find.byType(Scrollable)).first, const Offset(0, -2000));
+    await shot('en_drawer_scrolled_bottom');
+    await tester.tap(find.text('Terms of use'));
+    await tester.pumpAndSettle();
+    await shot('en_drawer_terms_tapped');
     await go('/more', 'en_more_top2');
     final sc2 = find.byType(Scrollable);
     await tester.drag(sc2.first, const Offset(0, -2500));
