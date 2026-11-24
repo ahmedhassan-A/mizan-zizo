@@ -61,7 +61,7 @@ class _PricesScreenState extends ConsumerState<PricesScreen> {
             SegmentedButton<int>(
               segments: [
                 for (var i = 0; i < _segments.length; i++)
-                  ButtonSegment(value: i, label: Text([context.t.pricesSegGold, context.t.pricesSegSilver, context.t.pricesSegCurrencies][i])),
+                  ButtonSegment(value: i, label: FittedBox(fit: BoxFit.scaleDown, child: Text([context.t.pricesSegGold, context.t.pricesSegSilver, context.t.pricesSegCurrencies][i]))),
               ],
               selected: {_segment},
               onSelectionChanged: (s) => setState(() => _segment = s.first),

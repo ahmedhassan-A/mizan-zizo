@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/ui_lang.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:decimal/decimal.dart';
@@ -18,7 +19,7 @@ final priceSeriesProvider = FutureProvider.family<List<DatedPrice>, String>((ref
 enum HistoryRange { week, month, year, all }
 
 extension on HistoryRange {
-  String get label => switch (this) { HistoryRange.week => 'أسبوع', HistoryRange.month => 'شهر', HistoryRange.year => 'سنة', HistoryRange.all => 'الكل' };
+  String get label => switch (this) { HistoryRange.week => tr('أسبوع', 'Week'), HistoryRange.month => tr('شهر', 'Month'), HistoryRange.year => tr('سنة', 'Year'), HistoryRange.all => tr('الكل', 'All') };
   int? get days => switch (this) { HistoryRange.week => 7, HistoryRange.month => 30, HistoryRange.year => 365, HistoryRange.all => null };
 }
 
@@ -58,12 +59,12 @@ class _HistoryChartState extends ConsumerState<HistoryChart> {
     final p = context.palette;
     final format = ref.watch(formatProvider);
     if (!widget.supported) {
-      return Text('مفيش سجل أسعار محفوظ للأصل ده.', style: TextStyle(color: p.muted, fontSize: MizanType.s12));
+      return Text(tr('مفيش سجل أسعار محفوظ للأصل ده.', 'No saved price history for this asset.'), style: TextStyle(color: p.muted, fontSize: MizanType.s12));
     }
     final series = ref.watch(priceSeriesProvider(widget.code));
     return series.when(
       loading: () => const SkeletonBox(height: 120),
-      error: (_, _) => Text('مقدرناش نقرا سجل الأسعار المحفوظ.', style: TextStyle(color: p.muted, fontSize: MizanType.s12)),
+      error: (_, _) => Text(tr('مقدرناش نقرا سجل الأسعار المحفوظ.', 'Couldn\'t read the saved price history.'), style: TextStyle(color: p.muted, fontSize: MizanType.s12)),
       data: (all) {
         final pts = pointsInRange(all, _range, mizanNow());
         return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -81,8 +82,8 @@ class _HistoryChartState extends ConsumerState<HistoryChart> {
           if (pts.length < 2)
             Text(
               all.isEmpty
-                  ? 'السجل بيبدأ من أول تشغيل على الجهاز ده، ولسه مفيش أيام متسجلة.'
-                  : 'مفيش نقطتين متسجلين في المدى ده. المتسجل على الجهاز ${all.length} يوم بس.',
+                  ? tr('السجل بيبدأ من أول تشغيل على الجهاز ده، ولسه مفيش أيام متسجلة.', 'History starts from the first run on this device, and no days are recorded yet.')
+                  : tr('مفيش نقطتين متسجلين في المدى ده. المتسجل على الجهاز ${all.length} يوم بس.', 'Fewer than two points in this range. The device has only ${all.length} recorded day(s).'),
               style: TextStyle(color: p.muted, fontSize: MizanType.s14),
             )
           else
@@ -92,7 +93,7 @@ class _HistoryChartState extends ConsumerState<HistoryChart> {
             _PointsList(pts: pts, format: format),
           ],
           const SizedBox(height: MizanSpacing.x2),
-          Text('من لقطات يومية سجّلها الجهاز بنفسه، مش مصدر تاريخي. الأيام الناقصة بتفضل فاضية.',
+          Text(tr('من لقطات يومية سجّلها الجهاز بنفسه، مش مصدر تاريخي. الأيام الناقصة بتفضل فاضية.', 'From daily snapshots this device recorded itself, not a historical source. Missing days stay empty.'),
               style: TextStyle(color: p.faint, fontSize: MizanType.s12, height: 1.5)),
         ]);
       },
@@ -167,14 +168,14 @@ class _ChartWithAxes extends StatelessWidget {
       child: Directionality(
         textDirection: TextDirection.ltr,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Align(alignment: Alignment.centerLeft, child: _rtl(Text('${format.egpExact(hi)} للجرام', style: small))),
+          Align(alignment: Alignment.centerLeft, child: _rtl(Text('${format.egpExact(hi)} ${tr('للجرام', '/g')}', style: small))),
           const SizedBox(height: 4),
           SizedBox(
             height: 140,
             child: CustomPaint(painter: _SeriesPainter(pts, p.gold, p.hairline, p.muted)),
           ),
           const SizedBox(height: 4),
-          Align(alignment: Alignment.centerLeft, child: _rtl(Text('${format.egpExact(lo)} للجرام', style: small))),
+          Align(alignment: Alignment.centerLeft, child: _rtl(Text('${format.egpExact(lo)} ${tr('للجرام', '/g')}', style: small))),
           const SizedBox(height: 2),
           Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
             Text(format.dateLabel(pts.first.date), style: small),
@@ -197,19 +198,19 @@ class _PointsList extends StatelessWidget {
     final p = context.palette;
     final shown = pts.reversed.take(14).toList();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text('الأيام المتسجلة (سعر الجرام)', style: TextStyle(color: p.text, fontSize: MizanType.s14, fontWeight: FontWeight.w600)),
+      Text(tr('الأيام المتسجلة (سعر الجرام)', 'Recorded days (price per gram)'), style: TextStyle(color: p.text, fontSize: MizanType.s14, fontWeight: FontWeight.w600)),
       for (var i = 0; i < shown.length; i++)
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 3),
           child: Row(children: [
             Text(format.dateLabel(shown[i].date), style: TextStyle(color: p.muted, fontSize: MizanType.s14)),
             const Spacer(),
-            Text('${format.egpExact(shown[i].priceEgpPerGram)} للجرام',
+            Text('${format.egpExact(shown[i].priceEgpPerGram)} ${tr('للجرام', '/g')}',
                 style: TextStyle(color: p.text, fontSize: MizanType.s14)),
           ]),
         ),
       if (pts.length > shown.length)
-        Text('والأقدم (${format.number(Decimal.fromInt(pts.length - shown.length))} يوم) مش معروض هنا.',
+        Text(tr('والأقدم (${format.number(Decimal.fromInt(pts.length - shown.length))} يوم) مش معروض هنا.', 'Older (${format.number(Decimal.fromInt(pts.length - shown.length))} days) not shown here.'),
             style: TextStyle(color: p.faint, fontSize: MizanType.s12)),
     ]);
   }

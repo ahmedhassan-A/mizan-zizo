@@ -1,4 +1,5 @@
 import 'package:decimal/decimal.dart';
+import '../../core/ui_lang.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -48,7 +49,7 @@ class WalletHome extends ConsumerWidget {
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Padding(
                 padding: const EdgeInsets.all(MizanSpacing.x4),
-                child: Text('مقدرناش نحمّل المحفظة أو الأسعار دلوقتي.',
+                child: Text(tr('مقدرناش نحمّل المحفظة أو الأسعار دلوقتي.', 'Couldn\'t load the wallet or prices right now.'),
                     textAlign: TextAlign.center, style: TextStyle(color: context.palette.muted)),
               ),
               TextButton(
@@ -56,7 +57,7 @@ class WalletHome extends ConsumerWidget {
                 ref.invalidate(bagsProvider);
                 ref.invalidate(priceBoardProvider);
               },
-              child: const Text('حاول تاني'),
+              child: Text(tr('حاول تاني', 'Try again')),
             ),
             ]),
           ),
@@ -126,14 +127,14 @@ class _WalletBodyState extends ConsumerState<_WalletBody> {
           const SizedBox(height: 104),
           Icon(Icons.account_balance_wallet_outlined, size: 56, color: p.faint),
           const SizedBox(height: 12),
-          Center(child: Text('محفظتك فاضية لسه', style: TextStyle(color: p.text, fontSize: MizanType.s16))),
+          Center(child: Text(tr('محفظتك فاضية لسه', 'Your wallet is empty'), style: TextStyle(color: p.text, fontSize: MizanType.s16))),
           const SizedBox(height: 16),
           Center(
             child: FilledButton.icon(
               style: FilledButton.styleFrom(backgroundColor: p.gold, foregroundColor: p.onGold),
               onPressed: () => showAddBagSheet(context),
               icon: const Icon(Icons.add, size: 20),
-              label: const Text('أضف أول قطعة'),
+              label: Text(tr('أضف أول قطعة', 'Add your first piece')),
             ),
           ),
         ],
@@ -214,7 +215,7 @@ class _WalletBodyState extends ConsumerState<_WalletBody> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Flexible(
-                          child: Text('قيمة محفظتك لو بعت كسر',
+                          child: Text(tr('قيمة محفظتك لو بعت كسر', 'Wallet value if you sell as scrap'),
                               style: TextStyle(color: p.muted, fontSize: MizanType.s14)),
                         ),
                         const SizedBox(width: 8),
@@ -256,7 +257,7 @@ class _WalletBodyState extends ConsumerState<_WalletBody> {
                 final cost = Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('التكلفة الكلية', style: TextStyle(color: p.muted, fontSize: MizanType.s12)),
+                        Text(tr('التكلفة الكلية', 'Total cost'), style: TextStyle(color: p.muted, fontSize: MizanType.s12)),
                         FittedBox(
                           fit: BoxFit.scaleDown,
                           child: Text(format.egp(totalCost),
@@ -268,7 +269,7 @@ class _WalletBodyState extends ConsumerState<_WalletBody> {
                 final profit = Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('الربح/الخسارة', style: TextStyle(color: p.muted, fontSize: MizanType.s12)),
+                        Text(tr('الربح/الخسارة', 'Profit / loss'), style: TextStyle(color: p.muted, fontSize: MizanType.s12)),
                         FittedBox(
                           fit: BoxFit.scaleDown,
                           child: Text(
@@ -296,8 +297,8 @@ class _WalletBodyState extends ConsumerState<_WalletBody> {
             Padding(
               padding: const EdgeInsets.only(top: MizanSpacing.x2, right: MizanSpacing.x2),
               child: Text(
-                'ربح محقق من مبيعات: ${realized >= Decimal.zero ? '+' : ''}${format.egp(realized)} — غير الربح الورقي فوق'
-                '${unresolvedN > 0 ? '. مش شامل $unresolvedN ${unresolvedN == 1 ? 'بيع' : 'مبيعات'} اتشالت من الدفتر لحد ما تتحسم.' : ''}',
+                tr('ربح محقق من مبيعات: ${realized >= Decimal.zero ? '+' : ''}${format.egp(realized)} — غير الربح الورقي فوق', 'Realised profit from sales: ${realized >= Decimal.zero ? '+' : ''}${format.egp(realized)}, separate from the paper profit above') +
+                '${unresolvedN > 0 ? tr('. مش شامل $unresolvedN ${unresolvedN == 1 ? 'بيع' : 'مبيعات'} اتشالت من الدفتر لحد ما تتحسم.', '. Excludes $unresolvedN ${unresolvedN == 1 ? 'sale' : 'sales'} removed from the ledger until resolved.') : ''}',
                 style: TextStyle(color: p.muted, fontSize: MizanType.s12),
               ),
             ),
@@ -308,17 +309,17 @@ class _WalletBodyState extends ConsumerState<_WalletBody> {
           const SizedBox(height: MizanSpacing.x2),
           Text(
             unpriced == 1
-                ? 'قطعة واحدة مش محسوبة لأن سعرها واقف'
-                : '$unpriced قطع مش محسوبة لأن أسعارها واقفة',
+                ? tr('قطعة واحدة مش محسوبة لأن سعرها واقف', 'One piece isn\'t counted because its price is stale')
+                : tr('$unpriced قطع مش محسوبة لأن أسعارها واقفة', '$unpriced pieces not counted because their prices are stale'),
             style: TextStyle(color: p.faint, fontSize: MizanType.s12),
           ),
         ],
         const SizedBox(height: MizanSpacing.x3),
         SegmentedButton<_Sort>(
-          segments: const [
-            ButtonSegment(value: _Sort.newest, label: FittedBox(fit: BoxFit.scaleDown, child: Text('بالأحدث'))),
-            ButtonSegment(value: _Sort.value, label: FittedBox(fit: BoxFit.scaleDown, child: Text('بالقيمة'))),
-            ButtonSegment(value: _Sort.weight, label: FittedBox(fit: BoxFit.scaleDown, child: Text('بالوزن'))),
+          segments: [
+            ButtonSegment(value: _Sort.newest, label: FittedBox(fit: BoxFit.scaleDown, child: Text(tr('بالأحدث', 'Newest')))),
+            ButtonSegment(value: _Sort.value, label: FittedBox(fit: BoxFit.scaleDown, child: Text(tr('بالقيمة', 'By value')))),
+            ButtonSegment(value: _Sort.weight, label: FittedBox(fit: BoxFit.scaleDown, child: Text(tr('بالوزن', 'By weight')))),
           ],
           selected: {_sort},
           onSelectionChanged: (s) => setState(() => _sort = s.first),
@@ -342,7 +343,7 @@ class _WalletBodyState extends ConsumerState<_WalletBody> {
             style: FilledButton.styleFrom(backgroundColor: p.gold, foregroundColor: p.onGold),
             onPressed: () => showAddBagSheet(context),
             icon: const Icon(Icons.add, size: 20),
-            label: const Text('أضف قطعة'),
+            label: Text(tr('أضف قطعة', 'Add a piece')),
           ),
         ),
         const SizedBox(height: MizanSpacing.x3),
@@ -384,12 +385,12 @@ class _HoldingRow extends ConsumerWidget {
             children: [
               Text(asset?.label ?? bag.assetCode, style: TextStyle(color: p.text, fontSize: MizanType.s14)),
               Text(
-                '${format.number(bag.weightGrams, decimals: 2)} جم · اشتريتها بـ ${format.egp(bag.paidEgpPerGram)} للجرام',
+                tr('${format.number(bag.weightGrams, decimals: 2)} جم · اشتريتها بـ ${format.egp(bag.paidEgpPerGram)} للجرام', '${format.number(bag.weightGrams, decimals: 2)} g · bought at ${format.egp(bag.paidEgpPerGram)} per gram'),
                 style: TextStyle(color: p.faint, fontSize: MizanType.s12),
               ),
               if (pnl != null)
                 Text(
-                  'ربح/خسارة تقديرية: ${pnl >= Decimal.zero ? '+' : ''}${format.egp(pnl)}',
+                  tr('ربح/خسارة تقديرية: ${pnl >= Decimal.zero ? '+' : ''}${format.egp(pnl)}', 'Estimated profit/loss: ${pnl >= Decimal.zero ? '+' : ''}${format.egp(pnl)}'),
                   style: TextStyle(color: pnl >= Decimal.zero ? p.up : p.down, fontSize: MizanType.s12),
                 ),
             ],
@@ -446,16 +447,16 @@ class _HoldingRow extends ConsumerWidget {
               Text(asset?.label ?? bag.assetCode,
                   style: TextStyle(color: p.text, fontSize: 18, fontWeight: FontWeight.w600)),
               const SizedBox(height: MizanSpacing.x3),
-              _detailRow(p, 'الوزن', '${format.number(bag.weightGrams, decimals: 2)} جم'),
-              _detailRow(p, 'سعر شراء الجرام', format.egp(bag.paidEgpPerGram)),
-              if (bag.makingPaidEgp > Decimal.zero) _detailRow(p, 'المصنعية المدفوعة', format.egp(bag.makingPaidEgp)),
-              _detailRow(p, 'الخالص', '${format.number(bag.pureGrams, decimals: 2)} جم'),
-              _detailRow(p, 'التكلفة', format.egp(cost)),
-              _detailRow(p, 'القيمة التقديرية دلوقتي', est == null ? '—' : format.egp(est)),
+              _detailRow(p, tr('الوزن', 'Weight'), '${format.number(bag.weightGrams, decimals: 2)} ${tr('جم', 'g')}'),
+              _detailRow(p, tr('سعر شراء الجرام', 'Buy price per gram'), format.egp(bag.paidEgpPerGram)),
+              if (bag.makingPaidEgp > Decimal.zero) _detailRow(p, tr('المصنعية المدفوعة', 'Making charge paid'), format.egp(bag.makingPaidEgp)),
+              _detailRow(p, tr('الخالص', 'Pure weight'), '${format.number(bag.pureGrams, decimals: 2)} ${tr('جم', 'g')}'),
+              _detailRow(p, tr('التكلفة', 'Cost'), format.egp(cost)),
+              _detailRow(p, tr('القيمة التقديرية دلوقتي', 'Estimated value now'), est == null ? '—' : format.egp(est)),
               if (pnl != null)
-                _detailRow(p, 'الربح/الخسارة', '${pnl >= Decimal.zero ? '+' : ''}${format.egp(pnl)}',
+                _detailRow(p, tr('الربح/الخسارة', 'Profit / loss'), '${pnl >= Decimal.zero ? '+' : ''}${format.egp(pnl)}',
                     color: pnl >= Decimal.zero ? p.up : p.down),
-              if (bag.note.isNotEmpty) _detailRow(p, 'ملاحظة', bag.note),
+              if (bag.note.isNotEmpty) _detailRow(p, tr('ملاحظة', 'Note'), bag.note),
               const SizedBox(height: MizanSpacing.x3),
               FilledButton.icon(
                 style: FilledButton.styleFrom(backgroundColor: p.gold, foregroundColor: p.onGold),
@@ -464,7 +465,7 @@ class _HoldingRow extends ConsumerWidget {
                   showAddBagSheet(context, existing: bag);
                 },
                 icon: const Icon(Icons.edit_outlined, size: 18),
-                label: const Text('عدّل'),
+                label: Text(tr('عدّل', 'Edit')),
               ),
             ],
           ),
@@ -495,7 +496,7 @@ class _HoldingRow extends ConsumerWidget {
           children: [
             ListTile(
               leading: Icon(Icons.edit_outlined, color: p.gold),
-              title: const Text('عدّل'),
+              title: Text(tr('عدّل', 'Edit')),
               onTap: () {
                 Navigator.of(ctx).pop();
                 showAddBagSheet(context, existing: bag);
@@ -503,7 +504,7 @@ class _HoldingRow extends ConsumerWidget {
             ),
             ListTile(
               leading: Icon(Icons.sell_outlined, color: p.gold),
-              title: const Text('سجّل بيع'),
+              title: Text(tr('سجّل بيع', 'Record a sale')),
               onTap: () {
                 Navigator.of(ctx).pop();
                 showSaleSheet(context, bag);
@@ -511,7 +512,7 @@ class _HoldingRow extends ConsumerWidget {
             ),
             ListTile(
               leading: Icon(Icons.delete_outline, color: p.down),
-              title: const Text('امسح'),
+              title: Text(tr('امسح', 'Delete')),
               onTap: () {
                 Navigator.of(ctx).pop();
                 _confirmDelete(context, ref);
@@ -527,10 +528,10 @@ class _HoldingRow extends ConsumerWidget {
     final sure = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('متأكد تمسح القطعة دي؟'),
+        title: Text(tr('متأكد تمسح القطعة دي؟', 'Delete this piece?')),
         actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('لأ')),
-          FilledButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('امسح')),
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: Text(tr('لأ', 'No'))),
+          FilledButton(onPressed: () => Navigator.of(ctx).pop(true), child: Text(tr('امسح', 'Delete'))),
         ],
       ),
     );
@@ -542,7 +543,7 @@ class _HoldingRow extends ConsumerWidget {
       removed = await notifier.remove(bag.id);
     } catch (_) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('مقدرناش نمسح، حاول تاني')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('مقدرناش نمسح، حاول تاني', 'Couldn\'t delete, try again'))));
       }
       return;
     }
@@ -551,9 +552,9 @@ class _HoldingRow extends ConsumerWidget {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         duration: const Duration(seconds: 6),
-        content: const Text('اتمسحت'),
+        content: Text(tr('اتمسحت', 'Deleted')),
         action: SnackBarAction(
-          label: 'تراجع',
+          label: tr('تراجع', 'Undo'),
           onPressed: () => notifier.restore(restoreBag),
         ),
       ),
@@ -621,44 +622,44 @@ class _AddBagSheetState extends ConsumerState<_AddBagSheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(widget.existing == null ? 'أضف قطعة' : 'عدّل القطعة',
+              Text(widget.existing == null ? tr('أضف قطعة', 'Add a piece') : tr('عدّل القطعة', 'Edit piece'),
                   style: TextStyle(color: p.text, fontSize: 18, fontWeight: FontWeight.w600)),
               const SizedBox(height: MizanSpacing.x3),
               DropdownButtonFormField<String>(
                 initialValue: _asset,
-                decoration: const InputDecoration(labelText: 'نوع القطعة'),
+                decoration: InputDecoration(labelText: tr('نوع القطعة', 'Piece type')),
                 items: [
                   for (final a in walletAssets) DropdownMenuItem(value: a.code, child: Text(a.label)),
                 ],
                 onChanged: (v) => setState(() => _asset = v ?? _asset),
-                validator: (v) => v == null ? 'اختار نوع القطعة' : null,
+                validator: (v) => v == null ? tr('اختار نوع القطعة', 'Choose the piece type') : null,
               ),
               const SizedBox(height: MizanSpacing.x2),
               TextFormField(
                 controller: _weight,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                decoration: const InputDecoration(labelText: 'الوزن بالجرام'),
+                decoration: InputDecoration(labelText: tr('الوزن بالجرام', 'Weight in grams')),
                 validator: (v) =>
                     parseGreaterThanZero(v ?? '', max: Decimal.fromInt(100000), maxScale: 6) == null
-                        ? 'الوزن لازم يكون أكبر من صفر'
+                        ? tr('الوزن لازم يكون أكبر من صفر', 'Weight must be greater than zero')
                         : null,
               ),
               const SizedBox(height: MizanSpacing.x2),
               TextFormField(
                 controller: _paid,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                decoration: const InputDecoration(labelText: 'سعر الجرام عند الشراء'),
-                validator: (v) => parseGreaterThanZero(v ?? '', maxScale: 6) == null ? 'سعر الشراء مش مظبوط' : null,
+                decoration: InputDecoration(labelText: tr('سعر الجرام عند الشراء', 'Price per gram at purchase')),
+                validator: (v) => parseGreaterThanZero(v ?? '', maxScale: 6) == null ? tr('سعر الشراء مش مظبوط', 'Invalid purchase price') : null,
               ),
               const SizedBox(height: MizanSpacing.x2),
               TextFormField(
                 controller: _making,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                decoration: const InputDecoration(labelText: 'المصنعية المدفوعة (اختياري)'),
+                decoration: InputDecoration(labelText: tr('المصنعية المدفوعة (اختياري)', 'Making charge paid (optional)')),
                 validator: (v) {
                   final s = (v ?? '').trim();
                   if (s.isEmpty) return null;
-                  return parsePositiveDecimal(s, maxScale: 6) == null && s != '0' ? 'المصنعية مش مظبوطة' : null;
+                  return parsePositiveDecimal(s, maxScale: 6) == null && s != '0' ? tr('المصنعية مش مظبوطة', 'Invalid making charge') : null;
                 },
               ),
               const SizedBox(height: MizanSpacing.x2),
@@ -666,7 +667,7 @@ class _AddBagSheetState extends ConsumerState<_AddBagSheet> {
                 onTap: _pickDate,
                 borderRadius: BorderRadius.circular(MizanRadii.md),
                 child: InputDecorator(
-                  decoration: const InputDecoration(labelText: 'تاريخ الشراء'),
+                  decoration: InputDecoration(labelText: tr('تاريخ الشراء', 'Purchase date')),
                   child: Text(
                     '${_boughtAt.year}/${_boughtAt.month.toString().padLeft(2, '0')}/${_boughtAt.day.toString().padLeft(2, '0')}',
                     style: TextStyle(color: p.text),
@@ -677,7 +678,7 @@ class _AddBagSheetState extends ConsumerState<_AddBagSheet> {
               TextFormField(
                 controller: _note,
                 maxLength: 140,
-                decoration: const InputDecoration(labelText: 'ملاحظة (اختياري)'),
+                decoration: InputDecoration(labelText: tr('ملاحظة (اختياري)', 'Note (optional)')),
               ),
               const SizedBox(height: MizanSpacing.x3),
               SaveErrorNote(_failed),
@@ -688,7 +689,7 @@ class _AddBagSheetState extends ConsumerState<_AddBagSheet> {
                   minimumSize: const Size(0, 44),
                 ),
                 onPressed: _saving ? null : _save,
-                child: Text(_saving ? 'بيتم الحفظ...' : 'احفظ'),
+                child: Text(_saving ? tr('بيتم الحفظ...', 'Saving...') : tr('احفظ', 'Save')),
               ),
             ],
           ),
@@ -746,12 +747,12 @@ class WalletDonut extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     if (shares.length == 1) {
-      return Text('كل محفظتك في ${shares.single.$1}', style: TextStyle(color: p.muted, fontSize: MizanType.s14));
+      return Text(tr('كل محفظتك في ${shares.single.$1}', 'All your wallet is in ${shares.single.$1}'), style: TextStyle(color: p.muted, fontSize: MizanType.s14));
     }
     return Column(
       children: [
         Semantics(
-          label: 'توزيع المحفظة: ${shares.map((s) => '${s.$1} ${format.number(s.$2 * Decimal.fromInt(100), decimals: 1)} بالمية').join('، ')}',
+          label: tr('توزيع المحفظة: ${shares.map((s) => '${s.$1} ${format.number(s.$2 * Decimal.fromInt(100), decimals: 1)} بالمية').join('، ')}', 'Portfolio split: ${shares.map((s) => '${s.$1} ${format.number(s.$2 * Decimal.fromInt(100), decimals: 1)}%').join(', ')}'),
           child: SizedBox(
             height: 140,
             width: 140,

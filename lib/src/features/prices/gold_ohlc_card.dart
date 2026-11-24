@@ -1,4 +1,5 @@
 import 'package:decimal/decimal.dart';
+import '../../core/ui_lang.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -35,8 +36,8 @@ class GoldOhlcCard extends ConsumerWidget {
         child: Padding(
           padding: const EdgeInsets.all(MizanSpacing.x4),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('شموع الذهب العالمي', style: TextStyle(color: p.text, fontSize: MizanType.s16)),
-            Text('دولار لكل أونصة، يوم كامل بتوقيت UTC. مش سعر المحلات في مصر.',
+            Text(tr('شموع الذهب العالمي', 'Global gold candles'), style: TextStyle(color: p.text, fontSize: MizanType.s16)),
+            Text(tr('دولار لكل أونصة، يوم كامل بتوقيت UTC. مش سعر المحلات في مصر.', 'USD per ounce, full UTC day. Not Egyptian shop prices.'),
                 style: TextStyle(color: p.faint, fontSize: MizanType.s12)),
             const SizedBox(height: MizanSpacing.x3),
             SizedBox(
@@ -45,11 +46,11 @@ class GoldOhlcCard extends ConsumerWidget {
               child: CustomPaint(painter: CandlePainter(days, up: p.up, down: p.down, grid: p.hairline)),
             ),
             const SizedBox(height: MizanSpacing.x3),
-            Row(children: [cell('فتح', last.open), cell('أعلى', last.high)]),
+            Row(children: [cell(tr('فتح', 'Open'), last.open), cell(tr('أعلى', 'High'), last.high)]),
             const SizedBox(height: MizanSpacing.x2),
-            Row(children: [cell('أقل', last.low), cell('إغلاق', last.close)]),
+            Row(children: [cell(tr('أقل', 'Low'), last.low), cell(tr('إغلاق', 'Close'), last.close)]),
             const SizedBox(height: MizanSpacing.x2),
-            Text('آخر يوم مسجل: ${last.day.year}-${last.day.month.toString().padLeft(2, '0')}-${last.day.day.toString().padLeft(2, '0')} · ${days.length == 1 ? 'يوم واحد مسجل فقط' : '${days.length} يوم مسجل'}',
+            Text('${tr('آخر يوم مسجل', 'Last recorded day')}: ${last.day.year}-${last.day.month.toString().padLeft(2, '0')}-${last.day.day.toString().padLeft(2, '0')} · ${days.length == 1 ? tr('يوم واحد مسجل فقط', 'only one day recorded') : tr('${days.length} يوم مسجل', '${days.length} days recorded')}',
                 style: TextStyle(color: p.faint, fontSize: MizanType.s12)),
           ]),
         ),
