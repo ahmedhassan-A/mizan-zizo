@@ -20,6 +20,11 @@ Deno.serve(async () => {
   if (have.error) return json({ ok: false, error: "db_read" }, 500);
   if (have.data) return json({ ok: true, day, skipped: "already_stored" });
 
+  // Atomic claim: concurrent triggers cannot both call upstream; the day is server-computed (no caller-supplied dates).
+  const claim = await sb.rpc("claim_gold_ohlc_day", { d: day });
+  if (claim.error) return json({ ok: false, error: "claim" }, 500);
+  if (!claim.data) return json({ ok: true, day, skipped: "claimed_recently" });
+
   const url = `https://api.gold-api.com/ohlc/XAU?startTimestamp=${start}&endTimestamp=${end}`;
   const r = await fetch(url, { headers: { "x-api-key": key } });
   if (!r.ok) return json({ ok: false, error: "upstream_status", status: r.status }, 502);

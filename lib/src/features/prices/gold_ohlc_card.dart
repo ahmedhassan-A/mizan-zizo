@@ -49,7 +49,7 @@ class GoldOhlcCard extends ConsumerWidget {
             const SizedBox(height: MizanSpacing.x2),
             Row(children: [cell('أقل', last.low), cell('إغلاق', last.close)]),
             const SizedBox(height: MizanSpacing.x2),
-            Text('آخر يوم مسجل: ${last.day.year}-${last.day.month.toString().padLeft(2, '0')}-${last.day.day.toString().padLeft(2, '0')} · ${days.length} يوم',
+            Text('آخر يوم مسجل: ${last.day.year}-${last.day.month.toString().padLeft(2, '0')}-${last.day.day.toString().padLeft(2, '0')} · ${days.length == 1 ? 'يوم واحد مسجل فقط' : '${days.length} يوم مسجل'}',
                 style: TextStyle(color: p.faint, fontSize: MizanType.s12)),
           ]),
         ),

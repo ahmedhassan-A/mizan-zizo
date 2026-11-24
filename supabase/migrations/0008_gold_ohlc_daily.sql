@@ -18,3 +18,23 @@ create policy gold_ohlc_read on public.gold_ohlc_daily for select to anon, authe
 -- No insert/update/delete policy: only the service role (bypasses RLS) can write.
 grant select on public.gold_ohlc_daily to anon, authenticated;
 grant select, insert on public.gold_ohlc_daily to service_role; -- required: new tables are not auto-granted to API roles
+-- Claim table: bounds upstream calls under concurrent triggers (one claim per day; a failed claim can be retaken after 1 hour).
+create table if not exists public.gold_ohlc_claims (
+  day date primary key,
+  claimed_at timestamptz not null default now()
+);
+alter table public.gold_ohlc_claims enable row level security;
+create or replace function public.claim_gold_ohlc_day(d date) returns boolean
+language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  insert into public.gold_ohlc_claims(day) values (d)
+  on conflict (day) do update set claimed_at = now()
+  where public.gold_ohlc_claims.claimed_at < now() - interval '1 hour'
+    and not exists (select 1 from public.gold_ohlc_daily g where g.day = d);
+  get diagnostics n = row_count;
+  return n > 0;
+end $$;
+revoke all on function public.claim_gold_ohlc_day(date) from public, anon, authenticated;
+grant execute on function public.claim_gold_ohlc_day(date) to service_role;
+grant select, insert, update on public.gold_ohlc_claims to service_role;
