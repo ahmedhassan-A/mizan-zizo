@@ -740,7 +740,7 @@ class SyncEngine {
         } catch (e) {
           final msg = '$e';
           final alertsCap = msg.contains('alerts_cap') || msg.contains('alert limit') || msg.contains('too many alerts');
-          final syncCap = msg.contains('sync_cap_');
+          final syncCap = msg.contains('sync_cap_') || msg.contains('zakat_report_json_size');
           rep.failures.add(alertsCap
               ? 'المزامنة اتوقفت لأن عدد التنبيهات عدّى الحد الأقصى (٢٠٠). امسح تنبيهات زيادة ثم حاول تاني.'
               : syncCap

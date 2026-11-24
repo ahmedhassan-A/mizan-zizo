@@ -238,4 +238,12 @@ void main() {
     expect(r.failures.where((f) => f.contains('huge')), isEmpty, reason: 'بنية منفصلة لا نص عربي');
     expect(r.ok, isFalse);
   });
+
+  test('خطأ قيد حجم تقرير الزكاة من الخادم (23514) يُعرض كمشكلة حجم لا كخطأ عام', () async {
+    db.upsert(bag('b1', '1'));
+    remote.throwOnPush = 1;
+    remote.throwMessage = 'new row for relation "zakat_records" violates check constraint "zakat_report_json_size"';
+    final r = await engine().sync();
+    expect(r.failures.join(' '), contains('حد الحجم'));
+  });
 }
