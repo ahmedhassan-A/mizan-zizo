@@ -9,7 +9,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart' hide LockState;
+import 'package:decimal/decimal.dart';
 import 'package:mizan/src/app.dart';
+import 'package:mizan/src/engines/alert_engine.dart';
+import 'package:mizan/src/data/auth_state.dart';
 import 'package:mizan/src/data/alerts_db.dart';
 import 'package:mizan/src/data/alerts_providers.dart';
 import 'package:mizan/src/data/lock_state.dart';
@@ -19,6 +22,11 @@ import 'package:mizan/src/data/pricing_service.dart';
 import 'package:mizan/src/features/widgets/mizan_widgets.dart' show kMaxContentWidth;
 import 'package:mizan/src/pricing/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+class _SignedIn extends AuthController {
+  @override
+  AuthState build() => const AuthState(status: AuthStatus.signedIn, email: 'synthetic@example.invalid', userId: 'synthetic-user');
+}
 
 class _Unlocked extends LockController {
   @override
@@ -63,7 +71,14 @@ void main() {
     final alertsDb = AlertsDb.openAt(':memory:');
     addTearDown(portfolioDb.close);
     addTearDown(alertsDb.close);
+    final authed = Platform.environment['WT_AUTH'] == '1';
+    if (authed) {
+      portfolioDb.upsert(Bag(id: 'b1', assetCode: 'GOLD_21', weightGrams: Decimal.parse('10'), paidEgpPerGram: Decimal.parse('3000'), boughtAt: DateTime(2026, 5, 1), note: 'synthetic'));
+      portfolioDb.upsert(Bag(id: 'b2', assetCode: 'GOLD_18', weightGrams: Decimal.parse('4.5'), paidEgpPerGram: Decimal.parse('2500'), boughtAt: DateTime(2026, 8, 1), makingPaidEgp: Decimal.parse('150')));
+      alertsDb.upsertRule(AlertRule(id: 'r1', assetCode: 'GOLD_21', kind: AlertKind.threshold, direction: AlertDirection.above, thresholdEgp: Decimal.parse('4000'), basis: AlertBasis.raw, cooldownMin: 60, active: true));
+    }
     final container = ProviderContainer(overrides: [
+      if (authed) authProvider.overrideWith(_SignedIn.new),
       lockProvider.overrideWith(() => _Unlocked()),
       spotProviderProvider.overrideWithValue(MockProvider()),
       portfolioDbProvider.overrideWith((ref) async => portfolioDb),
