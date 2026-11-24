@@ -234,7 +234,13 @@ class _BackupPanelState extends ConsumerState<BackupPanel> {
         }
         file = decodeBackup(await backupTextFromPickedBytes(bytes, passphrase: pass));
       } on BackupFormatException catch (e) {
-        _say(e.message, error: true);
+        // نصوص رفض الملف عربية (تشخيصية). في الواجهة الإنجليزية نعرض جملة واضحة ونُبقي التفصيل العربي كما هو.
+        _say(
+          UiLang.english
+              ? 'This file was rejected: it is not a valid, intact Mizan backup. Nothing was restored. Detail (Arabic): ${e.message}'
+              : e.message,
+          error: true,
+        );
         return;
       } on FormatException {
         _say(tr('الملف ده مش نسخة احتياطية من ميزان.', 'This file is not a Mizan backup.'), error: true);
