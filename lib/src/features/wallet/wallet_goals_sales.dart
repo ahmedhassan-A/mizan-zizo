@@ -1,4 +1,5 @@
 import 'package:decimal/decimal.dart';
+import '../../core/ui_lang.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -61,7 +62,7 @@ class GoalsSection extends ConsumerWidget {
         child: TextButton.icon(
           onPressed: () => showGoalSheet(context),
           icon: Icon(Icons.flag_outlined, size: 18, color: p.muted),
-          label: Text('حدد هدفك', style: TextStyle(color: p.muted)),
+          label: Text(tr('حدد هدفك', 'Set your goal'), style: TextStyle(color: p.muted)),
         ),
       );
     }
@@ -93,10 +94,10 @@ class _GoalCard extends ConsumerWidget {
     final title = goal.name.isNotEmpty
         ? goal.name
         : assetName != null
-            ? 'هدف $assetName'
+            ? tr('هدف $assetName', 'Goal: $assetName')
             : goal.metal == 'GOLD'
-                ? 'هدف دهب'
-                : 'هدف فضة';
+                ? tr('هدف دهب', 'Gold goal')
+                : tr('هدف فضة', 'Silver goal');
 
     return Card(
       child: InkWell(
@@ -135,17 +136,17 @@ class _GoalCard extends ConsumerWidget {
               const SizedBox(height: MizanSpacing.x2),
               Text(
                 currentGrams == Decimal.zero
-                    ? 'لسه مضفتش قطعة ${assetName ?? (goal.metal == 'GOLD' ? 'دهب' : 'فضة')} — الهدف ${format.number(goal.targetGrams, decimals: 2)} جم'
+                    ? tr('لسه مضفتش قطعة ${assetName ?? (goal.metal == 'GOLD' ? 'دهب' : 'فضة')} — الهدف ${format.number(goal.targetGrams, decimals: 2)} جم', 'No ${assetName ?? (goal.metal == 'GOLD' ? 'gold' : 'silver')} piece added yet. Goal: ${format.number(goal.targetGrams, decimals: 2)} g')
                     : progress.completed
-                    ? 'وصلت لهدفك — ${format.number(goal.targetGrams, decimals: 2)} جم'
-                    : 'فاضل ${format.number(progress.remainingGrams, decimals: 2)} جم من ${format.number(goal.targetGrams, decimals: 2)}${assetName == null ? '' : ' ($assetName)'}',
+                    ? tr('وصلت لهدفك — ${format.number(goal.targetGrams, decimals: 2)} جم', 'You reached your goal: ${format.number(goal.targetGrams, decimals: 2)} g')
+                    : tr('فاضل ${format.number(progress.remainingGrams, decimals: 2)} جم من ${format.number(goal.targetGrams, decimals: 2)}${assetName == null ? '' : ' ($assetName)'}', '${format.number(progress.remainingGrams, decimals: 2)} g left of ${format.number(goal.targetGrams, decimals: 2)}${assetName == null ? '' : ' ($assetName)'}'),
                 style: TextStyle(color: p.muted, fontSize: MizanType.s14),
               ),
               if (goal.assetCode == null)
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(
-                    'هدف قديم: بيحسب كل ${goal.metal == 'GOLD' ? 'الدهب' : 'الفضة'} بعد تحويله لوزن صافي. اضغط عليه لو عايز تحدد عيار.',
+                    tr('هدف قديم: بيحسب كل ${goal.metal == 'GOLD' ? 'الدهب' : 'الفضة'} بعد تحويله لوزن صافي. اضغط عليه لو عايز تحدد عيار.', 'Legacy goal: counts all ${goal.metal == 'GOLD' ? 'gold' : 'silver'} after converting to pure weight. Tap it to choose a karat.'),
                     key: const Key('legacy-goal-note'),
                     style: TextStyle(color: p.muted, fontSize: MizanType.s14),
                   ),
@@ -204,13 +205,13 @@ class _GoalSheetState extends ConsumerState<_GoalSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(widget.existing == null ? 'حدد هدفك' : 'عدّل الهدف',
+            Text(widget.existing == null ? tr('حدد هدفك', 'Set your goal') : tr('عدّل الهدف', 'Edit goal'),
                 style: TextStyle(color: p.text, fontSize: 18, fontWeight: FontWeight.w600)),
             const SizedBox(height: MizanSpacing.x3),
             TextFormField(
               controller: _name,
               style: TextStyle(color: p.text),
-              decoration: const InputDecoration(labelText: 'اسم الهدف (اختياري)'),
+              decoration: InputDecoration(labelText: tr('اسم الهدف (اختياري)', 'Goal name (optional)')),
             ),
             const SizedBox(height: MizanSpacing.x2),
             DropdownButtonFormField<String>(
@@ -220,18 +221,18 @@ class _GoalSheetState extends ConsumerState<_GoalSheet> {
               dropdownColor: p.surface2,
               items: [
                 if (_choice == _legacyGold)
-                  const DropdownMenuItem(value: _legacyGold, child: Text('كل الدهب بوزن صافي (هدف قديم)')),
+                  DropdownMenuItem(value: _legacyGold, child: Text(tr('كل الدهب بوزن صافي (هدف قديم)', 'All gold by pure weight (legacy goal)'))),
                 if (_choice == _legacySilver)
-                  const DropdownMenuItem(value: _legacySilver, child: Text('كل الفضة بوزن صافي (هدف قديم)')),
+                  DropdownMenuItem(value: _legacySilver, child: Text(tr('كل الفضة بوزن صافي (هدف قديم)', 'All silver by pure weight (legacy goal)'))),
                 for (final a in kAssets)
                   DropdownMenuItem(value: a.code, child: Text(a.label)),
               ],
               onChanged: (v) => setState(() => _choice = v!),
               decoration: InputDecoration(
-                labelText: 'الأصل',
+                labelText: tr('الأصل', 'Asset'),
                 helperText: (_choice == _legacyGold || _choice == _legacySilver)
-                    ? 'هدف قديم: بيعدّ كل ${_choice == _legacyGold ? 'الدهب' : 'الفضة'} اللي معاك بالوزن الصافي (المكافئ) من كل العيارات مع بعض'
-                    : 'الهدف بيعدّ جرامات الأصل ده بس (بوزنها الفعلي)',
+                    ? tr('هدف قديم: بيعدّ كل ${_choice == _legacyGold ? 'الدهب' : 'الفضة'} اللي معاك بالوزن الصافي (المكافئ) من كل العيارات مع بعض', 'Legacy goal: counts all your ${_choice == _legacyGold ? 'gold' : 'silver'} by pure (equivalent) weight across all karats')
+                    : tr('الهدف بيعدّ جرامات الأصل ده بس (بوزنها الفعلي)', 'The goal counts only this asset\'s grams (actual weight)'),
                 helperMaxLines: 3,
               ),
             ),
@@ -240,10 +241,10 @@ class _GoalSheetState extends ConsumerState<_GoalSheet> {
               controller: _target,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               style: TextStyle(color: p.text),
-              decoration: const InputDecoration(label: Text('الوزن المستهدف بالجرام', maxLines: 2)),
+              decoration: InputDecoration(label: Text(tr('الوزن المستهدف بالجرام', 'Target weight in grams'), maxLines: 2)),
               validator: (v) {
                 final d = Decimal.tryParse(v ?? '');
-                if (d == null || d <= Decimal.zero) return 'اكتب وزنًا أكبر من صفر';
+                if (d == null || d <= Decimal.zero) return tr('اكتب وزنًا أكبر من صفر', 'Enter a weight greater than zero');
                 return null;
               },
             ),
@@ -255,7 +256,7 @@ class _GoalSheetState extends ConsumerState<_GoalSheet> {
                 style: FilledButton.styleFrom(
                     backgroundColor: p.gold, foregroundColor: p.onGold),
                 onPressed: _saving ? null : _save,
-                child: Text(_saving ? 'بيحفظ…' : 'احفظ الهدف'),
+                child: Text(_saving ? tr('بيحفظ…', 'Saving…') : tr('احفظ الهدف', 'Save goal')),
               ),
             ),
             if (widget.existing != null)
@@ -274,16 +275,16 @@ class _GoalSheetState extends ConsumerState<_GoalSheet> {
                     final gone = removed;
                     if (gone != null && context.mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                        content: const Text('اتمسح الهدف'),
+                        content: Text(tr('اتمسح الهدف', 'Goal deleted')),
                         action: SnackBarAction(
-                          label: 'تراجع',
+                          label: tr('تراجع', 'Undo'),
                           onPressed: () => notifier.restore(gone),
                         ),
                         duration: const Duration(seconds: 6),
                       ));
                     }
                   },
-                  child: Text('امسح الهدف', style: TextStyle(color: p.down)),
+                  child: Text(tr('امسح الهدف', 'Delete goal'), style: TextStyle(color: p.down)),
                 ),
               ),
           ],
@@ -341,7 +342,7 @@ class SalesSection extends ConsumerWidget {
         initiallyExpanded: false,
         iconColor: p.muted,
         collapsedIconColor: p.muted,
-        title: Text('عمليات البيع · ${sales.length}',
+        title: Text(tr('عمليات البيع · ${sales.length}', 'Sales · ${sales.length}'),
             style: TextStyle(color: p.text, fontSize: MizanType.s16, fontWeight: FontWeight.w600)),
         children: [
           if (unresolved > 0)
@@ -349,7 +350,7 @@ class SalesSection extends ConsumerWidget {
               key: const Key('sales-unresolved-note'),
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
               child: Text(
-                'القائمة دي مش شاملة $unresolved ${unresolved == 1 ? 'بيع' : 'مبيعات'} اتشالت من الدفتر بسبب تعارض لحد ما تتحسم (من «تعارضات المزامنة»).',
+                tr('القائمة دي مش شاملة $unresolved ${unresolved == 1 ? 'بيع' : 'مبيعات'} اتشالت من الدفتر بسبب تعارض لحد ما تتحسم (من «تعارضات المزامنة»).', 'This list excludes $unresolved ${unresolved == 1 ? 'sale' : 'sales'} removed from the ledger due to a conflict until resolved (see Sync conflicts).'),
                 style: TextStyle(color: p.gold, fontSize: MizanType.s12, height: 1.6),
               ),
             ),
@@ -386,7 +387,7 @@ class _SaleRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('${asset?.label ?? sale.assetCode} · ${format.number(sale.soldGrams, decimals: 2)} جم',
+                Text(tr('${asset?.label ?? sale.assetCode} · ${format.number(sale.soldGrams, decimals: 2)} جم', '${asset?.label ?? sale.assetCode} · ${format.number(sale.soldGrams, decimals: 2)} g'),
                     style: TextStyle(color: p.text, fontSize: MizanType.s14)),
                 Text(date, style: TextStyle(color: p.faint, fontSize: MizanType.s12)),
               ],
@@ -395,7 +396,7 @@ class _SaleRow extends StatelessWidget {
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Text('صافي ${format.egp(net)}',
+              Text(tr('صافي ${format.egp(net)}', 'Net ${format.egp(net)}'),
                   textDirection: TextDirection.ltr,
                   style: TextStyle(color: p.muted, fontSize: MizanType.s12)),
               Text(
@@ -458,21 +459,21 @@ class _SaleSheetState extends ConsumerState<_SaleSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('سجّل بيع — ${asset?.label ?? widget.bag.assetCode}',
+            Text(tr('سجّل بيع — ${asset?.label ?? widget.bag.assetCode}', 'Record a sale: ${asset?.label ?? widget.bag.assetCode}'),
                 style: TextStyle(color: p.text, fontSize: 18, fontWeight: FontWeight.w600)),
             const SizedBox(height: 4),
-            Text('معاك ${format.number(widget.bag.weightGrams, decimals: 2)} جم',
+            Text(tr('معاك ${format.number(widget.bag.weightGrams, decimals: 2)} جم', 'You have ${format.number(widget.bag.weightGrams, decimals: 2)} g'),
                 style: TextStyle(color: p.muted, fontSize: MizanType.s14)),
             const SizedBox(height: MizanSpacing.x3),
             TextFormField(
               controller: _grams,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               style: TextStyle(color: p.text),
-              decoration: const InputDecoration(labelText: 'الكمية المباعة بالجرام'),
+              decoration: InputDecoration(labelText: tr('الكمية المباعة بالجرام', 'Quantity sold in grams')),
               validator: (v) {
                 final d = Decimal.tryParse(v ?? '');
-                if (d == null || d <= Decimal.zero) return 'اكتب كمية أكبر من صفر';
-                if (d > widget.bag.weightGrams) return 'أكبر من اللي معاك';
+                if (d == null || d <= Decimal.zero) return tr('اكتب كمية أكبر من صفر', 'Enter a quantity greater than zero');
+                if (d > widget.bag.weightGrams) return tr('أكبر من اللي معاك', 'More than you have');
                 return null;
               },
             ),
@@ -481,10 +482,10 @@ class _SaleSheetState extends ConsumerState<_SaleSheet> {
               controller: _gross,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               style: TextStyle(color: p.text),
-              decoration: const InputDecoration(labelText: 'إجمالي البيع بالجنيه'),
+              decoration: InputDecoration(labelText: tr('إجمالي البيع بالجنيه', 'Total sale in EGP')),
               validator: (v) {
                 final d = Decimal.tryParse(v ?? '');
-                if (d == null || d < Decimal.zero) return 'اكتب مبلغًا صحيحًا';
+                if (d == null || d < Decimal.zero) return tr('اكتب مبلغًا صحيحًا', 'Enter a valid amount');
                 return null;
               },
             ),
@@ -493,11 +494,11 @@ class _SaleSheetState extends ConsumerState<_SaleSheet> {
               controller: _fees,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               style: TextStyle(color: p.text),
-              decoration: const InputDecoration(labelText: 'رسوم/خصم (اختياري)'),
+              decoration: InputDecoration(labelText: tr('رسوم/خصم (اختياري)', 'Fees/discount (optional)')),
               validator: (v) {
                 if ((v ?? '').trim().isEmpty) return null;
                 final d = Decimal.tryParse(v!);
-                if (d == null || d < Decimal.zero) return 'اكتب مبلغًا صحيحًا';
+                if (d == null || d < Decimal.zero) return tr('اكتب مبلغًا صحيحًا', 'Enter a valid amount');
                 return null;
               },
             ),
@@ -509,7 +510,7 @@ class _SaleSheetState extends ConsumerState<_SaleSheet> {
                 style: FilledButton.styleFrom(
                     backgroundColor: p.gold, foregroundColor: p.onGold),
                 onPressed: _saving ? null : _save,
-                child: Text(_saving ? 'بيسجل…' : 'سجّل البيع'),
+                child: Text(_saving ? tr('بيسجل…', 'Recording…') : tr('سجّل البيع', 'Record sale')),
               ),
             ),
           ],
@@ -564,8 +565,8 @@ class _SaleSheetState extends ConsumerState<_SaleSheet> {
       final format = ref.read(formatProvider);
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(profit >= Decimal.zero
-            ? 'اتسجل البيع — ربح محقق ${format.egp(profit)}'
-            : 'اتسجل البيع — خسارة محققة ${format.egp(profit.abs())}'),
+            ? tr('اتسجل البيع — ربح محقق ${format.egp(profit)}', 'Sale recorded. Realised profit ${format.egp(profit)}')
+            : tr('اتسجل البيع — خسارة محققة ${format.egp(profit.abs())}', 'Sale recorded. Realised loss ${format.egp(profit.abs())}')),
         duration: const Duration(seconds: 6),
       ));
     }
@@ -583,7 +584,7 @@ class SaveErrorNote extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: MizanSpacing.x3),
       child: Semantics(
         liveRegion: true,
-        child: Text('مقدرناش نحفظ التغيير، حاول تاني. بياناتك لسه قدامك ومفيش حاجة اتغيرت.',
+        child: Text(tr('مقدرناش نحفظ التغيير، حاول تاني. بياناتك لسه قدامك ومفيش حاجة اتغيرت.', 'Couldn\'t save the change, try again. Your data is still here and nothing changed.'),
             key: const ValueKey('save-error'), style: TextStyle(color: context.palette.down)),
       ),
     );
