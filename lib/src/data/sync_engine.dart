@@ -34,6 +34,18 @@ class PushOp {
   /// نسخة الخادم التي بنينا عليها (مقارنة وتبديل ذرّي في الخادم؛ لا ساعات).
   final int? baseRev;
   final Map<String, Object?>? row;
+
+  /// الشكل المرسل فعليًّا إلى الخادم (مصدر وحيد للحجم والإرسال).
+  Map<String, Object?> toWire() => {
+        'tbl': table,
+        'op': kind.name,
+        'id': id,
+        if (baseRev != null) 'base_rev': baseRev,
+        if (row != null) 'row': row,
+      };
+
+  /// حجم JSON المرسل بالبايت (UTF-8).
+  int get wireBytes => utf8.encode(jsonEncode(toWire())).length;
 }
 
 class PushResult {
@@ -173,11 +185,28 @@ class SyncReport {
 /// أقصى عدد عمليات في دفعة واحدة عند الخادم (تحت سقف الخادم 500).
 const int kMaxChangesPerPush = 200;
 
-/// يقسّم الدفعة المرتبة إلى أجزاء ≤ [max] بلا فصل وحدة ذرّية: البيع وكيسه (نفس bag_id) يبقيان معًا،
-/// وكذا كل المبيعات المعلّقة على الكيس نفسه. الترتيب الأصلي (كتابة ثم حذف) محفوظ داخل وبين الأجزاء.
-/// تعيد null لو وحدة واحدة أكبر من [hardMax] (500: سقف الخادم) فلا يمكن رفعها ذرّيًا.
-List<List<_Planned>>? planPushChunks(List<_Planned> batch, {int max = kMaxChangesPerPush, int hardMax = 500}) {
-  // وحدة = مجموعة عمليات تجمعها بيع + كيسه؛ المفتاح: معرف الكيس.
+/// سقف حجم الحزمة الواحدة بالبايت (نصف سقف الخادم 1MB لترك هامش لإعادة تنسيق jsonb).
+const int kMaxPushBytes = 512 * 1024;
+
+/// سقف التغيير الواحد بالبايت (يطابق الخادم: 128KB).
+const int kMaxChangeBytes = 128 * 1024;
+
+class PushPlan {
+  PushPlan(this.chunks, this.quarantined);
+  final List<List<_Planned>> chunks;
+
+  /// عمليات (أو وحدات بيع+كيس) أكبر من الحدود: تُستبعد من الرفع ولا تُلغي مزامنة الباقي،
+  /// وتبقى غير متزامنة ويُبلَّغ عنها في كل مرة.
+  final List<String> quarantined;
+}
+
+/// ملاحظة اتساق: كل جزء ذرّي في الخادم، لكن الأجزاء المتتالية ليست ذرّية معًا؛ جهاز آخر قد يرى أجزاءً مثبتة
+/// دون الباقي لحظيًّا (رؤية جزئية بين الوحدات). الثابت الوحيد المفترض أن البيع والكيس المرتبط (bag_id) يُدفعان
+/// معًا في جزء واحد؛ لا علاقات أخرى بين الجداول يعتمد عليها الرفع (أهداف وتنبيهات وزكاة مستقلة).
+/// تخطيط الدفع: وحدة = بيع + كيسه (نفس bag_id، غير الحذف). تُجمَّع الوحدات في أجزاء بالعدد والبايت معًا.
+/// وحدة أو تغيير فوق الحدود يُعزل (quarantine) بدل أن يوقف المزامنة كلها.
+PushPlan planPushChunks(List<_Planned> batch,
+    {int max = kMaxChangesPerPush, int hardMax = 500, int maxBytes = kMaxPushBytes, int maxChangeBytes = kMaxChangeBytes}) {
   String? unitOf(_Planned p) {
     if (p.op.kind == PushOpKind.delete) return null;
     if (p.op.table == 'bags') return 'bag:${p.op.id}';
@@ -188,30 +217,50 @@ List<List<_Planned>>? planPushChunks(List<_Planned> batch, {int max = kMaxChange
     return null;
   }
 
-  final sizes = <String, int>{};
+  final bytes = <_Planned, int>{for (final p in batch) p: p.op.wireBytes};
+  final unitMembers = <String, List<_Planned>>{};
   for (final p in batch) {
     final u = unitOf(p);
-    if (u != null) sizes[u] = (sizes[u] ?? 0) + 1;
+    if (u != null) (unitMembers[u] ??= []).add(p);
   }
-  for (final e in sizes.entries) {
-    if (e.value > hardMax) return null;
+  final quarantined = <String>[];
+  final bad = <_Planned>{};
+  void quarantine(String what, Iterable<_Planned> ps) {
+    quarantined.add(what);
+    bad.addAll(ps);
   }
+
+  for (final e in unitMembers.entries) {
+    final total = e.value.fold<int>(0, (a, p) => a + bytes[p]!);
+    if (e.value.length > hardMax || total > maxBytes || e.value.any((p) => bytes[p]! > maxChangeBytes)) {
+      quarantine(e.key, e.value);
+    }
+  }
+  for (final p in batch) {
+    if (bad.contains(p)) continue;
+    if (bytes[p]! > maxChangeBytes) quarantine('${p.op.table}:${p.op.id}', [p]);
+  }
+
   final chunks = <List<_Planned>>[];
   var cur = <_Planned>[];
+  var curBytes = 0;
   final done = <_Planned>{};
   for (final p in batch) {
-    if (done.contains(p)) continue;
+    if (bad.contains(p) || done.contains(p)) continue;
     final u = unitOf(p);
-    final members = (u == null || (sizes[u] ?? 1) == 1) ? [p] : [for (final q in batch) if (unitOf(q) == u) q];
-    if (cur.isNotEmpty && cur.length + members.length > max) {
+    final members = (u == null || unitMembers[u]!.length == 1) ? [p] : unitMembers[u]!;
+    final mb = members.fold<int>(0, (a, q) => a + bytes[q]!);
+    if (cur.isNotEmpty && (cur.length + members.length > max || curBytes + mb > maxBytes)) {
       chunks.add(cur);
       cur = <_Planned>[];
+      curBytes = 0;
     }
     cur.addAll(members);
+    curBytes += mb;
     done.addAll(members);
   }
   if (cur.isNotEmpty) chunks.add(cur);
-  return chunks;
+  return PushPlan(chunks, quarantined);
 }
 
 class _Planned {
@@ -663,12 +712,11 @@ class SyncEngine {
 
       // دفع مجزّأ: كل جزء ذرّي في الخادم، والأجزاء المثبتة تُسجَّل محليًّا فورًا. لو تعارض جزء أو انقطع،
       // الأجزاء السابقة ثابتة (المطابقة التالية تتعامل معها كمزامنة سابقة) والباقي يُعاد تخطيطه بعد جلب جديد.
-      final chunks = planPushChunks(batch, max: _chunkSize);
-      if (chunks == null) {
-        rep.failures.add('عملية مرتبطة واحدة (بيع وكيسه) أكبر من الحد المسموح للرفع ($kMaxChangesPerPush عملية)؛ لم يُرفع شيء. '
-            'راجع المبيعات المعلّقة على هذا الكيس.');
-        return rep;
+      final plan = planPushChunks(batch, max: _chunkSize);
+      for (final q in plan.quarantined) {
+        rep.failures.add('عنصر أكبر من حد الرفع ($q) اتعزل ولم يُرفع؛ باقي التغييرات اترفعت. قلّل حجمه أو احذفه.');
       }
+      final chunks = plan.chunks;
       var conflicted = false;
       for (final chunk in chunks) {
         final PushResult res;

@@ -4,6 +4,8 @@
 -- Rollback: re-apply the sync_push definition from 0003; alter table public.zakat_records drop constraint if exists zakat_report_json_size.
 -- HELD: not applied to any project, not tested against a database; do not deploy until source-reviewed.
 -- The client chunks pushes at 200 ops keeping sale+bag together (lib/src/data/sync_engine.dart), so the 500 cap is a server backstop.
+-- The client also packs by exact wire bytes (512KB per push, 128KB per change; kMaxPushBytes/kMaxChangeBytes) and quarantines larger units locally.
+-- Server payload cap is 1MB = 1048576 bytes of changes::text (jsonb re-rendering adds spaces, hence the 2x margin).
 -- The SQL size checks run after the request body is parsed; they are not request-body DoS protection (that is the platform's limit).
 
 create or replace function public.sync_push(changes jsonb) returns jsonb
@@ -18,7 +20,7 @@ begin
   if jsonb_typeof(changes) <> 'array' then raise exception 'changes must be an array'; end if;
   -- F14 caps: bounded work and payload per call (client batches larger pushes).
   if jsonb_array_length(changes) > 500 then raise exception 'sync_cap_changes: too many changes (max 500 per push)' using errcode = '54000'; end if;
-  if octet_length(changes::text) > 8388608 then raise exception 'sync_cap_payload: changes payload too large (max 8 MB)' using errcode = '54000'; end if;
+  if octet_length(changes::text) > 1048576 then raise exception 'sync_cap_payload: changes payload too large (max 1 MB)' using errcode = '54000'; end if;
   begin
     for c in select * from jsonb_array_elements(changes) loop
       if octet_length(c::text) > 131072 then raise exception 'sync_cap_change: single change too large (max 128 KB)' using errcode = '54000'; end if;

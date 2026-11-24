@@ -381,6 +381,9 @@ BackupFile decodeBackup(String text) {
       for (final m in _list(payload, 'zakatRecords'))
         () {
           final json = _req<String>(m, 'reportJson', 'سجل زكاة');
+          if (utf8.encode(json).length > kMaxZakatReportBytes) {
+            throw const BackupFormatException('الملف تالف: سجل زكاة أكبر من الحد المسموح');
+          }
           try {
             ZakatReportData.decode(json);
           } on FormatException {

@@ -98,7 +98,7 @@ void main() {
     expect(rows, 6);
   });
 
-  test('one atomic unit above the server hard cap: terminal clear error, nothing pushed', () async {
+  test('one atomic unit above the hard cap is quarantined; unrelated changes still sync', () async {
     db.upsert(bag('b1', '1000'));
     await engine().sync();
     remote.pushLog.clear();
@@ -106,10 +106,92 @@ void main() {
       sale('s$i', 'b1', '1');
     }
     db.upsert(bag('b1', '400'));
+    db.upsert(bag('other', '5'));
     final r = await engine().sync();
     expect(r.ok, isFalse);
-    expect(remote.pushLog, isEmpty);
-    expect(r.failures.join(' '), contains('أكبر من الحد'));
+    expect(r.failures.join(' '), contains('bag:b1'));
+    expect(remote.data['bags']!.containsKey('other'), isTrue, reason: 'unrelated bag synced');
+    expect(remote.data['sales']!.isEmpty, isTrue);
+    final all = remote.pushLog.expand((c) => c).toList();
+    expect(all.any((o) => o.id == 'b1'), isFalse);
+    expect(all.any((o) => o.table == 'sales'), isFalse);
+    // الوحدة المعزولة تبقى معلّقة وتُذكر من جديد، ولا تلوّث ما بعدها
+    final r2 = await engine().sync();
+    expect(r2.failures.join(' '), contains('bag:b1'));
+  });
+
+  test('chunks respect exact wire bytes: twenty 60KB bags never exceed the byte budget', () async {
+    for (var i = 0; i < 20; i++) {
+      db.upsert(Bag(
+          id: 'b$i',
+          assetCode: 'GOLD_21',
+          weightGrams: Decimal.parse('1'),
+          paidEgpPerGram: Decimal.parse('3000'),
+          makingPaidEgp: Decimal.parse('0'),
+          boughtAt: DateTime.utc(2026, 10, 1),
+          note: 'x' * 60000));
+    }
+    final r = await engine().sync();
+    expect(r.ok, isTrue, reason: '${r.failures}');
+    expect(remote.data['bags']!.length, 20);
+    for (final c in remote.pushLog) {
+      final bytes = c.fold<int>(0, (a, o) => a + o.wireBytes);
+      expect(bytes, lessThanOrEqualTo(kMaxPushBytes));
+    }
+    expect(remote.pushLog.length, greaterThan(2));
+  });
+
+  test('a single change above 128KB is quarantined and does not block others', () async {
+    db.upsert(Bag(
+        id: 'huge',
+        assetCode: 'GOLD_21',
+        weightGrams: Decimal.parse('1'),
+        paidEgpPerGram: Decimal.parse('3000'),
+        makingPaidEgp: Decimal.parse('0'),
+        boughtAt: DateTime.utc(2026, 10, 1),
+        note: 'y' * 200000));
+    db.upsert(bag('small', '2'));
+    final r = await engine().sync();
+    expect(r.failures.join(' '), contains('bag:huge'));
+    expect(remote.data['bags']!.keys, ['small']);
+    expect(db.connection.select("SELECT 1 FROM bags WHERE id='huge'"), isNotEmpty, reason: 'local data intact');
+  });
+
+  test('chunk 1 succeeds, chunk 2 conflicts: chunk 1 is not re-pushed, retry converges', () async {
+    for (var i = 0; i < 4; i++) {
+      db.upsert(bag('b$i', '10'));
+    }
+    await engine(chunk: 2).sync();
+    remote.pushLog.clear();
+    for (var i = 0; i < 4; i++) {
+      db.upsert(bag('b$i', '3'));
+    }
+    remote.serverEdit('bags', 'b3', {'note': 'من جهاز آخر'});
+    final r = await engine(chunk: 2).sync();
+    final pushedFirst = remote.pushLog.first.map((o) => o.id).toList();
+    final later = remote.pushLog.skip(1).expand((c) => c).map((o) => o.id).toList();
+    for (final id in pushedFirst) {
+      expect(later.where((x) => x == id), isEmpty, reason: 'committed chunk $id not re-pushed');
+    }
+    final r2 = await engine(chunk: 2).sync();
+    expect(r2.ok, isTrue, reason: '${r.failures} ${r2.failures}');
+    expect(remote.data['bags']!.length, 4);
+    expect(db.connection.select('SELECT count(*) c FROM bags').first['c'], 4);
+  });
+
+  test('server applied a chunk but the response was lost: retry reconciles, no duplicates', () async {
+    for (var i = 0; i < 4; i++) {
+      db.upsert(bag('b$i', '10'));
+    }
+    remote.dropResponseAfterCommit = true;
+    final r1 = await engine(chunk: 2).sync();
+    expect(r1.ok, isFalse);
+    remote.dropResponseAfterCommit = false;
+    final r2 = await engine(chunk: 2).sync();
+    final r3 = await engine(chunk: 2).sync();
+    expect(r3.ok, isTrue, reason: '${r2.failures} ${r3.failures}');
+    expect(remote.data['bags']!.length, 4);
+    expect(db.connection.select('SELECT count(*) c FROM bags').first['c'], 4);
   });
 
   test('server size-cap error is reported as a size problem, not as the alerts limit', () async {

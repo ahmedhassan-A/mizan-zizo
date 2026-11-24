@@ -1,3 +1,4 @@
+import 'dart:convert';
 
 import 'package:decimal/decimal.dart';
 
@@ -9,6 +10,9 @@ import 'package:sqlite3/sqlite3.dart';
 
 /// خرجة ذهب واحدة في المحفظة: وزن وعيار وسعر شراء وتاريخ (13.2).
 /// الفلوس تُخزن نصًّا عشريًّا دقيقًا لا أعدادًا عائمة (مبدأ الوثيقة: التخزين والنقل والحساب).
+/// سقف تقرير الزكاة JSON بالبايت (يطابق قيد الخادم 64KB).
+const int kMaxZakatReportBytes = 64 * 1024;
+
 class Bag {
   Bag({
     required this.id,
@@ -304,6 +308,9 @@ class PortfolioDb {
 
   /// يحفظ سجلًا جديدًا. المعرف المستخدم عند مالك آخر يرمي، والسجل الموجود لا يُستبدل.
   void insertZakatRecord(ZakatRecord rec) {
+    if (utf8.encode(rec.reportJson).length > kMaxZakatReportBytes || rec.dueText.length > 500) {
+      throw StateError('سجل الزكاة أكبر من الحد المسموح للحفظ والمزامنة');
+    }
     final ownTx = _db.autocommit;
     if (ownTx) _db.execute('BEGIN IMMEDIATE');
     try {

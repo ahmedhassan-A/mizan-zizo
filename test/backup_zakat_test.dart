@@ -46,6 +46,7 @@ String v1File() {
 }
 
 void main() {
+  zakatCapTests();
   test('النسخة v2 تحمل سجلات الزكاة وتعيدها حرفيًّا (استبدال ودمج)', () {
     final a = PortfolioDb.openAt(':memory:', ownerId: 'u:a');
     a.insertZakatRecord(rec('r1', '100'));
@@ -96,5 +97,42 @@ void main() {
     expect(() => applyRestore(db, bad, RestoreMode.replace), throwsStateError);
     expect(db.loadZakatRecords().map((r) => r.id), ['r1']);
     expect(db.connection.autocommit, isTrue);
+  });
+}
+
+void zakatCapTests() {
+  String padded(String id, int pad) {
+    final m = jsonDecode(rec(id, '100').reportJson) as Map<String, dynamic>;
+    m['pad'] = 'x' * pad;
+    return jsonEncode(m);
+  }
+
+  test('سجل زكاة أكبر من 64KB في الملف يُرفض كله ولا يمس المحلي', () {
+    final a = PortfolioDb.openAt(':memory:', ownerId: 'u:a');
+    a.insertZakatRecord(rec('r1', '100'));
+    final text = encodeBackup(readSnapshot(a), now: now);
+    final root = jsonDecode(text) as Map<String, dynamic>;
+    final payload = root['payload'] as Map<String, dynamic>;
+    payload['zakatRecords'] = [
+      {'id': 'big', 'savedAt': '2026-11-22T10:00:00.000Z', 'dueText': 'x', 'reached': true, 'reportJson': padded('big', 70000)}
+    ];
+    root['checksum'] = sha256.convert(utf8.encode(jsonEncode(payload))).toString();
+    expect(() => decodeBackup(jsonEncode(root)),
+        throwsA(isA<BackupFormatException>().having((e) => e.toString(), 'msg', contains('أكبر من الحد'))));
+  });
+
+  test('عدة تقارير 60KB مقبولة محليًّا، وفوق 64KB يرفضها الحفظ المحلي والاستعادة المباشرة بلا تلف', () {
+    final db = PortfolioDb.openAt(':memory:', ownerId: 'u:a');
+    for (var i = 0; i < 3; i++) {
+      db.insertZakatRecord(ZakatRecord(
+          id: 'ok$i', savedAt: DateTime.utc(2026, 11, 22), dueText: 'x', reached: true, reportJson: padded('ok$i', 60000)));
+    }
+    expect(db.loadZakatRecords(), hasLength(3));
+    final tooBig = ZakatRecord(
+        id: 'big', savedAt: DateTime.utc(2026, 11, 22), dueText: 'x', reached: true, reportJson: padded('big', 70000));
+    expect(() => db.insertZakatRecord(tooBig), throwsStateError);
+    final snap = BackupSnapshot(zakatRecords: [tooBig], hasZakatRecords: true);
+    expect(() => applyRestore(db, snap, RestoreMode.replace), throwsA(anything));
+    expect(db.loadZakatRecords().map((r) => r.id).toSet(), {'ok0', 'ok1', 'ok2'}, reason: 'local data intact');
   });
 }

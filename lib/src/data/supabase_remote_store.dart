@@ -39,16 +39,7 @@ class SupabaseRemoteStore implements RemoteStore {
   Future<PushResult> push(List<PushOp> ops) async {
     if (ops.isEmpty) return PushResult.ok(const {});
     final res = await _client.rpc('sync_push', params: {
-      'changes': [
-        for (final o in ops)
-          {
-            'tbl': o.table,
-            'op': o.kind.name,
-            'id': o.id,
-            if (o.baseRev != null) 'base_rev': o.baseRev,
-            if (o.row != null) 'row': o.row,
-          },
-      ],
+      'changes': [for (final o in ops) o.toWire()],
     });
     if (res is! Map) throw StateError('رد غير متوقع من sync_push');
     if (res['ok'] == true) {
