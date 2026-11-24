@@ -61,7 +61,16 @@ class AuthController extends Notifier<AuthState> {
     return o.needsEmailConfirmation;
   }
 
+  Future<void> _runSignOutHooks() async {
+    for (final h in ref.read(signOutHooksProvider)) {
+      try {
+        await h().timeout(const Duration(seconds: 6));
+      } catch (_) {}
+    }
+  }
+
   Future<void> signOut() async {
+    await _runSignOutHooks();
     await _g.signOut();
     state = const AuthState();
   }
@@ -75,6 +84,7 @@ class AuthController extends Notifier<AuthState> {
     final email = state.email;
     if (email == null || password.isEmpty) throw const AuthFailure('اكتب كلمة السر عشان نتأكد إنه إنت');
     await _g.signIn(email, password);
+    await _runSignOutHooks();
     await d.deleteMyAccount();
     state = const AuthState();
   }
@@ -86,6 +96,9 @@ class AuthController extends Notifier<AuthState> {
     state = _from(await _g.updatePassword(newPassword));
   }
 }
+
+/// خطافات تعمل قبل الخروج/الحذف وما زالت الجلسة قائمة (مثل إزالة توكن الإشعارات). أفضل جهد.
+final signOutHooksProvider = Provider<List<Future<void> Function()>>((ref) => const []);
 
 final authProvider = NotifierProvider<AuthController, AuthState>(AuthController.new);
 

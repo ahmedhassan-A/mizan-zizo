@@ -11,12 +11,14 @@ class PushPanel extends ConsumerWidget {
   const PushPanel({super.key});
 
   Future<void> _start(BuildContext context, WidgetRef ref) async {
+    final live = ref.read(pushSenderLiveProvider);
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('إشعارات التنبيهات'),
-        content: const Text(
-            'هنطلب منك إذن إشعارات من النظام. بعدها الجهاز ده بيتسجّل عندنا باسم حسابك بس، عشان لما تنبيه سعر يتحقق توصلك رسالة حتى لو التطبيق مقفول. تقدر ترفض ومفيش حاجة هتتأثر، والتنبيهات هتفضل بتظهر جوه التطبيق.'),
+        content: Text(live
+            ? 'هنطلب منك إذن إشعارات من النظام. بعدها الجهاز ده بيتسجّل عندنا باسم حسابك بس، عشان لما تنبيه سعر يتحقق توصلك رسالة حتى لو التطبيق مقفول. تقدر ترفض ومفيش حاجة هتتأثر، والتنبيهات هتفضل بتظهر جوه التطبيق.'
+            : 'هنطلب منك إذن إشعارات من النظام، وبعدها الجهاز ده بيتسجّل عندنا باسم حسابك بس. إرسال الإشعارات نفسه لسه مش شغّال، فمش هتوصلك رسائل دلوقتي، والتنبيهات بتظهر جوه التطبيق. التسجيل بيجهّز الجهاز لحد ما الإرسال يشتغل. تقدر ترفض ومفيش حاجة هتتأثر.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('مش دلوقتي')),
           TextButton(key: const Key('push-confirm'), onPressed: () => Navigator.pop(ctx, true), child: const Text('كمّل')),

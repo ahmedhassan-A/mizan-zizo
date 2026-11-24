@@ -23,6 +23,8 @@ class _G implements PushGateway {
 
   @override
   Future<String?> token() async => tok;
+  @override
+  Future<void> revokeToken() async {}
 }
 
 class _S implements PushTokenStore {

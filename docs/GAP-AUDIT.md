@@ -414,3 +414,18 @@ Device-required after the next build (unchanged, honest): install + smoke on a r
 - حتمية اللقطات: طور المؤشر الوامض يُوحَّد قبل كل لقطة في sheets_keyboard،
   وتاريخ «اشتريتها في» أصبح من mizanNow لا DateTime.now (كان يكسر الذهبية
   يوميًّا — خطأ حقيقي اكتشفته اللقطة المتذبذبة، لا مجرد ضبط اختبار).
+
+## 2026-11-24 18:30 — Reconciliation, corrections to stale lines above (code traced, not comments)
+Corrections (the older lines in this file are stale where they conflict):
+- Line ~33 "غائب في الكود": now present in code: /admin (admin v2, server-decided access via is_admin(), migration 0009 applied to dev, no admin row yet), account deletion (account_panel.dart + 0007 delete_my_account, dialog needs typed word + password), favorites (More + home), deep links `?tab=fired` and `/wallet?from=weekly` (app.dart, wallet_screen.dart), unread indicator (home_screen.dart, alerts_home.dart, wave_nav.dart), notification explainer (push_panel.dart, shown before the OS prompt).
+- Notification permission UI (old lines 33, 58, 100, 214, 277, 304): the explainer, permission states and token registration now exist (push_service.dart, push_panel.dart, 0010/0011 applied to dev). Still false to say "مفعّلة": no push SENDER exists, so nothing is delivered. The UI says so. pushSenderLiveProvider stays false.
+- Weekly card (line ~154): the "STILL MISSING" list there was closed later (lines 157, 351). Current state: setting off by default, one-tap off, close for the week, stale wording without percentage, `from=weekly` link.
+- Account deletion and /admin are no longer "owner decisions" in the list at line ~280: both exist and were approved in the user's own messages; remaining owner-held items are in the run reports.
+Still not built or not verified (honest list):
+- Push sender (server-side alert evaluation + FCM v1). Not built. Server has no price source or EGP derivation (prices are derived on-device from a public source), so a server sender needs its own price fetch plus derivation parity, otherwise it would notify on numbers the app does not show.
+- Native: google-services plugin 4.4.2 with AGP 9.3.1, firebase_messaging token APIs (getToken/deleteToken are marked deprecated in 17.x), Android 13 permission flow: none built or run on a device.
+- Own-row isolation of device_tokens was tested with synthetic users inside rolled-back SQL (see below), not through the Flutter client on a device.
+- Compare (19.10a) stays gated by compareUnlockProvider (no ads). Drive backup stays off (kDriveBackupEnabled=false).
+- Not re-verified clause by clause: zakat accordion/per-field live value, market map, hero sparklines, tablet layouts beyond the 768 test.
+Push token ownership (tested, synthetic users, rolled back on dev): A sees own row only; B sees 0 of A's rows, cannot update or delete them, cannot insert a row as A; B registering A's token (same device, new login) takes ownership via register_device_token and A then sees 0; short token rejected; anon cannot call the RPC or select; deleting the account cascades its tokens. Client: sign-out and account deletion first delete the token row (session still valid), revoke the token at FCM, and reset the UI state; failures never block sign-out (tests: push_signout_test).
+google-services.json: contains only the client API key and ids (public by design, protected by key restrictions, not secrecy). Kept untracked/gitignored. For the single build it must be placed at android/app/google-services.json from the Firebase console; restricting the key to the Android app needs the signing SHA-1 (device phase).

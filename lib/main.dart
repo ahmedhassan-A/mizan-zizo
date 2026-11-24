@@ -41,6 +41,7 @@ Future<void> main() async {
       accountDeleterProvider.overrideWithValue(gateway is AccountDeleter ? gateway as AccountDeleter : null),
       remoteStoreProvider.overrideWithValue(remote),
       goldOhlcSourceProvider.overrideWithValue(ohlc),
+      signOutHooksProvider.overrideWith((ref) => [() => ref.read(pushUnregisterProvider)()]),
       pushGatewayProvider.overrideWithValue(supabaseConfigured ? FirebasePushGateway() : null),
       pushTokenStoreProvider.overrideWithValue(supabaseConfigured ? SupabasePushTokenStore(Supabase.instance.client) : null),
       adminRoleCheckerProvider.overrideWithValue(supabaseConfigured ? SupabaseAdminRoleChecker(Supabase.instance.client) : null),

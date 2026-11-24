@@ -17,6 +17,9 @@ abstract class PushGateway {
   /// يطلب إذن النظام. لا يُنادى إلا بعد شرح داخل التطبيق وضغط المستخدم.
   Future<PushPermission> request();
   Future<String?> token();
+
+  /// يبطل التوكن الحالي عند FCM (يتولّد غيره لاحقًا). يُنادى عند الخروج.
+  Future<void> revokeToken();
 }
 
 /// مخزن توكنات الأجهزة على الخادم (جدول device_tokens، الهجرة 0010): صفوف المستخدم نفسه فقط.
@@ -57,6 +60,9 @@ class FirebasePushGateway implements PushGateway {
 
   @override
   Future<String?> token() async => (await _fm())?.getToken();
+
+  @override
+  Future<void> revokeToken() async => (await _fm())?.deleteToken();
 }
 
 class SupabasePushTokenStore implements PushTokenStore {
@@ -64,7 +70,7 @@ class SupabasePushTokenStore implements PushTokenStore {
   final SupabaseClient _c;
   @override
   Future<void> save(String token) async {
-    await _c.from('device_tokens').upsert({'token': token, 'platform': 'android'}, onConflict: 'token');
+    await _c.rpc('register_device_token', params: {'p_token': token, 'p_platform': 'android'});
   }
 
   @override
@@ -89,6 +95,8 @@ class PushState {
 class PushController extends Notifier<PushState> {
   @override
   PushState build() => const PushState();
+
+  void reset() => state = const PushState();
 
   /// يُنادى بعد شرح داخل التطبيق وضغط صريح. كل أو لا شيء: التوكن لا يُعتبر مسجّلًا إلا بعد حفظه على الخادم.
   Future<void> enable() async {
@@ -127,3 +135,21 @@ class PushController extends Notifier<PushState> {
 }
 
 final pushControllerProvider = NotifierProvider<PushController, PushState>(PushController.new);
+
+/// عند الخروج: نحذف صف التوكن من الخادم (وما زال المستخدم داخلًا) ثم نبطل التوكن عند FCM،
+/// فلا تصل إشعارات الحساب السابق لمن يدخل بعده على نفس الجهاز. أفضل جهد: الفشل لا يمنع الخروج.
+final pushUnregisterProvider = Provider<Future<void> Function()>((ref) {
+  return () async {
+    final g = ref.read(pushGatewayProvider);
+    final store = ref.read(pushTokenStoreProvider);
+    if (g == null) return;
+    try {
+      final t = await g.token();
+      if (t != null && t.isNotEmpty && store != null) await store.remove(t);
+    } catch (_) {}
+    try {
+      await g.revokeToken();
+    } catch (_) {}
+    ref.read(pushControllerProvider.notifier).reset();
+  };
+});
