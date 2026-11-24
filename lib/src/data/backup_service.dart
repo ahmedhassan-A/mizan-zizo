@@ -25,8 +25,11 @@ const kBackupFormat = 'mizan-backup';
 const kBackupFormatVersion = 3;
 
 class BackupFormatException implements Exception {
-  const BackupFormatException(this.message);
+  const BackupFormatException(this.message, {this.en});
   final String message;
+
+  /// نسخة إنجليزية للعرض لو وُجدت.
+  final String? en;
   @override
   String toString() => message;
 }
@@ -156,7 +159,8 @@ String encodeBackup(BackupSnapshot snapshot, {required DateTime now}) {
   for (final z in snapshot.zakatRecords) {
     if (!zakatReportWithinCaps(z.reportJson)) {
       throw const BackupFormatException(
-          'في سجل زكاة قديم أكبر من الحد المسموح، فالنسخة مااتعملتش عشان ماتبقاش ملف مش هيتفتح. بياناتك سليمة على جهازك. ماتمسحش سجلات الزكاة؛ لسه مفيش حل تلقائي لنسخة فيها السجل ده.');
+          'في سجل زكاة قديم أكبر من الحد المسموح، فالنسخة مااتعملتش عشان ماتبقاش ملف مش هيتفتح. بياناتك سليمة على جهازك. ماتمسحش سجلات الزكاة؛ لسه مفيش حل تلقائي لنسخة فيها السجل ده.',
+          en: 'An old zakat record is over the size limit, so the backup was not made (it would not be restorable). Your data is intact on this device. Do not delete zakat records; there is no automatic fix yet for a backup containing this record.');
     }
   }
   final payload = _payload(snapshot);

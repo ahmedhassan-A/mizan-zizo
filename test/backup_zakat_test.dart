@@ -182,4 +182,17 @@ void zakatCapTests() {
     }
     expect(zakatReportWithinCaps(rec('n', '100').reportJson), isTrue, reason: 'تقرير حقيقي سليم');
   });
+
+  // عقد: toJson لتقرير الزكاة نصوص وأعداد صحيحة صغيرة فقط. إضافة حقل رقمي عشري/أُسّي/ضخم تكسر هذا الاختبار عمدًا
+  // لأن zakatReportWithinCaps يرفض غير الصحيح (لا نفترض تطابق Postgres numeric)؛ حدّث السقف والاختبار معًا.
+  test('عقد أرقام تقرير الزكاة: لا أرقام عشرية ولا ضخمة في toJson', () {
+    void walk(Object? v) {
+      if (v is double) fail('رقم عشري في التقرير: $v');
+      if (v is int) expect(v.abs() <= 1000000, isTrue);
+      if (v is List) v.forEach(walk);
+      if (v is Map) v.values.forEach(walk);
+    }
+
+    walk(jsonDecode(rec('c', '100').reportJson));
+  });
 }

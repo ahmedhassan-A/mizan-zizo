@@ -193,7 +193,7 @@ class _BackupPanelState extends ConsumerState<BackupPanel> {
       ref.invalidate(lastBackupProvider);
       _say(tr('النسخة المشفّرة جاهزة. احتفظ بالملف وبكلمة السر، من غيرها مش هتتفتح.', 'The encrypted backup is ready. Keep the file and the password; it cannot be opened without them.'));
     } on BackupFormatException catch (e) {
-      _say(e.message, error: true);
+      _say(tr(e.message, e.en ?? e.message), error: true);
     } catch (_) {
       _say(tr('النسخة ماتعملتش. جرّب تاني.', 'The backup wasn\'t made. Try again.'), error: true);
     } finally {

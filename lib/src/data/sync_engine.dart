@@ -182,7 +182,7 @@ class SyncReport {
 
   /// عناصر معزولة لتجاوزها حدود الحجم: لم تُرفع وبقيت على الجهاز كما هي (للعرض في شاشة الحساب).
   final List<String> quarantined = [];
-  bool get ok => failures.isEmpty;
+  bool get ok => failures.isEmpty && quarantined.isEmpty;
 }
 
 /// أقصى عدد عمليات في دفعة واحدة عند الخادم (تحت سقف الخادم 500).
@@ -729,9 +729,6 @@ class SyncEngine {
       // الأجزاء السابقة ثابتة (المطابقة التالية تتعامل معها كمزامنة سابقة) والباقي يُعاد تخطيطه بعد جلب جديد.
       final plan = planPushChunks(batch, max: _chunkSize);
       for (final q in plan.quarantined) {
-        final m = 'عنصر أكبر من حد المزامنة: $q. مترفعش وبياناتك على الجهاز زي ما هي؛ باقي التغييرات اترفعت. '
-            'هيفضل معلّق لحد ما يتغيّر، وماعندناش حل تلقائي ليه.';
-        if (!rep.failures.contains(m)) rep.failures.add(m);
         if (!rep.quarantined.contains(q)) rep.quarantined.add(q);
       }
       final chunks = plan.chunks;

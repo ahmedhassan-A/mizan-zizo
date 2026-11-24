@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/ui_lang.dart';
 import 'alerts_db.dart';
 import 'alerts_providers.dart';
 import 'auth_state.dart';
@@ -99,19 +100,27 @@ final unresolvedSaleConflictsProvider = Provider<int>((ref) {
   return list.where((c) => c.isUnresolvedSale).length;
 });
 
-/// رسالة صادقة بما رُفع وما لم يُرفع. العناصر المعزولة دائمة لا تُعاد بالمحاولة؛ بقية المشاكل تُعاد.
+/// رسالة صادقة بما رُفع وما لم يُرفع. العناصر المعزولة (rep.quarantined، بنية منفصلة) دائمة لا تُعاد بالمحاولة؛
+/// بقية rep.failures تُعاد. لا نصائح حذف ولا وعد بحل تلقائي.
 String syncFailureMessage(SyncReport rep) {
-  final other = rep.failures.where((f) => !f.startsWith('عنصر أكبر من حد المزامنة')).toList();
+  final other = rep.failures;
   final b = StringBuffer();
   if (rep.quarantined.isNotEmpty) {
-    b.write('المزامنة اترفع منها ${rep.pushed} بس: ${rep.quarantined.length} عنصر ما اترفعش لأن حجمه أكبر من حد المزامنة، وهو: ${rep.quarantined.join('، ')}. '
-        'ده مش هيتحل بإعادة المحاولة، والعنصر باقي على جهازك سليم ومش متزامن مع حسابك.');
+    final n = rep.quarantined.length;
+    final names = rep.quarantined.join(tr('، ', ', '));
+    b.write(tr(
+      'المزامنة اترفع منها ${rep.pushed} بس: $n عنصر ما اترفعش لأن حجمه أكبر من حد المزامنة، وهو: $names. '
+          'ده مش هيتحل بإعادة المحاولة، والعنصر باقي على جهازك سليم ومش متزامن مع حسابك.',
+      'Sync uploaded only ${rep.pushed}: $n item(s) were not uploaded because they are over the sync size limit: $names. '
+          'Retrying will not fix this. The item stays intact on your device and is not synced to your account.',
+    ));
   }
   if (other.isNotEmpty) {
     if (b.isNotEmpty) b.write(' ');
     b.write(other.length == 1 && other.first.length <= 220
         ? other.first
-        : 'في ${other.length} مشكلة تانية في المزامنة، بياناتك المحلية سليمة وهنعيد المحاولة.');
+        : tr('في ${other.length} مشكلة تانية في المزامنة، بياناتك المحلية سليمة وهنعيد المحاولة.',
+            '${other.length} other sync problem(s). Your local data is intact and we will retry.'));
   }
   return b.toString();
 }
