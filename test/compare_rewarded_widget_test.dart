@@ -24,24 +24,26 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   SharedPreferences.setMockInitialValues(<String, Object>{});
 
-  Widget wrap(RewardedAdOutcome o) => ProviderScope(
-    overrides: [
-      rewardedAdGatewayProvider.overrideWithValue(
-        o == RewardedAdOutcome.unavailable
-            ? const UnavailableRewardedAdGateway()
-            : outcomeGateway(o),
-      ),
-      priceHistoryProvider.overrideWithValue(_Empty()),
-    ],
-    child: MaterialApp(
-      debugShowCheckedModeBanner: false,
-      theme: MizanTheme.dark(),
-      locale: const Locale('ar'),
-      localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      supportedLocales: const [Locale('ar')],
-      home: const CompareScreen(),
-    ),
-  );
+  Widget wrap(RewardedAdOutcome o, {RewardedAdGateway? gateway}) =>
+      ProviderScope(
+        overrides: [
+          rewardedAdGatewayProvider.overrideWithValue(
+            gateway ??
+                (o == RewardedAdOutcome.unavailable
+                    ? const UnavailableRewardedAdGateway()
+                    : outcomeGateway(o)),
+          ),
+          priceHistoryProvider.overrideWithValue(_Empty()),
+        ],
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: MizanTheme.dark(),
+          locale: const Locale('ar'),
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          supportedLocales: const [Locale('ar')],
+          home: const CompareScreen(),
+        ),
+      );
 
   setUp(() {
     mizanClock = () => DateTime(2026, 11, 25, 12, 0);
@@ -138,4 +140,31 @@ void main() {
       },
     );
   }
+
+  testWidgets(
+    'UI: earned callback AFTER the dialog said dismissed unlocks the tool without restart (and closing the dialog first is fine)',
+    (tester) async {
+      tester.view.physicalSize = const Size(780, 1688);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(tester.view.reset);
+      final g = FakeRewardedGateway(() async => RewardedAdOutcome.dismissed);
+      await tester.pumpWidget(wrap(RewardedAdOutcome.dismissed, gateway: g));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('افتحها بمشاهدة إعلان'));
+      await tester.pumpAndSettle();
+      expect(find.text('الإعلان اتقفل قبل ما يخلص'), findsOneWidget);
+      await tester.tap(find.text('تمام'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('افتحها بمشاهدة إعلان'),
+        findsOneWidget,
+        reason: 'still locked',
+      );
+      g.onEarned!(); // genuine SDK earned event arriving after the UI said dismissed
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pumpAndSettle();
+      expect(find.text('افتحها بمشاهدة إعلان'), findsNothing);
+      expect(find.text('قارن'), findsOneWidget);
+    },
+  );
 }

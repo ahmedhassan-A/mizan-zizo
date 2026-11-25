@@ -422,4 +422,31 @@ void main() {
     await settle();
     expect(c.read(compareUnlockProvider), isFalse);
   });
+
+  test('CHANGED SCOPE: earned callback after dismissed credits ONLY the original account A, never the active B', () async {
+    final gw = _Gw()..as('A');
+    final g = FakeRewardedGateway(() async => RewardedAdOutcome.dismissed);
+    final c = await boot(gw, g);
+    expect(
+      await c.read(rewardedCompareRequesterProvider).request(),
+      RewardedAdOutcome.dismissed,
+    );
+    gw.as('B');
+    await settle();
+    g.onEarned!(); // SDK earned event arrives while B is signed in
+    await settle();
+    expect(
+      c.read(compareUnlockProvider),
+      isFalse,
+      reason: 'B must stay locked',
+    );
+    final stored = (await SharedPreferences.getInstance()).getString(
+      CompareUnlockEndsAt.prefsKey,
+    )!;
+    expect(stored, contains('"user:A"'));
+    expect(stored, isNot(contains('"user:B"')));
+    gw.as('A');
+    await settle();
+    expect(c.read(compareUnlockProvider), isTrue, reason: 'A gets it back');
+  });
 }
