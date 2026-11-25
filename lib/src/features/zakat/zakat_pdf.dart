@@ -126,7 +126,7 @@ class ZakatReportData {
   factory ZakatReportData.decode(String source) {
     try {
       final m = jsonDecode(source) as Map<String, Object?>;
-      if (m['v'] != 1) throw const FormatException('إصدار غير مدعوم');
+      if (m['v'] != 1) throw const FormatException('unsupported-version'); // diagnostic only: decode path; callers show generic localized text
       return ZakatReportData(
         title: m['title'] as String,
         dateLine: m['dateLine'] as String,
@@ -146,7 +146,7 @@ class ZakatReportData {
     } on FormatException {
       rethrow;
     } catch (_) {
-      throw const FormatException('سجل غير صالح');
+      throw const FormatException('invalid-record'); // diagnostic only: decode path; callers show generic localized text
     }
   }
 

@@ -368,7 +368,7 @@ class SyncEngine {
         // ignore: prefer_initializing_formals
         _remote = remote {
     if (!ownerId.startsWith('u:')) {
-      throw ArgumentError('المزامنة لحساب مسجَّل فقط، لا للضيف');
+      throw ArgumentError('sync-requires-signed-in-account'); // diagnostic only: constructor guard, developer error
     }
     ensureSchema(db);
   }

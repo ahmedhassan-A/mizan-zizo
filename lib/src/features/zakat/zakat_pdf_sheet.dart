@@ -10,9 +10,17 @@ import '../../data/zakat_record.dart';
 import '../../data/auth_state.dart';
 import '../../engines/zakat_engine.dart';
 import '../../pricing/models.dart';
+
 import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
 import 'zakat_pdf.dart';
+
+/// قيمة سطر «الزكاة المستحقة» كما ظهرت للمستخدم. التسمية مبنية بـtr في buildZakatReportData،
+/// فمطابقة البادئة العربية فقط كانت ترمي StateError عند الحفظ في الوضع الإنجليزي (السجل لم يُحفظ).
+String zakatDueRowValue(ZakatReportData data) => data.sections
+    .expand((s) => s.rows)
+    .firstWhere((r) => r.label.startsWith('الزكاة المستحقة') || r.label.startsWith('Zakat due'))  // l10n-ok: match keys for the localized due-row label (both language prefixes)
+    .value;
 
 /// المعاينة الإلزامية قبل الحفظ/المشاركة (19.8): الورقة بيضاء دائمًا (ورق)،
 /// وتُرسم من نفس بيانات التقرير التي يُولَّد منها الـPDF.
@@ -177,10 +185,7 @@ class _ZakatPdfSheetState extends ConsumerState<_ZakatPdfSheet> {
       await ref.read(zakatRecordsProvider.notifier).save(ZakatRecord(
             id: 'zr_${now.microsecondsSinceEpoch}',
             savedAt: now,
-            dueText: data.sections
-                .expand((s) => s.rows)
-                .firstWhere((r) => r.label.startsWith('الزكاة المستحقة'))
-                .value,
+            dueText: zakatDueRowValue(data),
             reached: widget.result.reached,
             reportJson: data.encode(),
           ));

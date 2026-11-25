@@ -42,7 +42,7 @@ class SaleEngine {
     Decimal? feesEgp,
   }) {
     if (soldGrams <= zero || soldGrams > holdingGrams) {
-      throw ArgumentError('كمية بيع غير صالحة');
+      throw ArgumentError('invalid-sale-quantity'); // diagnostic only: callers catch generically with localized text
     }
     // نصيب الكمية المباعة من التكلفة (تكلفة الجرام + نصيبها من المصنعية).
     final totalCost = const PortfolioEngine().holdingCost(

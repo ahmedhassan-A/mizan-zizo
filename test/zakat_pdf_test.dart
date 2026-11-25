@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mizan/src/core/format/numfmt.dart';
 import 'package:mizan/src/engines/zakat_engine.dart';
 import 'package:mizan/src/features/zakat/zakat_pdf.dart';
+import 'package:mizan/src/features/zakat/zakat_pdf_sheet.dart';
 import 'package:mizan/src/features/zakat/zakat_share.dart';
 import 'package:mizan/src/pricing/models.dart';
 
@@ -57,6 +58,13 @@ void main() {
         capturedAt: captured,
         date: date,
       );
+
+  test('استخراج قيمة «الزكاة المستحقة» يعمل باللغتين (كان يرمي في الإنجليزية فلا يُحفظ السجل)', () {
+    expect(zakatDueRowValue(data()), isNotEmpty); // Arabic mode (UiLang.english = false)
+    UiLang.english = true;
+    addTearDown(() => UiLang.english = false);
+    expect(zakatDueRowValue(data()), isNotEmpty); // English mode: label is 'Zakat due (2.5%)'
+  });
 
   test('سطر الأسعار يعرض تاريخ مرجع الصرف للسوق العالمي فقط', () {
     ZakatReportData d(SourceStamp st, DateTime? fx) => buildZakatReportData(

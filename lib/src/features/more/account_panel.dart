@@ -127,7 +127,7 @@ class AccountPanel extends ConsumerWidget {
 class DeleteAccountDialog extends StatefulWidget {
   const DeleteAccountDialog({super.key});
 
-  static const confirmWord = 'احذف';
+  static const confirmWord = 'احذف';  // l10n-ok: Arabic confirmation word (data); English UI prompts for DELETE and accepts() takes both — deliberate design
 
   /// الكلمة الإنجليزية المقبولة بدلها في وضع الإنجليزية (الكلمة العربية تظل مقبولة دائمًا).
   static const confirmWordEn = 'DELETE';

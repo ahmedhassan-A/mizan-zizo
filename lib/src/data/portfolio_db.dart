@@ -23,10 +23,10 @@ int pgJsonbRenderedBytes(String json) {
     // تقارير الزكاة نصوص وأعداد صحيحة صغيرة فقط (v وm). أي رقم عشري أو أُسّي أو ضخم يُرفض: لا نفترض أن عدّاد
     // Dart يطابق تمثيل Postgres numeric (أصفار لاحقة، دقة، أُس). تطابق النصوص مع Postgres غير مُثبت بقاعدة بيانات.
     if (v is int) {
-      if (v.abs() > 1000000) throw const FormatException('رقم كبير');
+      if (v.abs() > 1000000) throw const FormatException('number-too-large'); // diagnostic only: caught and swallowed by zakatReportWithinCaps; never displayed
       return v.toString().length;
     }
-    if (v is double) throw const FormatException('رقم غير صحيح غير مسموح في التقرير');
+    if (v is double) throw const FormatException('non-integer-not-allowed'); // diagnostic only: caught and swallowed; never displayed
     if (v is String) return utf8.encode(jsonEncode(v)).length;
     if (v is List) {
       var n = 2;
@@ -43,7 +43,7 @@ int pgJsonbRenderedBytes(String json) {
       }
       return n;
     }
-    throw const FormatException('نوع غير مدعوم');
+    throw const FormatException('unsupported-type'); // diagnostic only: caught and swallowed; never displayed
   }
 
   return walk(jsonDecode(json));
@@ -171,7 +171,7 @@ class PortfolioDb {
   void _guardOwner(String table, String id) {
     final r = _db.select('SELECT owner_id FROM $table WHERE id = ?', [id]);
     if (r.isNotEmpty && r.first['owner_id'] != ownerId) {
-      throw StateError('المعرف مستخدم عند مالك آخر');
+      throw StateError('id-owned-by-other-owner'); // diagnostic only: sync_engine pre-handles this with a localized message; UI catches are generic
     }
   }
 
@@ -212,7 +212,7 @@ class PortfolioDb {
   void _migrate() {
     var v = _db.userVersion;
     if (v > kSchemaVersion) {
-      throw StateError('إصدار قاعدة أحدث من التطبيق: $v > $kSchemaVersion');
+      throw StateError('schema-newer-than-app: $v > $kSchemaVersion'); // diagnostic only: fatal on open, for logs/support
     }
     if (v == 0) {
       final hasBags = _db
@@ -358,7 +358,7 @@ class PortfolioDb {
   /// يحفظ سجلًا جديدًا. المعرف المستخدم عند مالك آخر يرمي، والسجل الموجود لا يُستبدل.
   void insertZakatRecord(ZakatRecord rec) {
     if (!zakatReportWithinCaps(rec.reportJson) || rec.dueText.length > 500) {
-      throw StateError('سجل الزكاة أكبر من الحد المسموح للحفظ والمزامنة');
+      throw StateError('zakat-record-over-limit'); // diagnostic only: callers catch generically with localized text
     }
     final ownTx = _db.autocommit;
     if (ownTx) _db.execute('BEGIN IMMEDIATE');
@@ -366,7 +366,7 @@ class PortfolioDb {
       final exists = _db.select('SELECT 1 FROM zakat_records WHERE id = ?', [rec.id]);
       if (exists.isNotEmpty) {
         _guardOwner('zakat_records', rec.id);
-        throw StateError('السجل محفوظ بالفعل');
+        throw StateError('record-already-saved'); // diagnostic only: callers catch generically with localized text
       }
       _db.execute(
         'INSERT INTO zakat_records (id, owner_id, saved_at, due_text, reached, report_json) VALUES (?, ?, ?, ?, ?, ?)',
@@ -462,7 +462,7 @@ class PortfolioDb {
       _guardOwner('goals', goal.id);
       final code = goal.assetCode;
       if (code != null && (kAssetByCode[code] == null || (kAssetByCode[code]!.kind == AssetKind.goldGram) != (goal.metal == 'GOLD'))) {
-        throw ArgumentError('أصل الهدف لا يطابق معدنه');
+        throw ArgumentError('goal-asset-metal-mismatch'); // diagnostic only: callers catch generically with localized text
       }
       _db.execute(
         '''INSERT INTO goals (id, owner_id, metal, target_grams, name, asset_code, updated_at)

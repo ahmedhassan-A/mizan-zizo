@@ -52,7 +52,7 @@ class AlertsDb {
   void _migrate() {
     var v = _db.userVersion;
     if (v > kSchemaVersion) {
-      throw StateError('إصدار قاعدة أحدث من التطبيق: $v > $kSchemaVersion');
+      throw StateError('schema-newer-than-app: $v > $kSchemaVersion'); // diagnostic only: fatal on open, for logs/support
     }
     if (v == 0) {
       final hasAlerts = _db
@@ -157,7 +157,7 @@ class AlertsDb {
     try {
       final existing = _db.select('SELECT owner_id FROM alerts WHERE id = ?', [rule.id]);
       if (existing.isNotEmpty && existing.first['owner_id'] != ownerId) {
-        throw StateError('المعرف مستخدم عند مالك آخر');
+        throw StateError('id-owned-by-other-owner'); // diagnostic only: sync_engine pre-handles this with a localized message; UI catches are generic
       }
       _db.execute(
         '''INSERT INTO alerts (id, owner_id, asset_code, kind, direction, threshold_egp, change_pct, basis, cooldown_min, active, last_triggered_at, created_at, updated_at)
