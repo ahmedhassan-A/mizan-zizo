@@ -91,3 +91,57 @@ test("messages are data-only with uid; unregistered detection", () => {
   assert.equal(isUnregistered(500, "internal"), false);
   assert.equal(div(fromInt(1), fromInt(4)), ONE / 4n);
 });
+
+import { readAllRules, budgetExhausted, RULES_PAGE, RULES_MAX, EVAL_BUDGET_MS } from "../evaluate.ts";
+
+test("traversal: reads every page in order until a short page (F8: no rule skipped by a fixed window)", async () => {
+  const mk = (n: number, tag: string) => Array.from({ length: n }, (_, i) => ({ id: `${tag}-${i}` }) as any);
+  const pages: Record<number, any[]> = { 0: mk(RULES_PAGE, "a"), [RULES_PAGE]: mk(RULES_PAGE, "b"), [2 * RULES_PAGE]: mk(7, "c") };
+  const calls: [number, number][] = [];
+  const r = await readAllRules(async (from, to) => { calls.push([from, to]); return { rows: pages[from] ?? [], error: false }; });
+  assert.equal(r.error, false);
+  assert.equal(r.capped, false);
+  assert.equal(r.rules.length, 2 * RULES_PAGE + 7);
+  assert.equal(r.rules[0].id, "a-0");
+  assert.equal(r.rules[RULES_PAGE].id, "b-0");
+  assert.equal(r.rules[2 * RULES_PAGE].id, "c-0");
+  assert.deepEqual(calls, [[0, RULES_PAGE - 1], [RULES_PAGE, 2 * RULES_PAGE - 1], [2 * RULES_PAGE, 3 * RULES_PAGE - 1]]);
+});
+
+test("traversal: single partial page means one fetch, no extra requests", async () => {
+  let calls = 0;
+  const r = await readAllRules(async () => { calls++; return { rows: [{ id: "x" } as any], error: false }; });
+  assert.equal(calls, 1);
+  assert.equal(r.rules.length, 1);
+  assert.equal(r.capped, false);
+});
+
+test("traversal: empty first page yields no rules and no error", async () => {
+  const r = await readAllRules(async () => ({ rows: [], error: false }));
+  assert.equal(r.rules.length, 0);
+  assert.equal(r.error, false);
+});
+
+test("traversal: hard cap at RULES_MAX stops the run and reports capped", async () => {
+  let calls = 0;
+  const r = await readAllRules(async () => { calls++; return { rows: Array.from({ length: RULES_PAGE }, (_, i) => ({ id: `r-${i}` }) as any), error: false }; });
+  assert.equal(calls, RULES_MAX / RULES_PAGE);
+  assert.equal(r.rules.length, RULES_MAX);
+  assert.equal(r.capped, true);
+  assert.equal(r.error, false);
+});
+
+test("traversal: a page error aborts immediately and keeps already-read rows flagged", async () => {
+  let calls = 0;
+  const r = await readAllRules(async () => { calls++; return calls === 2 ? { rows: [], error: true } : { rows: Array.from({ length: RULES_PAGE }, () => ({ id: "z" }) as any), error: false }; });
+  assert.equal(calls, 2);
+  assert.equal(r.error, true);
+  assert.equal(r.rules.length, RULES_PAGE);
+});
+
+test("budget: exhausted only strictly after EVAL_BUDGET_MS", () => {
+  assert.equal(budgetExhausted(1000, 1000 + EVAL_BUDGET_MS), false);
+  assert.equal(budgetExhausted(1000, 1000 + EVAL_BUDGET_MS + 1), true);
+  assert.equal(EVAL_BUDGET_MS, 40000);
+  assert.equal(RULES_MAX, 10000);
+});

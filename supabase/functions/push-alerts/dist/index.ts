@@ -126,6 +126,32 @@ function evaluateRule(rule: Rule, spot: Spot, nowMs: number, thr: Dec | null, c:
   return hit ? { fire: true } : { fire: false, reason: "no-cross" };
 }
 
+// ---- Paged traversal (F8 fairness): every active threshold rule is visited across runs, not a fixed window.
+const RULES_PAGE = 1000;
+const RULES_MAX = 10000;
+const EVAL_BUDGET_MS = 40000;
+
+interface Page { rows: Rule[]; error: boolean }
+interface ReadResult { rules: Rule[]; error: boolean; capped: boolean }
+
+/** Reads active threshold rules page by page in the caller's stable order ((owner_id, id) in production).
+ *  Stops on a short page (end of table) or at the hard RULES_MAX cap (capped=true); any page error aborts. */
+async function readAllRules(fetchPage: (from: number, to: number) => Promise<Page>): Promise<ReadResult> {
+  const rules: Rule[] = [];
+  for (let from = 0; from < RULES_MAX; from += RULES_PAGE) {
+    const pg = await fetchPage(from, from + RULES_PAGE - 1);
+    if (pg.error) return { rules, error: true, capped: false };
+    rules.push(...pg.rows);
+    if (pg.rows.length < RULES_PAGE) return { rules, error: false, capped: false };
+  }
+  return { rules, error: false, capped: true };
+}
+
+/** True when the run's time budget is exhausted; the caller stops evaluating and reports timedOut. */
+function budgetExhausted(t0Ms: number, nowMs: number): boolean {
+  return nowMs - t0Ms > EVAL_BUDGET_MS;
+}
+
 // ---- recipients.ts
 interface DeviceRow { token: string; user_id: string; confirmed_at: string | null; last_seen_at: string }
 const FRESH_MS = 24 * 3600 * 1000;
@@ -241,23 +267,20 @@ async function evaluate() {
   const spot = await getSpot();
   if (!spot) return json({ ok: true, skipped: "no_fresh_spot" });
   // Paged read in a stable order (owner_id, id) so no rule is skipped by a fixed window; hard caps bound one run (server also caps 200 alerts per user).
-  const PAGE = 1000, MAX_RULES = 10000, BUDGET_MS = 40000;
   const t0 = Date.now();
-  const all: Rule[] = [];
-  for (let from = 0; from < MAX_RULES; from += PAGE) {
+  const read = await readAllRules(async (from, to) => {
     const pg = await c.from("alerts").select("id,owner_id,asset_code,kind,direction,threshold_egp,basis,cooldown_min,active,last_triggered_at")
-      .eq("active", true).eq("kind", "threshold").order("owner_id").order("id").range(from, from + PAGE - 1);
-    if (pg.error) return json({ ok: false, error: "db_read" }, 500);
-    all.push(...(pg.data as Rule[]));
-    if ((pg.data as Rule[]).length < PAGE) break;
-  }
-  const rules = { data: all };
+      .eq("active", true).eq("kind", "threshold").order("owner_id").order("id").range(from, to);
+    return { rows: (pg.data as Rule[]) ?? [], error: !!pg.error };
+  });
+  if (read.error) return json({ ok: false, error: "db_read" }, 500);
+  const rules = { data: read.rules };
   let timedOut = false;
   const now = Date.now();
   let fired = 0, sent = 0, dropped = 0, reverted = 0, noDevice = 0, claimLost = 0;
   const why: Record<string, number> = {};
   for (const r of rules.data as Rule[]) {
-    if (Date.now() - t0 > BUDGET_MS) { timedOut = true; break; }
+    if (budgetExhausted(t0, Date.now())) { timedOut = true; break; }
     const thr = r.threshold_egp === null ? null : parse(String(r.threshold_egp));
     const v = evaluateRule(r, spot, now, thr);
     if (!v.fire) { why[v.reason ?? "?"] = (why[v.reason ?? "?"] ?? 0) + 1; continue; }

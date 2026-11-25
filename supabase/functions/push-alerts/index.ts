@@ -8,7 +8,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { parse } from "./decimal.ts";
 import type { Dec } from "./decimal.ts";
 import type { Spot } from "./derive.ts";
-import { evaluateRule } from "./evaluate.ts";
+import { evaluateRule, readAllRules, budgetExhausted } from "./evaluate.ts";
 import type { Rule } from "./evaluate.ts";
 import { alertMessage, confirmMessage, eligibleDevices, isUnregistered } from "./recipients.ts";
 
@@ -99,23 +99,20 @@ async function evaluate() {
   const spot = await getSpot();
   if (!spot) return json({ ok: true, skipped: "no_fresh_spot" });
   // Paged read in a stable order (owner_id, id) so no rule is skipped by a fixed window; hard caps bound one run (server also caps 200 alerts per user).
-  const PAGE = 1000, MAX_RULES = 10000, BUDGET_MS = 40000;
   const t0 = Date.now();
-  const all: Rule[] = [];
-  for (let from = 0; from < MAX_RULES; from += PAGE) {
+  const read = await readAllRules(async (from, to) => {
     const pg = await c.from("alerts").select("id,owner_id,asset_code,kind,direction,threshold_egp,basis,cooldown_min,active,last_triggered_at")
-      .eq("active", true).eq("kind", "threshold").order("owner_id").order("id").range(from, from + PAGE - 1);
-    if (pg.error) return json({ ok: false, error: "db_read" }, 500);
-    all.push(...(pg.data as Rule[]));
-    if ((pg.data as Rule[]).length < PAGE) break;
-  }
-  const rules = { data: all };
+      .eq("active", true).eq("kind", "threshold").order("owner_id").order("id").range(from, to);
+    return { rows: (pg.data as Rule[]) ?? [], error: !!pg.error };
+  });
+  if (read.error) return json({ ok: false, error: "db_read" }, 500);
+  const rules = { data: read.rules };
   let timedOut = false;
   const now = Date.now();
   let fired = 0, sent = 0, dropped = 0, reverted = 0, noDevice = 0, claimLost = 0;
   const why: Record<string, number> = {};
   for (const r of rules.data as Rule[]) {
-    if (Date.now() - t0 > BUDGET_MS) { timedOut = true; break; }
+    if (budgetExhausted(t0, Date.now())) { timedOut = true; break; }
     const thr = r.threshold_egp === null ? null : parse(String(r.threshold_egp));
     const v = evaluateRule(r, spot, now, thr);
     if (!v.fire) { why[v.reason ?? "?"] = (why[v.reason ?? "?"] ?? 0) + 1; continue; }

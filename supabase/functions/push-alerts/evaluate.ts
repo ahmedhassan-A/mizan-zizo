@@ -27,3 +27,29 @@ export function evaluateRule(rule: Rule, spot: Spot, nowMs: number, thr: Dec | n
   const hit = rule.direction === "above" ? price >= thr : price <= thr;
   return hit ? { fire: true } : { fire: false, reason: "no-cross" };
 }
+
+// ---- Paged traversal (F8 fairness): every active threshold rule is visited across runs, not a fixed window.
+export const RULES_PAGE = 1000;
+export const RULES_MAX = 10000;
+export const EVAL_BUDGET_MS = 40000;
+
+export interface Page { rows: Rule[]; error: boolean }
+export interface ReadResult { rules: Rule[]; error: boolean; capped: boolean }
+
+/** Reads active threshold rules page by page in the caller's stable order ((owner_id, id) in production).
+ *  Stops on a short page (end of table) or at the hard RULES_MAX cap (capped=true); any page error aborts. */
+export async function readAllRules(fetchPage: (from: number, to: number) => Promise<Page>): Promise<ReadResult> {
+  const rules: Rule[] = [];
+  for (let from = 0; from < RULES_MAX; from += RULES_PAGE) {
+    const pg = await fetchPage(from, from + RULES_PAGE - 1);
+    if (pg.error) return { rules, error: true, capped: false };
+    rules.push(...pg.rows);
+    if (pg.rows.length < RULES_PAGE) return { rules, error: false, capped: false };
+  }
+  return { rules, error: false, capped: true };
+}
+
+/** True when the run's time budget is exhausted; the caller stops evaluating and reports timedOut. */
+export function budgetExhausted(t0Ms: number, nowMs: number): boolean {
+  return nowMs - t0Ms > EVAL_BUDGET_MS;
+}
