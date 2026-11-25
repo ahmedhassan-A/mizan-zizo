@@ -66,11 +66,7 @@ class HomePortfolioCard extends ConsumerWidget {
         hint: unresolvedSales > 0 ? context.t.pcHint(unresolvedSales) : null,
         child: ExcludeSemantics(
           child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: p.surface,
-              borderRadius: BorderRadius.circular(MizanRadii.lg),
-              border: Border.all(color: p.hairline),
-            ),
+            decoration: mizanPanelDecoration(p),
             child: Material(
               type: MaterialType.transparency,
               child: InkWell(

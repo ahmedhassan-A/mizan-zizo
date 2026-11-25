@@ -98,8 +98,8 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(_app(PortfolioDb.openAt(':memory:')));
     await tester.pumpAndSettle();
-    final card24 = find.ancestor(of: find.text('ذهب عيار 24'), matching: find.byType(Card)).first;
-    final cardUsd = find.ancestor(of: find.text('دولار أمريكي'), matching: find.byType(Card)).first;
+    final card24 = find.ancestor(of: find.text('ذهب عيار 24'), matching: find.byKey(const ValueKey('home-assets-panel'))).first;
+    final cardUsd = find.ancestor(of: find.text('دولار أمريكي'), matching: find.byKey(const ValueKey('home-assets-panel'))).first;
     expect(tester.widget(card24), same(tester.widget(cardUsd)), reason: 'كل الأصول المختارة في بطاقة واحدة');
     expect(find.descendant(of: card24, matching: find.byType(Divider)), findsNWidgets(4),
         reason: 'أربعة فواصل رفيعة بين خمسة صفوف');

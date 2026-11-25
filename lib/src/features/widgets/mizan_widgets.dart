@@ -335,3 +335,15 @@ class ContentWidth extends StatelessWidget {
     );
   }
 }
+
+
+/// سطح اللوحة الموحّد (مرجع «Ember»): رمادي فحمي بتدرج رأسي خفيف وحد رفيع، لكل اللوحات الرئيسية.
+BoxDecoration mizanPanelDecoration(MizanPalette p) => BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [Color.alphaBlend(const Color(0x14FFFFFF), p.surface), p.surface],
+      ),
+      borderRadius: BorderRadius.circular(MizanRadii.lg),
+      border: Border.all(color: p.hairline),
+    );

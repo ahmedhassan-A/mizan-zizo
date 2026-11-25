@@ -60,14 +60,21 @@ class HomeScreen extends ConsumerWidget {
             const _UnreadAlertsRow(),
             if (minis.isNotEmpty) ...[
               // بطاقة ثانوية واحدة هادئة بفواصل رفيعة (تركيب المرجع: بطل واحد وثانويات أهدأ منه)، بدل خمس بطاقات متطابقة تنافس البطل.
-              Card(
-                child: Column(
-                  children: [
-                    for (var i = 0; i < minis.length; i++) ...[
-                      if (i > 0) Divider(color: p.hairline, height: 1),
-                      _HomeAssetRow(quote: minis[i], format: format),
+              DecoratedBox(
+                key: const ValueKey('home-assets-panel'),
+                decoration: mizanPanelDecoration(p),
+                child: Material(
+                  type: MaterialType.transparency,
+                  clipBehavior: Clip.antiAlias,
+                  borderRadius: BorderRadius.circular(MizanRadii.lg),
+                  child: Column(
+                    children: [
+                      for (var i = 0; i < minis.length; i++) ...[
+                        if (i > 0) Divider(color: p.hairline, height: 1),
+                        _HomeAssetRow(quote: minis[i], format: format),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
               const SizedBox(height: MizanSpacing.x4),
@@ -92,15 +99,7 @@ class _HeroCard extends ConsumerWidget {
     final series = ref.watch(heroHistoryProvider).asData?.value ?? const <DatedPrice>[];
     // سطح مطفي صلب بحد هادئ (مرجع «Ember»): الذهبي للرقم فقط، بلا تدرج ولا حد ذهبي.
     return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color.alphaBlend(const Color(0x14FFFFFF), p.surface), p.surface],
-        ),
-        borderRadius: BorderRadius.circular(MizanRadii.lg),
-        border: Border.all(color: p.hairline),
-      ),
+      decoration: mizanPanelDecoration(p),
       child: Padding(
         padding: const EdgeInsets.all(MizanSpacing.x4),
         child: Column(
@@ -500,7 +499,12 @@ class _SparkPainter extends CustomPainter {
     final flat = hi - lo < 1e-9;
     // التمديد للتخطيط فقط؛ الأرقام المكتوبة دائمًا القيم المسجّلة الفعلية.
     if (flat) { lo -= 1; hi += 1; }
-    final top = 26.0 * k, bottom = 18.0 * k, gutter = 48.0 * k;
+    final top = 26.0 * k, bottom = 18.0 * k;
+    double w(String t) => (TextPainter(text: TextSpan(text: t, style: labelStyle), textDirection: TextDirection.ltr)..layout()).width;
+    // عرض العمود = أعرض تسمية فعلية (بحد أدنى للرسم 40% من العرض).
+    final unit = tr('ج/جم', 'EGP/g');
+    final widest = [unit, ...heroAxisLabels(vals)].map(w).reduce((a, b) => a > b ? a : b);
+    final gutter = (widest + 8 * k).clamp(0.0, size.width * 0.6).toDouble();
     final plotH = size.height - top - bottom;
     // خطوط شبكة خافتة (ثلاثة) كالمرجع؛ القيمتان الحدّيتان الفعليتان فقط تُكتبان.
     final grid = Paint()..color = base.withValues(alpha: 0.28)..strokeWidth = 0.6;
@@ -547,7 +551,7 @@ class _SparkPainter extends CustomPainter {
       }
       i = j + 1;
     }
-    _label(canvas, tr('ج/جم', 'EGP/g'), Offset(0, 6 * k));
+    _label(canvas, unit, Offset(0, 6 * k));
     if (flat) {
       _label(canvas, heroAxisLabels(vals).first, Offset(0, top + plotH / 2));
     } else {

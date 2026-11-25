@@ -93,6 +93,7 @@ void main() {
     'flat_ar_dark_x1': ([0, 1, 2, 3], true, false, 1.0, false),
     'gaps_en_light_x2': ([0, 1, 2, 5, 6, 9], false, true, 2.0, true),
     'crossyear_ar_dark_x1': ([0, 1, 2, 45, 46], false, false, 1.0, false),
+    'precise_en_dark_x2': ([0, 1], false, false, 2.0, true),
     'twodays_en_dark_x1': ([0, 1], false, false, 1.0, true),
   };
   for (final e in cases.entries) {
