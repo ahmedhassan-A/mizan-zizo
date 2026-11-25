@@ -190,17 +190,61 @@ void main() {
       expect(c.read(compareUnlockProvider), isTrue);
     });
 
-    test('show never reports anything: safety cap frees the button; late earned is not credited', () async {
+    test('show reports nothing until after the cap: button freed (failed), late earned credits ONCE', () async {
       final hold = Completer<RewardedAdOutcome>();
       final g = FakeRewardedGateway(() => hold.future);
       final c = makeT(g, cap: const Duration(milliseconds: 80));
       final r = c.read(rewardedCompareRequesterProvider);
       expect(await r.request(), RewardedAdOutcome.failed);
+      expect(c.read(compareUnlockProvider), isFalse);
       hold.complete(RewardedAdOutcome.earned);
       await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(
+        c.read(compareUnlockProvider),
+        isTrue,
+        reason: 'genuine earned is not forfeited',
+      );
+      expect(
+        c.read(compareUnlockEndsAtProvider),
+        t0.add(const Duration(hours: 12)),
+      );
+    });
+
+    test(
+      'late earned while a newer request already unlocked: no double extension',
+      () async {
+        final hold = Completer<RewardedAdOutcome>();
+        final g = FakeRewardedGateway(() => hold.future);
+        final c = makeT(g, cap: const Duration(milliseconds: 80));
+        final r = c.read(rewardedCompareRequesterProvider);
+        expect(await r.request(), RewardedAdOutcome.failed);
+        g.showRun = () async => RewardedAdOutcome.earned;
+        expect(await r.request(), RewardedAdOutcome.earned);
+        final first = c.read(compareUnlockEndsAtProvider)!;
+        mizanClock = () => t0.add(const Duration(hours: 1));
+        hold.complete(RewardedAdOutcome.earned);
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        expect(
+          c.read(compareUnlockEndsAtProvider),
+          first,
+          reason: 'not extended a second time',
+        );
+      },
+    );
+
+    test('late dismissed after the cap credits nobody', () async {
+      final hold = Completer<RewardedAdOutcome>();
+      final c = makeT(
+        FakeRewardedGateway(() => hold.future),
+        cap: const Duration(milliseconds: 80),
+      );
+      expect(
+        await c.read(rewardedCompareRequesterProvider).request(),
+        RewardedAdOutcome.failed,
+      );
+      hold.complete(RewardedAdOutcome.dismissed);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
       expect(c.read(compareUnlockProvider), isFalse);
-      g.showRun = () async => RewardedAdOutcome.dismissed;
-      expect(await r.request(), RewardedAdOutcome.dismissed);
     });
   });
 

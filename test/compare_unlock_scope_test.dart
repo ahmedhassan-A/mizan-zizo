@@ -1,3 +1,4 @@
+// ignore_for_file: depend_on_referenced_packages
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -171,8 +172,8 @@ void main() {
       await settle();
       expect(
         c.read(compareUnlockProvider),
-        isFalse,
-        reason: 'nothing was persisted for A either',
+        isTrue,
+        reason: 'a genuine earned event is kept for the ORIGINAL account A',
       );
     },
   );
@@ -287,22 +288,35 @@ void main() {
     );
   });
 
-  test('persist-write failure: grant stays in memory (and across A-B-A), no crash', () async {
-    final gw = _Gw()..as('A');
-    final c = await boot(gw, outcomeGateway(RewardedAdOutcome.earned));
-    SharedPreferences.resetStatic();
-    SharedPreferencesStorePlatform.instance = _ThrowingStore();
-    c.read(compareUnlockEndsAtProvider.notifier).grantUntil(t0.add(const Duration(hours: 12)));
-    await settle();
-    expect(_ThrowingStore.attempts, greaterThan(0), reason: 'the write was really attempted and failed');
-    expect(c.read(compareUnlockProvider), isTrue);
-    gw.as('B');
-    await settle();
-    expect(c.read(compareUnlockProvider), isFalse);
-    gw.as('A');
-    await settle();
-    expect(c.read(compareUnlockProvider), isTrue, reason: 'in-memory copy survives scope flip');
-  });
+  test(
+    'persist-write failure: grant stays in memory (and across A-B-A), no crash',
+    () async {
+      final gw = _Gw()..as('A');
+      final c = await boot(gw, outcomeGateway(RewardedAdOutcome.earned));
+      SharedPreferences.resetStatic();
+      SharedPreferencesStorePlatform.instance = _ThrowingStore();
+      c
+          .read(compareUnlockEndsAtProvider.notifier)
+          .grantUntil(t0.add(const Duration(hours: 12)));
+      await settle();
+      expect(
+        _ThrowingStore.attempts,
+        greaterThan(0),
+        reason: 'the write was really attempted and failed',
+      );
+      expect(c.read(compareUnlockProvider), isTrue);
+      gw.as('B');
+      await settle();
+      expect(c.read(compareUnlockProvider), isFalse);
+      gw.as('A');
+      await settle();
+      expect(
+        c.read(compareUnlockProvider),
+        isTrue,
+        reason: 'in-memory copy survives scope flip',
+      );
+    },
+  );
 
   test('scope changes while the old scope load is pending: load does not leak into the new scope', () async {
     SharedPreferences.setMockInitialValues(<String, Object>{
@@ -333,8 +347,78 @@ void main() {
     await settle();
     hold.complete(RewardedAdOutcome.earned);
     expect(await f, RewardedAdOutcome.accountChanged);
-    expect(c.read(compareUnlockProvider), isFalse);
+    expect(c.read(compareUnlockProvider), isFalse, reason: 'not the new user');
     gw.as(null);
+    await settle();
+    expect(
+      c.read(compareUnlockProvider),
+      isTrue,
+      reason: 'kept for the guest scope that watched',
+    );
+  });
+
+  test('earned callback after the show cap: honored once for the ORIGINAL scope, never the new account', () async {
+    final gw = _Gw()..as('A');
+    final hold = Completer<RewardedAdOutcome>();
+    final c = ProviderContainer(
+      overrides: [
+        authGatewayProvider.overrideWithValue(gw),
+        rewardedAdGatewayProvider.overrideWithValue(
+          FakeRewardedGateway(() => hold.future),
+        ),
+        rewardedAdShowCapProvider.overrideWithValue(
+          const Duration(milliseconds: 50),
+        ),
+      ],
+    );
+    addTearDown(c.dispose);
+    c.read(authProvider);
+    c.listen(compareUnlockEndsAtProvider, (_, _) {});
+    c.read(freshnessClockProvider.notifier).touch();
+    await settle();
+    expect(
+      await c.read(rewardedCompareRequesterProvider).request(),
+      RewardedAdOutcome.failed,
+    );
+    gw.as('B');
+    await settle();
+    hold.complete(RewardedAdOutcome.earned); // late, genuine earned event
+    await settle();
+    expect(c.read(compareUnlockProvider), isFalse, reason: 'B must not get it');
+    gw.as('A');
+    await settle();
+    expect(
+      c.read(compareUnlockProvider),
+      isTrue,
+      reason: 'A keeps the late reward',
+    );
+    final stored = (await SharedPreferences.getInstance()).getString(
+      CompareUnlockEndsAt.prefsKey,
+    )!;
+    expect(stored, contains('"user:A"'));
+    expect(stored, isNot(contains('"user:B"')));
+  });
+
+  test('late dismissed/failed after the cap credits nobody', () async {
+    final hold = Completer<RewardedAdOutcome>();
+    final c = ProviderContainer(
+      overrides: [
+        authGatewayProvider.overrideWithValue(_Gw()..as('A')),
+        rewardedAdGatewayProvider.overrideWithValue(
+          FakeRewardedGateway(() => hold.future),
+        ),
+        rewardedAdShowCapProvider.overrideWithValue(
+          const Duration(milliseconds: 50),
+        ),
+      ],
+    );
+    addTearDown(c.dispose);
+    c.read(authProvider);
+    c.listen(compareUnlockEndsAtProvider, (_, _) {});
+    c.read(freshnessClockProvider.notifier).touch();
+    await settle();
+    await c.read(rewardedCompareRequesterProvider).request();
+    hold.complete(RewardedAdOutcome.dismissed);
     await settle();
     expect(c.read(compareUnlockProvider), isFalse);
   });

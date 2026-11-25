@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/clock.dart';
@@ -5,7 +7,7 @@ import 'pricing_service.dart';
 
 /// نتيجة محاولة عرض إعلان المكافأة.
 /// المكافأة لا تُمنح إلا في [earned] (ردّ «اكتسب المستخدم المكافأة» من المنصة نفسها).
-/// [accountChanged] ينتجه الطالب نفسه، لا المصدر: الحساب تغيّر أثناء الإعلان فلا منح.
+/// [accountChanged] ينتجه الطالب نفسه، لا المصدر: الحساب تغيّر أثناء الإعلان: المكافأة الحقيقية تُحفظ لحسابها الأصلي ولا تُمنح للحساب الجديد.
 enum RewardedAdOutcome {
   earned,
   dismissed,
@@ -54,7 +56,7 @@ final rewardedAdLoadTimeoutProvider = Provider<Duration>(
 
 /// سقف أمان لمرحلة العرض: لو لم يصل أي ردّ (اكتساب/إغلاق/فشل) خلال هذه المدة يُعتبر
 /// فاشلًا ويتحرر الزر. ليس مؤقتًا لحدّ الإعلان، فأطول إعلان مكافأة مشروع أقصر منه بكثير؛
-/// اكتساب يصل بعد هذا السقف لا يُمنح. موثّق كحدّ، لا كسياسة منتج.
+/// اكتساب حقيقي يصل بعده يُمنح لنطاقه الأصلي (لا خسارة صامتة) دون تحرير الزر مرة ثانية.
 final rewardedAdShowCapProvider = Provider<Duration>(
   (ref) => const Duration(minutes: 15),
 );
@@ -65,12 +67,25 @@ final rewardedAdShowCapProvider = Provider<Duration>(
 /// - مرحلتان: تحميل بمهلته، ثم عرض بلا مهلة قصيرة (سقف أمان فقط). إعلان يصل متأخرًا
 ///   بعد مهلة التحميل يُحرَّر ولا يُعرض.
 /// - أي استثناء من المصدر = failed بلا منح.
-/// - يُسجَّل نطاق الحساب قبل الإعلان؛ لو تغيّر عند الردّ لا يُمنح أحد: accountChanged.
+/// - يُسجَّل نطاق الحساب قبل الإعلان؛ لو تغيّر عند الردّ: accountChanged، والمنح يُحفظ للنطاق الأصلي لا الحالي.
 /// - المنح محلي ومحفوظ بنطاقه (انظر CompareUnlockEndsAt): ليس استحقاقًا خادميًّا.
 class RewardedCompareRequester {
   RewardedCompareRequester(this._ref);
   final Ref _ref;
   bool _busy = false;
+
+  /// منح واحد لكل نطاق لكل طلب (idempotent): كل طلب ينتج حدث اكتساب واحدًا على الأكثر.
+  void _credit(String scope) {
+    final existing = _ref
+        .read(compareUnlockEndsAtProvider.notifier)
+        .endsFor(scope);
+    // اكتساب متأخر وفيه منح حيّ لنفس النطاق: لا تمديد مزدوج.
+    if (existing != null && existing.isAfter(mizanNow())) return;
+    _ref
+        .read(compareUnlockEndsAtProvider.notifier)
+        .grantUntilForScope(scope, mizanNow().add(kCompareUnlockWindow));
+    _ref.read(freshnessClockProvider.notifier).touch();
+  }
 
   Future<RewardedAdOutcome?> request() async {
     if (_busy) return null;
@@ -92,15 +107,29 @@ class RewardedCompareRequester {
         if (ad == null) {
           return RewardedAdOutcome.unavailable;
         }
-        outcome = await ad.show().timeout(_ref.read(rewardedAdShowCapProvider));
+        final shown = ad.show();
+        try {
+          outcome = await shown.timeout(_ref.read(rewardedAdShowCapProvider));
+        } on TimeoutException {
+          // لا ردّ من المصدر: نحرر الزر، لكن لو وصل «اكتسب» حقيقي بعدها نمنحه
+          // لنطاقه الأصلي فقط (مرة واحدة)، لا لحساب جديد، ولا نخسر مكافأة مستحقة.
+          shown
+              .then((late) {
+                if (late == RewardedAdOutcome.earned) _credit(scope);
+              })
+              .catchError((_) {});
+          rethrow;
+        }
       } catch (_) {
         return RewardedAdOutcome.failed;
       }
       if (outcome == RewardedAdOutcome.earned) {
-        final notifier = _ref.read(compareUnlockEndsAtProvider.notifier);
-        if (notifier.scope != scope) return RewardedAdOutcome.accountChanged;
-        notifier.grantUntil(mizanNow().add(kCompareUnlockWindow));
-        _ref.read(freshnessClockProvider.notifier).touch();
+        if (_ref.read(compareUnlockEndsAtProvider.notifier).scope != scope) {
+          // حدث «اكتسب» حقيقي لكن الحساب الحالي غيره: يُحفظ لنطاقه الأصلي ولا يظهر هنا.
+          _credit(scope);
+          return RewardedAdOutcome.accountChanged;
+        }
+        _credit(scope);
       }
       return outcome;
     } finally {

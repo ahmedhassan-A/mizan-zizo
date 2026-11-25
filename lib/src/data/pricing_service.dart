@@ -21,7 +21,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// «عالمي مشتق» بصدق). ممنوع عرض «سوق عالمي» كاذب أو «محلي» غير مرخص (R4).
 final spotProviderProvider = Provider<SpotProvider>((ref) => MockProvider());
 
-final pricingConfigProvider = Provider<PricingConfig>((ref) => PricingConfig.defaults);
+final pricingConfigProvider = Provider<PricingConfig>(
+  (ref) => PricingConfig.defaults,
+);
 
 /// لوحة الأسعار الحية (أو التجريبية الموسومة).
 final priceBoardProvider = FutureProvider<PriceBoard>((ref) async {
@@ -62,7 +64,9 @@ class FreshnessClock extends Notifier<DateTime> {
   }
 }
 
-final freshnessClockProvider = NotifierProvider<FreshnessClock, DateTime>(FreshnessClock.new);
+final freshnessClockProvider = NotifierProvider<FreshnessClock, DateTime>(
+  FreshnessClock.new,
+);
 
 /// مدة فتح «قارن» بالمكافأة الإعلانية المعتمدة: 12 ساعة بالضبط (19.10أ، اعتماد
 /// المالك 22 نوفمبر 01:13). المنح محلي (انظر CompareUnlockEndsAt)؛ لا سلطة خادمية.
@@ -125,7 +129,8 @@ class CompareUnlockEndsAt extends Notifier<DateTime?> {
       final j = jsonDecode(raw);
       if (j is Map) {
         j.forEach((k, v) {
-          if (k is String && v is int) out[k] = DateTime.fromMillisecondsSinceEpoch(v);
+          if (k is String && v is int)
+            out[k] = DateTime.fromMillisecondsSinceEpoch(v);
         });
       }
     } catch (_) {}
@@ -133,10 +138,16 @@ class CompareUnlockEndsAt extends Notifier<DateTime?> {
   }
 
   /// لا يستدعيها إلا مسار الاستحقاق الحقيقي (والاختبارات).
-  void grantUntil(DateTime endsAt) {
-    final s = scope;
+  /// نهاية منح نطاق معيّن إن كان معروفًا في الذاكرة (لمنع التمديد المزدوج).
+  DateTime? endsFor(String s) => _mem[s];
+
+  void grantUntil(DateTime endsAt) => grantUntilForScope(scope, endsAt);
+
+  /// منح لنطاق محدد (لمكافأة وصلت متأخرة بعد تبديل الحساب): تُحفظ لنطاقها الأصلي،
+  /// ولا تظهر في حالة الحساب الحالي إلا لو هو نفس النطاق.
+  void grantUntilForScope(String s, DateTime endsAt) {
     _mem[s] = endsAt;
-    state = endsAt;
+    if (scope == s) state = endsAt;
     _writeChain = _writeChain.then((_) => _persist(s, endsAt));
   }
 
@@ -150,7 +161,9 @@ class CompareUnlockEndsAt extends Notifier<DateTime?> {
       map[scope] = endsAt;
       await prefs.setString(
         prefsKey,
-        jsonEncode({for (final e in map.entries) e.key: e.value.millisecondsSinceEpoch}),
+        jsonEncode({
+          for (final e in map.entries) e.key: e.value.millisecondsSinceEpoch,
+        }),
       );
     } catch (_) {
       // المنح يبقى في الذاكرة؛ فشل الحفظ يعني فقط فقدانه عند إعادة التشغيل.

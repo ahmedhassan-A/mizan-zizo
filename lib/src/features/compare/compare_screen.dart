@@ -126,7 +126,7 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
         ),
       RewardedAdOutcome.accountChanged => (
           tr('الحساب اتغير أثناء الإعلان', 'The account changed during the ad'),
-          tr('الأداة ما اتفتحتش لأن الحساب اتغير وقت الإعلان. جرّب تاني من الحساب اللي عايز تستخدمه.', 'The tool did not open because the account changed while the ad was showing. Try again from the account you want to use.'),
+          tr('الأداة ما اتفتحتش للحساب الحالي. المكافأة اتحفظت للحساب اللي شاف الإعلان، وترجع لما تدخل عليه تاني.', 'The tool did not open for the current account. The reward was saved for the account that watched the ad and returns when you sign back in to it.'),
         ),
       RewardedAdOutcome.failed => (
           tr('مقدرناش نعرض الإعلان', 'We could not show the ad'),
