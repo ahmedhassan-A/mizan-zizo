@@ -147,7 +147,9 @@ class CompareUnlockEndsAt extends Notifier<DateTime?> {
   /// ولا تظهر في حالة الحساب الحالي إلا لو هو نفس النطاق.
   void grantUntilForScope(String s, DateTime endsAt) {
     _mem[s] = endsAt;
-    if (scope == s) state = endsAt;
+    if (scope == s) {
+      state = endsAt;
+    }
     _writeChain = _writeChain.then((_) => _persist(s, endsAt));
   }
 
