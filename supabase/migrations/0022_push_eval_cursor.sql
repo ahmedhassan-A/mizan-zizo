@@ -8,6 +8,7 @@ create table public.push_eval_cursor (
   id smallint primary key default 1 check (id = 1),
   owner_id uuid,
   rule_id text,
+  scan_offset bigint not null default 0,
   version bigint not null default 0,
   updated_at timestamptz not null default now()
 );
@@ -21,4 +22,10 @@ alter table public.push_eval_cursor enable row level security;
 -- Version-CAS: every write is WHERE id=1 AND version=<read version> with version+1, so the CAS
 -- predicate never transports a client-chosen id, concurrent runs are serialized numerically, and
 -- a poisoned (oversized/malicious) stored id cannot break the write path.
+-- scan_offset: scan progress decoupled from delivery. Counts already-transported UNTRANSPORTABLE
+-- rows in the keyset stream after the stored key, so an all-oversized window (or a hostile
+-- oversized block ending at the read cap) still advances the scan instead of replaying forever.
+-- Only untransportable rows are counted, so no servable rule can be skipped behind the offset.
 -- NOTE: this file changed after an earlier review round; re-approve before applying.
+-- The function degrades safely if scan_offset is absent (reads 0): progress guarantee only
+-- holds once this migration is applied.

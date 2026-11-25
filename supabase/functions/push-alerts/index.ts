@@ -8,8 +8,8 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { parse } from "./decimal.ts";
 import type { Dec } from "./decimal.ts";
 import type { Spot } from "./derive.ts";
-import { readAllRules, runWindow, passCompleted, mergeByKey, nextCursor, visitRule, RULES_PAGE } from "./evaluate.ts";
-import { selectWindow, persistCursor, ruleServable } from "./eval_runner.ts";
+import { readAllRules, runWindow, visitRule, RULES_PAGE } from "./evaluate.ts";
+import { selectWindow, persistCursor, ruleServable, windowAfter, nextScanState } from "./eval_runner.ts";
 import type { Rule, EvalCursor, VisitCounts } from "./evaluate.ts";
 import type { EvalClient } from "./eval_runner.ts";
 import { alertMessage, confirmMessage, eligibleDevices, isUnregistered } from "./recipients.ts";
@@ -119,14 +119,20 @@ async function evaluate() {
       .eq("active", true).eq("kind", "threshold").order("owner_id").order("id").range(from, to);
     return { rows: (pg.data as Rule[]) ?? [], error: !!pg.error };
   });
+  const readTopOffset = (offset: number) => readAllRules(async (from: number, to: number) => {
+    const pg = await c.from("alerts").select(COLS)
+      .eq("active", true).eq("kind", "threshold").order("owner_id").order("id").range(offset + from, offset + to);
+    return { rows: (pg.data as Rule[]) ?? [], error: !!pg.error };
+  });
   const client: EvalClient = {
     fetchCursor: async () => {
-      const r = await c.from("push_eval_cursor").select("owner_id,rule_id,version").eq("id", 1).maybeSingle();
+      const r = await c.from("push_eval_cursor").select("owner_id,rule_id,scan_offset,version").eq("id", 1).maybeSingle();
       if (r.error) return { kind: "error" };
       if (!r.data) return { kind: "no-row" };
       return {
         kind: "ok",
         version: Number(r.data.version ?? 0),
+        offset: Number(r.data.scan_offset ?? 0),
         cursor: r.data.owner_id ? { ownerId: String(r.data.owner_id), ruleId: String(r.data.rule_id) } : null,
       };
     },
@@ -134,23 +140,25 @@ async function evaluate() {
       const ins = await c.from("push_eval_cursor").upsert({ id: 1 }, { onConflict: "id", ignoreDuplicates: true });
       return !ins.error;
     },
-    readTop,
-    readAfter: async (cur: EvalCursor) => {
-      const a = await c.from("alerts").select(COLS)
-        .eq("active", true).eq("kind", "threshold").eq("owner_id", cur.ownerId).gt("id", cur.ruleId).order("id").limit(RULES_PAGE);
-      if (a.error) return { rules: [], error: true, capped: false };
-      const b = await readAllRules(async (from: number, to: number) => {
+    readWindow: async (cur: EvalCursor | null, offset: number) => {
+      if (cur === null) return offset === 0 ? await readTop() : await readTopOffset(offset);
+      // Shared qA/qB + scan-offset window logic (eval_runner.windowAfter, node-tested).
+      const fetchA = async (from: number, to: number) => {
+        const pg = await c.from("alerts").select(COLS)
+          .eq("active", true).eq("kind", "threshold").eq("owner_id", cur.ownerId).gt("id", cur.ruleId).order("id").range(from, to);
+        return { rows: (pg.data as Rule[]) ?? [], error: !!pg.error };
+      };
+      const fetchB = async (from: number, to: number) => {
         const pg = await c.from("alerts").select(COLS)
           .eq("active", true).eq("kind", "threshold").gt("owner_id", cur.ownerId).order("owner_id").order("id").range(from, to);
         return { rows: (pg.data as Rule[]) ?? [], error: !!pg.error };
-      });
-      if (b.error) return { rules: [], error: true, capped: false };
-      return { rules: mergeByKey(a.data as Rule[], b.rules), error: false, capped: b.capped || (a.data as Rule[]).length >= RULES_PAGE };
+      };
+      return await windowAfter(cur, offset, RULES_PAGE, fetchA, fetchB);
     },
     // Version-CAS: the predicate carries only the numeric version, never a client-chosen id.
-    writeCursor: async (prevVersion: number, next: EvalCursor | null) => {
+    writeCursor: async (prevVersion: number, next: EvalCursor | null, offset: number) => {
       const done = await c.from("push_eval_cursor").update({
-        owner_id: next?.ownerId ?? null, rule_id: next?.ruleId ?? null,
+        owner_id: next?.ownerId ?? null, rule_id: next?.ruleId ?? null, scan_offset: offset,
         version: prevVersion + 1, updated_at: new Date().toISOString(),
       }).eq("id", 1).eq("version", prevVersion).select("id");
       return done.error ? "write-error" : (done.data?.length ?? 0) > 0 ? "written" : "cas-lost";
@@ -187,14 +195,19 @@ async function evaluate() {
     fired = counts.fired; sent = counts.sent; dropped = counts.dropped; reverted = counts.reverted; noDevice = counts.noDevice; claimLost = counts.claimLost;
   });
   const timedOut = outcome.timedOut;
-  // Persist where the next run resumes: the last rule actually EVALUATED (not merely read).
-  // A pass counts complete only with no timeout and no read cap: under a cap, continuing past
-  // the last evaluated rule is what serves rows beyond RULES_MAX instead of skipping them every run.
-  const lastEv = outcome.lastKey ?? sel.prevCursor;
-  const nxt = nextCursor(lastEv, passCompleted(timedOut, sel.read.capped));
-  const cursorWrite = await persistCursor(client, sel, nxt);
+  // Persist where the next run resumes, with scan progress decoupled from delivery
+  // (eval_runner.nextScanState, node-tested): the key moves to the last rule actually EVALUATED,
+  // and scan_offset counts only already-transported untransportable rows behind it, so a window
+  // that is entirely oversized still advances the scan instead of replaying itself forever.
+  const visitedKeys = (rules.data as Rule[]).slice(0, outcome.evaluated)
+    .map((r) => ({ ownerId: r.owner_id, ruleId: r.id }));
+  const step = nextScanState({
+    prev: { cursor: sel.prevCursor, offset: sel.prevOffset },
+    windowRules: sel.read.rules, capped: sel.read.capped, timedOut, visitedKeys,
+  });
+  const cursorWrite = await persistCursor(client, sel, step.next);
   await c.rpc("device_purge_stale");
-  return json({ ok: true, rules: rules.data.length, evaluated: outcome.evaluated, capped: sel.read.capped, fired, sent, dropped, reverted, noDevice, claimLost, why, timedOut, resumedFrom: sel.prevCursor, nextCursor: (cursorWrite === "written" || cursorWrite === "reset-written") ? nxt : "not-written", cursorRead: sel.cursorRead, cursorWrite, skippedOversize });
+  return json({ ok: true, rules: rules.data.length, evaluated: outcome.evaluated, capped: sel.read.capped, fired, sent, dropped, reverted, noDevice, claimLost, why, timedOut, resumedFrom: sel.prevCursor, nextCursor: (cursorWrite === "written" || cursorWrite === "reset-oversize") ? step.next.cursor : "not-written", scanOffset: step.next.offset, scanNote: step.note, cursorRead: sel.cursorRead, cursorWrite, skippedOversize });
 }
 
 Deno.serve(async (req: Request) => {
