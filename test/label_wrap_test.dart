@@ -111,11 +111,13 @@ void main() {
       await tester.pumpAndSettle();
       final br = tester.getRect(find.byKey(const Key('zakat-blocked')));
       expect(br.top >= 0 && br.bottom <= 800 && br.right <= 360 && br.left >= 0, isTrue, reason: 'blocked card within viewport width, got $br');
-      final save = find.byType(FilledButton);
-      if (save.evaluate().isNotEmpty) {
-        await tester.scrollUntilVisible(save.last, 200, scrollable: find.byType(Scrollable).first);
-        expect(tester.widget<FilledButton>(save.last).onPressed, isNull);
-      }
+      final save = find.widgetWithText(FilledButton, english ? 'Save calculation' : 'احفظ الحساب');
+      await tester.scrollUntilVisible(find.text(english ? 'Save calculation' : 'احفظ الحساب'), 200, scrollable: find.byType(Scrollable).first);
+      expect(save, findsOneWidget, reason: 'the zakat Save button');
+      expect(tester.widget<FilledButton>(save).onPressed, isNull, reason: 'Save disabled while a field is rejected');
+      final mq = MediaQuery.of(tester.element(save));
+      expect(mq.textScaler.scale(10), 20, reason: 'text scale x2 actually applied');
+      expect(mq.size, const Size(360, 800), reason: 'logical viewport 360x800');
       expect(tester.takeException(), isNull);
     });
   }
