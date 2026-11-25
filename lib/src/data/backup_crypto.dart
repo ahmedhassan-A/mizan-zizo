@@ -7,6 +7,7 @@ import 'dart:typed_data';
 
 import 'package:cryptography/cryptography.dart';
 
+import '../core/ui_lang.dart';
 import 'backup_service.dart' show BackupFormatException;
 
 /// طبقة تشفير النسخة الاحتياطية (12.6أ): تحويل بايتات ملف JSON إلى ملف مشفّر قبل المشاركة أو الرفع.
@@ -38,8 +39,8 @@ const int _nonceLen = 24;
 const int _macLen = 16;
 const int _headerLen = 4 + 1 + 1 + 4 + 1 + 1 + _saltLen + _nonceLen; // 52
 
-const String _kCorruptMessage = 'ملف النسخة الاحتياطية غير مدعوم أو معطوب.';
-const String _kWrongPassphraseMessage = 'عبارة السر غير صحيحة أو الملف عُدِّل.';
+String get _kCorruptMessage => tr('ملف النسخة الاحتياطية غير مدعوم أو معطوب.', 'The backup file is unsupported or corrupt.');
+String get _kWrongPassphraseMessage => tr('عبارة السر غير صحيحة أو الملف عُدِّل.', 'Wrong passphrase, or the file was modified.');
 
 /// معاملات Argon2id الموصى بها (OWASP Password Storage Cheat Sheet: 19 MiB / t=2 / p=1).
 const int kDefaultMemoryKiB = 19 * 1024;
@@ -103,13 +104,13 @@ class _ParsedHeader {
 /// يقرأ الترويسة ويتحقق منها. يفشل بسرعة وبدون أي اشتقاق مفتاح عند صيغة أو حدود غير مقبولة.
 _ParsedHeader _parseHeader(List<int> data) {
   if (!isEncryptedBackupBytes(data) || data.length < _headerLen + _macLen) {
-    throw const BackupFormatException(_kCorruptMessage);
+    throw BackupFormatException(_kCorruptMessage);
   }
   final bd = ByteData.sublistView(Uint8List.fromList(data));
   final version = bd.getUint8(4);
   final kdf = bd.getUint8(5);
   if (version != kBackupCryptoVersion || kdf != _kdfArgon2id) {
-    throw const BackupFormatException(_kCorruptMessage);
+    throw BackupFormatException(_kCorruptMessage);
   }
   final params = BackupKdfParams(
     memoryKiB: bd.getUint32(6, Endian.little),
@@ -117,7 +118,7 @@ _ParsedHeader _parseHeader(List<int> data) {
     parallelism: bd.getUint8(11),
   );
   if (!params.withinAcceptanceBounds) {
-    throw const BackupFormatException(_kCorruptMessage);
+    throw BackupFormatException(_kCorruptMessage);
   }
   return _ParsedHeader(
     params: params,
@@ -175,7 +176,7 @@ Future<List<int>> decryptBackupBytes(List<int> data, String passphrase) async {
       secretKey: key,
     );
   } on SecretBoxAuthenticationError {
-    throw const BackupFormatException(_kWrongPassphraseMessage);
+    throw BackupFormatException(_kWrongPassphraseMessage);
   }
 }
 
@@ -183,7 +184,7 @@ Future<List<int>> decryptBackupBytes(List<int> data, String passphrase) async {
 Future<String> backupTextFromPickedBytes(List<int> bytes, {String? passphrase}) async {
   if (!isEncryptedBackupBytes(bytes)) return utf8.decode(bytes);
   if (passphrase == null) {
-    throw const BackupFormatException('هذا الملف مشفّر ويحتاج عبارة سر النسخة الاحتياطية.');
+    throw BackupFormatException(tr('هذا الملف مشفّر ويحتاج عبارة سر النسخة الاحتياطية.', 'This file is encrypted and needs the backup passphrase.'));
   }
   return utf8.decode(await decryptBackupBytes(bytes, passphrase));
 }

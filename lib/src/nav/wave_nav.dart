@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../core/ui_lang.dart';
 import '../theme/tokens.dart';
 
 /// WaveNav — الشريط السفلي بالموجة (3.2 و6.8):
@@ -38,20 +39,20 @@ class WaveNav extends StatelessWidget {
   static Path contourForTest(Size size, double half, double shoulder, double labelHalf, double labelShift) =>
       _BumpPainter._contour(size, half, shoulder, labelHalf, labelShift);
 
-  static const tabs = [
-    (icon: Icons.home_outlined, activeIcon: Icons.home, label: 'الرئيسية'),
-    (icon: Icons.show_chart, activeIcon: Icons.show_chart, label: 'الأسعار'),
+  static List<({IconData icon, IconData activeIcon, String label})> get tabs => [
+    (icon: Icons.home_outlined, activeIcon: Icons.home, label: tr('الرئيسية', 'Home')),
+    (icon: Icons.show_chart, activeIcon: Icons.show_chart, label: tr('الأسعار', 'Prices')),
     (
       icon: Icons.account_balance_wallet_outlined,
       activeIcon: Icons.account_balance_wallet,
-      label: 'المحفظة',
+      label: tr('المحفظة', 'Wallet'),
     ),
     (
       icon: Icons.notifications_outlined,
       activeIcon: Icons.notifications,
-      label: 'التنبيهات',
+      label: tr('التنبيهات', 'Alerts'),
     ),
-    (icon: Icons.more_horiz, activeIcon: Icons.more_horiz, label: 'المزيد'),
+    (icon: Icons.more_horiz, activeIcon: Icons.more_horiz, label: tr('المزيد', 'More')),
   ];
 
   @override

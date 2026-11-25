@@ -92,16 +92,17 @@ class LocalNoticeSink implements NoticeSink {
   @override
   Future<void> show(AlertNotice n) async {
     await init();
+    final en = await readPushEnglish();
     await _plugin.show(
       id: n.id,
       title: n.title,
       body: n.body,
       payload: n.payload,
-      notificationDetails: const NotificationDetails(
+      notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
           kAlertChannelId,
-          'تنبيهات الأسعار',
-          channelDescription: 'إشعار عند وصول سعر لحدّك',
+          en ? 'Price alerts' : 'تنبيهات الأسعار',
+          channelDescription: en ? 'Notifies you when a price reaches your target' : 'إشعار عند وصول سعر لحدّك',
           importance: Importance.high,
           priority: Priority.high,
         ),
