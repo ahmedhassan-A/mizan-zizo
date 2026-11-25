@@ -56,7 +56,7 @@ class PushResult {
 
   bool get ok => conflicts.isEmpty;
 
-  /// 'جدول/معرف' ← rev الجديد.
+  /// 'جدول/معرف' ← rev الجديد.  // l10n-ok: doc comment, never rendered
   final Map<String, int> revs;
   final List<String> conflicts;
 }

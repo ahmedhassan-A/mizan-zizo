@@ -97,7 +97,7 @@ class _ConverterScreenState extends ConsumerState<ConverterScreen> {
             key: const Key('converter-amount'),
             controller: _controller,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9٠-٩۰-۹.,٫٬]')), LengthLimitingTextInputFormatter(18)],
+            inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9٠-٩۰-۹.,٫٬]')), LengthLimitingTextInputFormatter(18)],  // l10n-ok: input-formatter character class (accepts Arabic digits/separators as input)
             textDirection: TextDirection.ltr,
             decoration: InputDecoration(
               labelText: t.convAmount,

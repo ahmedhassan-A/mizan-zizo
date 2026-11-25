@@ -32,13 +32,26 @@ void main() {
 
   test('untranslated Arabic literal count is reported and can only go down', () {
     var n = 0;
+    final exempt = <String>[];
+    final marker = RegExp(r'l10n-ok: \S'); // documented exemption: marker + reason on the same line
     for (final f in Directory('lib').listSync(recursive: true).whereType<File>().where((f) => f.path.endsWith('.dart') && !f.path.contains('l10n'))) {
       for (final l in f.readAsLinesSync()) {
-        if (RegExp(r"'[^'\n]*[\u0600-\u06FF][^'\n]*'").hasMatch(l) && !l.contains('tr(') && !l.contains('context.t')) n++;
+        if (RegExp(r"'[^'\n]*[\u0600-\u06FF][^'\n]*'").hasMatch(l) && !l.contains('tr(') && !l.contains('context.t')) {
+          // Legitimate Arabic (locale DATA like digits/separators, canonical Arabic legal
+          // originals with an English twin, the Arabic half of a display branch) stays, but only
+          // with a documented marker; accuracy over counter reduction.
+          if (marker.hasMatch(l)) {
+            exempt.add('${f.path}: ${l.trim()}');
+            continue;
+          }
+          n++;
+        }
       }
     }
     // ignore: avoid_print
     print('REMAINING_ARABIC_LITERAL_LINES=$n');
+    // ignore: avoid_print
+    print('EXEMPTED_DOCUMENTED_LINES=${exempt.length}');
     expect(n, lessThan(160), reason: 'baseline at this commit; lower it as translation proceeds');
   });
 }

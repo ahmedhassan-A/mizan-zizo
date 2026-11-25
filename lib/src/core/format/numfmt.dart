@@ -13,7 +13,7 @@ class MizanFormat {
 
   final MizanNumerals numerals;
 
-  static const _arabicDigits = '٠١٢٣٤٥٦٧٨٩';
+  static const _arabicDigits = '٠١٢٣٤٥٦٧٨٩';  // l10n-ok: Arabic-Indic digit data for the ar numeral system
 
   /// تنسيق رقم عشري بفواصل آلاف وخانات عرض ثابتة عند الطلب.
   /// التقريب نصف-لأعلى عند العرض فقط (9.5).
@@ -38,7 +38,7 @@ class MizanFormat {
 
   /// مبلغ بالجنيه: «3,657 ج» — الأرقام تعزل LTR في الواجهة عبر الثيم.
   String egp(Decimal value, {int decimals = 0}) =>
-      UiLang.english ? 'EGP ${number(value, decimals: decimals)}' : '${number(value, decimals: decimals)} ج';
+      UiLang.english ? 'EGP ${number(value, decimals: decimals)}' : '${number(value, decimals: decimals)} ج';  // l10n-ok: Arabic half of the egp display branch (English twin on the same line)
 
   /// مبلغ محسوب بلا تقريب صامت: الصحيح بلا كسر، وغير الصحيح بخانتين (تقارير الزكاة).
   String egpExact(Decimal value) => egp(value, decimals: value == value.floor() ? 0 : 2);
@@ -67,9 +67,9 @@ class MizanFormat {
       if (d != null) {
         b.write(_arabicDigits[d]);
       } else if (ch == ',') {
-        b.write('٬');
+        b.write('٬');  // l10n-ok: Arabic thousands-separator data
       } else if (ch == '.') {
-        b.write('٫');
+        b.write('٫');  // l10n-ok: Arabic decimal-separator data
       } else {
         b.write(ch);
       }
@@ -81,7 +81,7 @@ class MizanFormat {
 /// قِدم طابع مصدر: انحراف حتى [kMaxClockSkew] يُعرض «الآن»، وما بعده «وقت المصدر غير صالح» لا «الآن».
 String ageLabel(DateTime captured, DateTime now) {
   final age = now.difference(captured);
-  if (age < -kMaxClockSkew) return UiLang.english ? 'Invalid source time' : 'وقت المصدر غير صالح';
+  if (age < -kMaxClockSkew) return UiLang.english ? 'Invalid source time' : 'وقت المصدر غير صالح';  // l10n-ok: Arabic half of the invalid-source-time branch (English twin on the same line)
   return stalenessText(age);
 }
 
@@ -89,21 +89,21 @@ String ageLabel(DateTime captured, DateTime now) {
 String stalenessText(Duration age) {
   if (UiLang.english) return _stalenessEn(age);
   final m = age.inMinutes;
-  if (m < 1) return 'الآن';
-  if (m == 1) return 'منذ دقيقة';
-  if (m == 2) return 'منذ دقيقتين';
-  if (m < 11) return 'منذ $m دقائق';
-  if (m < 60) return 'منذ $m دقيقة';
+  if (m < 1) return 'الآن';  // l10n-ok: Arabic staleness branch (Arabic plural forms; English twin _stalenessEn)
+  if (m == 1) return 'منذ دقيقة';  // l10n-ok: Arabic staleness branch (Arabic plural forms; English twin _stalenessEn)
+  if (m == 2) return 'منذ دقيقتين';  // l10n-ok: Arabic staleness branch (Arabic plural forms; English twin _stalenessEn)
+  if (m < 11) return 'منذ $m دقائق';  // l10n-ok: Arabic staleness branch (Arabic plural forms; English twin _stalenessEn)
+  if (m < 60) return 'منذ $m دقيقة';  // l10n-ok: Arabic staleness branch (Arabic plural forms; English twin _stalenessEn)
   final h = age.inHours;
-  if (h == 1) return 'منذ ساعة';
-  if (h == 2) return 'منذ ساعتين';
-  if (h < 11) return 'منذ $h ساعات';
-  if (h < 24) return 'منذ $h ساعة';
+  if (h == 1) return 'منذ ساعة';  // l10n-ok: Arabic staleness branch (Arabic plural forms; English twin _stalenessEn)
+  if (h == 2) return 'منذ ساعتين';  // l10n-ok: Arabic staleness branch (Arabic plural forms; English twin _stalenessEn)
+  if (h < 11) return 'منذ $h ساعات';  // l10n-ok: Arabic staleness branch (Arabic plural forms; English twin _stalenessEn)
+  if (h < 24) return 'منذ $h ساعة';  // l10n-ok: Arabic staleness branch (Arabic plural forms; English twin _stalenessEn)
   final d = age.inDays;
-  if (d == 1) return 'منذ يوم';
-  if (d == 2) return 'منذ يومين';
-  if (d < 11) return 'منذ $d أيام';
-  return 'منذ $d يومًا';
+  if (d == 1) return 'منذ يوم';  // l10n-ok: Arabic staleness branch (Arabic plural forms; English twin _stalenessEn)
+  if (d == 2) return 'منذ يومين';  // l10n-ok: Arabic staleness branch (Arabic plural forms; English twin _stalenessEn)
+  if (d < 11) return 'منذ $d أيام';  // l10n-ok: Arabic staleness branch (Arabic plural forms; English twin _stalenessEn)
+  return 'منذ $d يومًا';  // l10n-ok: Arabic staleness branch (Arabic plural forms; English twin _stalenessEn)
 }
 
 String _stalenessEn(Duration age) {

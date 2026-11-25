@@ -11,7 +11,7 @@ final _plainDecimal = RegExp(r'^\d+(\.\d+)?$');
 /// بوابة تحقق عشرية للمدخلات (9.11 بند 4):
 /// ترفض الصيغة العلمية (1e9)، السالب، والفارغ، وأي شكل غير «أرقام.أرقام».
 Decimal? parsePositiveDecimal(String raw, {Decimal? max, int? maxScale}) {
-  final s = raw.trim().replaceAll(',', '').replaceAll('٬', '').replaceAll('٫', '.');
+  final s = raw.trim().replaceAll(',', '').replaceAll('٬', '').replaceAll('٫', '.');  // l10n-ok: parser accepts Arabic separators as INPUT data, not display text
   if (s.isEmpty) return null;
   // حوّل الأرقام العربية-الهندية لغربية قبل البوابة.
   final western = _toWesternDigits(s);
@@ -30,7 +30,7 @@ Decimal? parseGreaterThanZero(String raw, {Decimal? max, int? maxScale}) {
 }
 
 String _toWesternDigits(String s) {
-  const arabic = '٠١٢٣٤٥٦٧٨٩';
+  const arabic = '٠١٢٣٤٥٦٧٨٩';  // l10n-ok: Arabic-Indic digit data for input parsing
   final b = StringBuffer();
   for (final ch in s.split('')) {
     final i = arabic.indexOf(ch);

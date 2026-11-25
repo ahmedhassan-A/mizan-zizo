@@ -32,7 +32,7 @@ final lastBackupProvider = FutureProvider<DateTime?>((ref) async {
 });
 
 String _countsLine(Map<String, int> m) {
-  final names = UiLang.english ? {'bags': 'pieces', 'goals': 'goals', 'sales': 'sales', 'alerts': 'alerts', 'zakatRecords': 'zakat records'} : {'bags': 'قطع', 'goals': 'أهداف', 'sales': 'عمليات بيع', 'alerts': 'تنبيهات', 'zakatRecords': 'سجلات زكاة'};
+  final names = UiLang.english ? {'bags': 'pieces', 'goals': 'goals', 'sales': 'sales', 'alerts': 'alerts', 'zakatRecords': 'zakat records'} : {'bags': 'قطع', 'goals': 'أهداف', 'sales': 'عمليات بيع', 'alerts': 'تنبيهات', 'zakatRecords': 'سجلات زكاة'};  // l10n-ok: Arabic half of the table-name branch (English map on the same line)
   final parts = [for (final e in m.entries) if (e.value > 0) '${e.value} ${names[e.key]}'];
   return parts.isEmpty ? tr('لا شيء', 'nothing') : parts.join(tr('، ', ', '));
 }

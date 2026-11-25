@@ -92,7 +92,7 @@ class _LaunchIntroState extends State<LaunchIntro> with SingleTickerProviderStat
                       Opacity(
                         opacity: const Interval(0.45, 0.72, curve: Curves.easeOut).transform(t),
                         child: Text(
-                          'ميزان',
+                          'ميزان',  // l10n-ok: app brand name
                           style: TextStyle(
                             color: p.gold,
                             fontSize: 40,

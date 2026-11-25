@@ -14,7 +14,7 @@ import 'package:sqlite3/sqlite3.dart';
 /// فـ40KB مضغوط ≤ 60KB < 64KB: لا يمر شيء من العميل ويفشل في الخادم.
 const int kMaxZakatReportBytes = 40 * 1024;
 
-/// حجم نص jsonb كما يعيد Postgres تنسيقه (مسافة بعد ':' وبعد ',' وأرقام numeric بلا أُس)، بالبايت.
+/// حجم نص jsonb كما يعيد Postgres تنسيقه (مسافة بعد ':' وبعد ',' وأرقام numeric بلا أُس)، بالبايت.  // l10n-ok: doc comment, never rendered
 /// يُستعمل لحدّ أمام قيد الخادم الذي يقيس jsonb::text، لا المضغوط. يرمي FormatException لو ليس JSON.
 int pgJsonbRenderedBytes(String json) {
   int walk(Object? v) {
@@ -111,7 +111,7 @@ class Goal {
 
   final String id;
 
-  /// 'GOLD' أو 'SILVER'. للهدف ذي الأصل يُشتق من الأصل؛ وللهدف القديم (بلا أصل) هو معيار الحساب.
+  /// 'GOLD' أو 'SILVER'. للهدف ذي الأصل يُشتق من الأصل؛ وللهدف القديم (بلا أصل) هو معيار الحساب.  // l10n-ok: doc comment, never rendered
   final String metal;
 
   /// الأصل المحدد (مثل GOLD_21). null = هدف قديم على المعدن كله بالجرامات الخالصة، ويبقى كما هو

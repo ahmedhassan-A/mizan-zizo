@@ -12,13 +12,13 @@ import '../../pricing/models.dart';
 
 /// الأساس الشرعي المطبوع في كل تقرير (19.8): الأساس ومصدره باسم المرجع.
 const _kZakatReportBasisAr =
-    'النصاب = 85 جرامًا من الذهب الخالص (عيار 24)، والعيارات تُحسب بخالصها (الوزن × العيار ÷ 24). '
-    'الأساس على نصي إسلام ويب (فتويا 514738 و205648). '
-    'الخلاف موثق: موقع ابن باز يذكر 92 جرامًا، وورد الرقمان في نصوص ابن عثيمين. '
-    'النقد يُضم إلى الذهب في وعاء واحد نصابه قيمة 85 جرام ذهب خالص بسعر اليوم. وفي مصادر منها ابن باز وابن عثيمين وإسلام ويب قول آخر: الأقل من نصابي الذهب والفضة، وهو قول موثق لا تأخذ به الحاسبة.';
+    'النصاب = 85 جرامًا من الذهب الخالص (عيار 24)، والعيارات تُحسب بخالصها (الوزن × العيار ÷ 24). '  // l10n-ok: canonical Arabic legal original; English twin in kZakatReportBasis getter
+    'الأساس على نصي إسلام ويب (فتويا 514738 و205648). '  // l10n-ok: canonical Arabic legal original; English twin in kZakatReportBasis getter
+    'الخلاف موثق: موقع ابن باز يذكر 92 جرامًا، وورد الرقمان في نصوص ابن عثيمين. '  // l10n-ok: canonical Arabic legal original; English twin in kZakatReportBasis getter
+    'النقد يُضم إلى الذهب في وعاء واحد نصابه قيمة 85 جرام ذهب خالص بسعر اليوم. وفي مصادر منها ابن باز وابن عثيمين وإسلام ويب قول آخر: الأقل من نصابي الذهب والفضة، وهو قول موثق لا تأخذ به الحاسبة.';  // l10n-ok: canonical Arabic legal original; English twin in kZakatReportBasis getter
 
 /// النص العربي الأصلي للحول (المرجع، ثابت مهما كانت لغة الواجهة).
-const kZakatHawlNoteAr = 'الحاسبة لا تتحقق من مرور سنة هجرية كاملة (الحول) على المال. الزكاة تجب بعد تمام الحول، فتأكد منه بنفسك.';
+const kZakatHawlNoteAr = 'الحاسبة لا تتحقق من مرور سنة هجرية كاملة (الحول) على المال. الزكاة تجب بعد تمام الحول، فتأكد منه بنفسك.';  // l10n-ok: canonical Arabic hawl note; English twin via kZakatHawlNote getter
 
 /// الحول لا تتحقق منه الحاسبة: يظهر في النتيجة والمشاركة وPDF والسجل المحفوظ.
 String get kZakatHawlNote => tr('الحاسبة لا تتحقق من مرور سنة هجرية كاملة (الحول) على المال. الزكاة تجب بعد تمام الحول، فتأكد منه بنفسك.', 'The calculator does not check that a full lunar year (hawl) has passed on the wealth. Zakat is due after the hawl is complete, so check it yourself.');
@@ -37,8 +37,8 @@ String get kZakatReportBasis => UiLang.english
 
 /// تنبيه يظهر حين يخرج جزء من المال من الحساب رغم أن الإجمالي بلغ النصاب.
 const kZakatExcludedNote =
-    'الذهب والنقد يُضمّان في وعاء واحد نصابه قيمة 85 جرام ذهب خالص. أما الفضة أو الوعاء الذي لم يبلغ نصابه وحده فلا حكم معتمدًا في الحاسبة لضمّه مع غيره، فلم يدخل الحساب المال المذكور. '
-    'مسألة ضم الأنواع هنا مفتوحة، فراجع جهة الفتوى.';
+    'الذهب والنقد يُضمّان في وعاء واحد نصابه قيمة 85 جرام ذهب خالص. أما الفضة أو الوعاء الذي لم يبلغ نصابه وحده فلا حكم معتمدًا في الحاسبة لضمّه مع غيره، فلم يدخل الحساب المال المذكور. '  // l10n-ok: canonical Arabic legal original; English twin in kZakatExcludedNoteLocal
+    'مسألة ضم الأنواع هنا مفتوحة، فراجع جهة الفتوى.';  // l10n-ok: canonical Arabic legal original; English twin in kZakatExcludedNoteLocal
 
 /// نص التنبيه لتقرير/تصدير بلغة الواجهة (الأصل العربي ثابت أعلاه للشاشة التي تعرضه بجانب ترجمتها).
 String get kZakatExcludedNoteLocal => UiLang.english
@@ -235,7 +235,7 @@ Future<Uint8List> buildZakatPdf(ZakatReportData data, {Future<ByteData> Function
   final bold = pw.Font.ttf(await (loadFont ?? () => rootBundle.load('assets/fonts/IBMPlexSansArabic-SemiBold.ttf'))());
   const ink = PdfColors.grey900;
   const faint = PdfColors.grey700;
-  final doc = pw.Document(title: data.title, author: 'ميزان');
+  final doc = pw.Document(title: data.title, author: 'ميزان');  // l10n-ok: app brand name in PDF metadata
   doc.addPage(
     pw.MultiPage(
       pageFormat: PdfPageFormat.a4,

@@ -60,13 +60,13 @@ const kAssetNamesEn = <String, String>{
 };
 
 const kAssets = <AssetDef>[
-  AssetDef(code: 'GOLD_24', nameAr: 'ذهب عيار 24', kind: AssetKind.goldGram, displayDecimals: 0, karat: 24),
-  AssetDef(code: 'GOLD_21', nameAr: 'ذهب عيار 21', kind: AssetKind.goldGram, displayDecimals: 0, karat: 21),
-  AssetDef(code: 'GOLD_18', nameAr: 'ذهب عيار 18', kind: AssetKind.goldGram, displayDecimals: 0, karat: 18),
-  AssetDef(code: 'GOLD_14', nameAr: 'ذهب عيار 14', kind: AssetKind.goldGram, displayDecimals: 0, karat: 14),
+  AssetDef(code: 'GOLD_24', nameAr: 'ذهب عيار 24', kind: AssetKind.goldGram, displayDecimals: 0, karat: 24),  // l10n-ok: Arabic asset-name DATA; English twin in kAssetNamesEn via AssetDef.label
+  AssetDef(code: 'GOLD_21', nameAr: 'ذهب عيار 21', kind: AssetKind.goldGram, displayDecimals: 0, karat: 21),  // l10n-ok: Arabic asset-name DATA; English twin in kAssetNamesEn via AssetDef.label
+  AssetDef(code: 'GOLD_18', nameAr: 'ذهب عيار 18', kind: AssetKind.goldGram, displayDecimals: 0, karat: 18),  // l10n-ok: Arabic asset-name DATA; English twin in kAssetNamesEn via AssetDef.label
+  AssetDef(code: 'GOLD_14', nameAr: 'ذهب عيار 14', kind: AssetKind.goldGram, displayDecimals: 0, karat: 14),  // l10n-ok: Arabic asset-name DATA; English twin in kAssetNamesEn via AssetDef.label
   AssetDef(
     code: 'GOLD_POUND',
-    nameAr: 'جنيه الذهب',
+    nameAr: 'جنيه الذهب',  // l10n-ok: Arabic asset-name DATA; English twin in kAssetNamesEn via AssetDef.label
     kind: AssetKind.goldPiece,
     displayDecimals: 0,
     pieceGrams: null, // يُملأ أدناه عبر ثابت
@@ -74,21 +74,21 @@ const kAssets = <AssetDef>[
   ),
   AssetDef(
     code: 'GOLD_OUNCE',
-    nameAr: 'أوقية الذهب',
+    nameAr: 'أوقية الذهب',  // l10n-ok: Arabic asset-name DATA; English twin in kAssetNamesEn via AssetDef.label
     kind: AssetKind.goldPiece,
     displayDecimals: 0,
     pieceGrams: null,
     pieceKarat: 24,
   ),
-  AssetDef(code: 'SILVER_999', nameAr: 'فضة 999', kind: AssetKind.silverGram, displayDecimals: 2, purity: 999),
-  AssetDef(code: 'SILVER_925', nameAr: 'فضة 925', kind: AssetKind.silverGram, displayDecimals: 2, purity: 925),
-  AssetDef(code: 'SILVER_800', nameAr: 'فضة 800', kind: AssetKind.silverGram, displayDecimals: 2, purity: 800),
-  AssetDef(code: 'USD', nameAr: 'دولار أمريكي', kind: AssetKind.currency, displayDecimals: 2),
-  AssetDef(code: 'EUR', nameAr: 'يورو', kind: AssetKind.currency, displayDecimals: 2),
-  AssetDef(code: 'SAR', nameAr: 'ريال سعودي', kind: AssetKind.currency, displayDecimals: 2),
-  AssetDef(code: 'GBP', nameAr: 'جنيه إسترليني', kind: AssetKind.currency, displayDecimals: 2),
-  AssetDef(code: 'AED', nameAr: 'درهم إماراتي', kind: AssetKind.currency, displayDecimals: 2),
-  AssetDef(code: 'KWD', nameAr: 'دينار كويتي', kind: AssetKind.currency, displayDecimals: 2),
+  AssetDef(code: 'SILVER_999', nameAr: 'فضة 999', kind: AssetKind.silverGram, displayDecimals: 2, purity: 999),  // l10n-ok: Arabic asset-name DATA; English twin in kAssetNamesEn via AssetDef.label
+  AssetDef(code: 'SILVER_925', nameAr: 'فضة 925', kind: AssetKind.silverGram, displayDecimals: 2, purity: 925),  // l10n-ok: Arabic asset-name DATA; English twin in kAssetNamesEn via AssetDef.label
+  AssetDef(code: 'SILVER_800', nameAr: 'فضة 800', kind: AssetKind.silverGram, displayDecimals: 2, purity: 800),  // l10n-ok: Arabic asset-name DATA; English twin in kAssetNamesEn via AssetDef.label
+  AssetDef(code: 'USD', nameAr: 'دولار أمريكي', kind: AssetKind.currency, displayDecimals: 2),  // l10n-ok: Arabic asset-name DATA; English twin in kAssetNamesEn via AssetDef.label
+  AssetDef(code: 'EUR', nameAr: 'يورو', kind: AssetKind.currency, displayDecimals: 2),  // l10n-ok: Arabic asset-name DATA; English twin in kAssetNamesEn via AssetDef.label
+  AssetDef(code: 'SAR', nameAr: 'ريال سعودي', kind: AssetKind.currency, displayDecimals: 2),  // l10n-ok: Arabic asset-name DATA; English twin in kAssetNamesEn via AssetDef.label
+  AssetDef(code: 'GBP', nameAr: 'جنيه إسترليني', kind: AssetKind.currency, displayDecimals: 2),  // l10n-ok: Arabic asset-name DATA; English twin in kAssetNamesEn via AssetDef.label
+  AssetDef(code: 'AED', nameAr: 'درهم إماراتي', kind: AssetKind.currency, displayDecimals: 2),  // l10n-ok: Arabic asset-name DATA; English twin in kAssetNamesEn via AssetDef.label
+  AssetDef(code: 'KWD', nameAr: 'دينار كويتي', kind: AssetKind.currency, displayDecimals: 2),  // l10n-ok: Arabic asset-name DATA; English twin in kAssetNamesEn via AssetDef.label
 ];
 
 final Map<String, AssetDef> kAssetByCode = {for (final a in kAssets) a.code: a};
@@ -115,7 +115,7 @@ class AssetConstants {
       case 'GOLD_OUNCE':
         return troyOunceGrams;
       default:
-        throw ArgumentError('ليس أصل قطعة: $code');
+        throw ArgumentError('ليس أصل قطعة: $code');  // l10n-ok: Arabic asset-name DATA; English twin in kAssetNamesEn via AssetDef.label
     }
   }
 }

@@ -42,10 +42,10 @@ AlertNotice? decideAlertNotice(Map<String, String> data, String? signedInUid, {b
   final rule = data['rule'] ?? '';
   if (asset == null || rule.isEmpty || rule.length > 64) return null;
   return AlertNotice(
-    title: english ? 'Price alert: ${kAssetNamesEn[asset.code] ?? asset.label}' : 'تنبيه سعر: ${asset.nameAr}',
+    title: english ? 'Price alert: ${kAssetNamesEn[asset.code] ?? asset.label}' : 'تنبيه سعر: ${asset.nameAr}',  // l10n-ok: Arabic half of the push title branch (English twin on the same line)
     body: english
         ? 'The price reached the limit you set. Open Mizan to see the current price.'
-        : 'السعر وصل للحد اللي حددته. افتح ميزان لتشوف السعر الحالي.',
+        : 'السعر وصل للحد اللي حددته. افتح ميزان لتشوف السعر الحالي.',  // l10n-ok: Arabic half of the push body branch (English twin on the same line)
     payload: 'alert:${asset.code}',
     id: rule.hashCode & 0x7fffffff,
   );
@@ -101,8 +101,8 @@ class LocalNoticeSink implements NoticeSink {
       notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
           kAlertChannelId,
-          en ? 'Price alerts' : 'تنبيهات الأسعار',
-          channelDescription: en ? 'Notifies you when a price reaches your target' : 'إشعار عند وصول سعر لحدّك',
+          en ? 'Price alerts' : 'تنبيهات الأسعار',  // l10n-ok: Arabic half of the channel-name branch (English twin on the same line)
+          channelDescription: en ? 'Notifies you when a price reaches your target' : 'إشعار عند وصول سعر لحدّك',  // l10n-ok: Arabic half of the channel-description branch (English twin on the same line)
           importance: Importance.high,
           priority: Priority.high,
         ),

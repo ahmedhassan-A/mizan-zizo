@@ -117,7 +117,7 @@ class _MizanAppState extends ConsumerState<MizanApp> with WidgetsBindingObserver
     };
     return MaterialApp.router(
       scaffoldMessengerKey: _messengerKey,
-      title: 'ميزان',
+      title: 'ميزان',  // l10n-ok: app brand name
       debugShowCheckedModeBanner: false,
       theme: MizanTheme.light(),
       darkTheme: MizanTheme.dark(),

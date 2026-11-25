@@ -27,5 +27,7 @@ alter table public.push_eval_cursor enable row level security;
 -- oversized block ending at the read cap) still advances the scan instead of replaying forever.
 -- Only untransportable rows are counted, so no servable rule can be skipped behind the offset.
 -- NOTE: this file changed after an earlier review round; re-approve before applying.
--- The function degrades safely if scan_offset is absent (reads 0): progress guarantee only
--- holds once this migration is applied.
+-- If the function is deployed WITHOUT this migration, the cursor SELECT (which names
+-- scan_offset) errors out entirely: every run degrades to a from-the-top read with cursor
+-- writes DISABLED (read-error state) — alerting continues, fairness does not. Apply the
+-- migration before/with the function deploy.
