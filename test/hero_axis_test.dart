@@ -17,7 +17,8 @@ import 'support/flutter_paths.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _Hist implements PriceHistorySource {
-  _Hist(this.offsets, {this.flat = false});
+  _Hist(this.offsets, {this.flat = false, this.precise = false});
+  final bool precise;
   List<int> offsets; // أيام من 20 نوفمبر
   final bool flat;
   @override
@@ -25,7 +26,7 @@ class _Hist implements PriceHistorySource {
         for (final i in offsets)
           DatedPrice(
             date: DateTime(2026, 11, 20 + i),
-            priceEgpPerGram: Decimal.parse(flat ? '3657' : '${3600 + (i * 37) % 90 - i * 3}'),
+            priceEgpPerGram: Decimal.parse(precise ? '3657.00${i % 10}' : flat ? '3657' : '${3600 + (i * 37) % 90 - i * 3}'),
             stamp: SourceStamp.global,
             capturedAt: DateTime.utc(2026, 11, 20 + i, 12),
           ),
@@ -89,6 +90,7 @@ void main() {
   });
 
   final cases = <String, (List<int>, bool, bool, double, bool)>{
+    'longlabel_en_dark_x2': ([0, 1, 2, 3], false, false, 2.0, true),
     // اسم: (أيام، ثابت، فاتح، مقياس الخط، إنجليزي)
     'flat_ar_dark_x1': ([0, 1, 2, 3], true, false, 1.0, false),
     'gaps_en_light_x2': ([0, 1, 2, 5, 6, 9], false, true, 2.0, true),
@@ -99,13 +101,14 @@ void main() {
   for (final e in cases.entries) {
     testWidgets('بطاقة كاملة: ${e.key}', (t) async {
       final (days, flat, light, scale, en) = e.value;
+      final name = e.key;
       UiLang.english = en;
       t.view.physicalSize = Size(720, 2800);
       t.view.devicePixelRatio = 2.0;
       t.platformDispatcher.textScaleFactorTestValue = scale;
       addTearDown(t.view.reset);
       addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
-      await t.pumpWidget(_app(_Hist(days, flat: flat), Locale(en ? 'en' : 'ar'), light: light));
+      await t.pumpWidget(_app(_Hist(days, flat: flat, precise: name.startsWith('longlabel')), Locale(en ? 'en' : 'ar'), light: light));
       await t.pump(const Duration(milliseconds: 500));
       await t.pump(const Duration(milliseconds: 500));
       expect(noOverflowException(t), isNull);
