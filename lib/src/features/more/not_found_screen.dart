@@ -1,4 +1,5 @@
 import 'package:go_router/go_router.dart';
+import '../../core/ui_lang.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../theme/app_theme.dart';
@@ -16,12 +17,12 @@ class NotFoundScreen extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text('الصفحة دي مش موجودة', style: TextStyle(color: p.text, fontSize: 18, fontWeight: FontWeight.w600)),
+            Text(tr('الصفحة دي مش موجودة', 'This page does not exist'), style: TextStyle(color: p.text, fontSize: 18, fontWeight: FontWeight.w600)),
             const SizedBox(height: MizanSpacing.x3),
             FilledButton(
               style: FilledButton.styleFrom(backgroundColor: p.gold, foregroundColor: p.onGold),
               onPressed: () => context.go('/'),
-              child: const Text('ارجع للرئيسية'),
+              child: Text(tr('ارجع للرئيسية', 'Back to home')),
             ),
           ],
         ),

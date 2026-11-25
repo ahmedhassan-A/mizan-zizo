@@ -1,3 +1,4 @@
+import '../core/ui_lang.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// هوية مصادَقة فعلًا: المعرّف الثابت للمستخدم من الخادم (مش الإيميل).
@@ -68,7 +69,7 @@ class SupabaseAuthGateway implements AuthGateway, AccountDeleter {
     try {
       final r = await _client.auth.signInWithPassword(email: email, password: password);
       final id = _id(r.user);
-      if (id == null) throw const AuthFailure('تعذر تسجيل الدخول');
+      if (id == null) throw AuthFailure(tr('تعذر تسجيل الدخول', 'Could not sign in'));
       return id;
     } on AuthException catch (e) {
       _fail(e);
@@ -120,7 +121,7 @@ class SupabaseAuthGateway implements AuthGateway, AccountDeleter {
     try {
       final u = await _client.auth.updateUser(UserAttributes(password: newPassword));
       final id = _id(u.user);
-      if (id == null) throw const AuthFailure('تعذر تغيير كلمة السر');
+      if (id == null) throw AuthFailure(tr('تعذر تغيير كلمة السر', 'Could not change the password'));
       return id;
     } on AuthException catch (e) {
       _fail(e);

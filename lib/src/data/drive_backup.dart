@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../core/ui_lang.dart';
 import 'dart:convert';
 
 import 'package:googleapis/drive/v3.dart' as drive;
@@ -92,25 +93,25 @@ class DriveBackupService {
   /// تلقائي: النسخ القديمة تبقى كما هي حتى يقرر المالك سياسة احتفاظ صراحةً.
   Future<DriveBackupResult> uploadBackup(String backupText, {required String passphrase}) async {
     if (passphrase.length < kMinBackupPassphraseLength) {
-      return DriveBackupResult(ok: false, message: 'كلمة السر لازم تكون $kMinBackupPassphraseLength حروف أو أرقام على الأقل.');
+      return DriveBackupResult(ok: false, message: tr('كلمة السر لازم تكون $kMinBackupPassphraseLength حروف أو أرقام على الأقل.', 'The password must be at least $kMinBackupPassphraseLength characters.'));
     }
     final List<int> encrypted;
     try {
       encrypted = await encryptBackupBytes(utf8.encode(backupText), passphrase);
     } catch (_) {
-      return const DriveBackupResult(ok: false, message: 'التشفير مكملش، ومفيش حاجة اترفعت.');
+      return DriveBackupResult(ok: false, message: tr('التشفير مكملش، ومفيش حاجة اترفعت.', 'Encryption did not finish and nothing was uploaded.'));
     }
     final token = await _auth.requestToken();
     if (token == null) {
-      return const DriveBackupResult(
-          ok: false, message: 'النسخ على Drive محتاج تسجيل دخول Google والموافقة على الإذن.');
+      return DriveBackupResult(
+          ok: false, message: tr('النسخ على Drive محتاج تسجيل دخول Google والموافقة على الإذن.', 'Backing up to Drive needs a Google sign-in and your permission.'));
     }
     final g = _gatewayFor(token);
     try {
       final created = await g.upload(backupName(), encrypted);
-      return DriveBackupResult(ok: true, message: 'اترفعت نسخة مشفّرة على Drive باسم ${created.name}', info: created);
+      return DriveBackupResult(ok: true, message: tr('اترفعت نسخة مشفّرة على Drive باسم ${created.name}', 'An encrypted backup was uploaded to Drive as ${created.name}'), info: created);
     } catch (_) {
-      return const DriveBackupResult(ok: false, message: 'الرفع على Drive مكملش. النسخة المحلية سليمة، حاول تاني.');
+      return DriveBackupResult(ok: false, message: tr('الرفع على Drive مكملش. النسخة المحلية سليمة، حاول تاني.', 'The Drive upload did not finish. Your local data is safe, try again.'));
     }
   }
 
@@ -127,7 +128,7 @@ class DriveBackupService {
   Future<List<int>> downloadBackup(String id) async {
     final token = await _auth.existingToken();
     if (token == null) {
-      throw const DriveBackupException('الاسترجاع من Drive محتاج تسجيل دخول Google أولًا.');
+      throw DriveBackupException(tr('الاسترجاع من Drive محتاج تسجيل دخول Google أولًا.', 'Restoring from Drive needs a Google sign-in first.'));
     }
     return _gatewayFor(token).download(id);
   }

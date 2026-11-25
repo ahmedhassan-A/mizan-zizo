@@ -21,7 +21,7 @@ class UnresolvedSalesBanner extends ConsumerWidget {
       padding: const EdgeInsets.only(bottom: MizanSpacing.x3),
       child: Semantics(
         button: true,
-        label: 'فيه $n ${n == 1 ? 'بيع' : 'مبيعات'} مش محسوبة في الدفتر. افتح التعارضات',
+        label: tr('فيه $n ${n == 1 ? 'بيع' : 'مبيعات'} مش محسوبة في الدفتر. افتح التعارضات', '$n ${n == 1 ? 'sale is' : 'sales are'} not counted in the ledger. Open conflicts'),
         onTap: () => context.push('/sync-conflicts'),
         child: ExcludeSemantics(
           child: InkWell(
@@ -42,8 +42,10 @@ class UnresolvedSalesBanner extends ConsumerWidget {
                   Expanded(
                     child: Text(
                       n == 1
-                          ? 'فيه بيع واحد اتسجّل على جهاز تاني واتشال من الدفتر بسبب تعارض. الربح المحقق وأوزان الأكياس والإجماليات هنا ممكن تكون مش دقيقة. راجعه وسجّله أو أكّد إنه مكرر.'
-                          : 'فيه $n مبيعات اتسجّلت على جهاز تاني واتشالت من الدفتر بسبب تعارض. الربح المحقق وأوزان الأكياس والإجماليات هنا ممكن تكون مش دقيقة. راجعها وسجّلها أو أكّد إنها مكررة.',
+                          ? tr('فيه بيع واحد اتسجّل على جهاز تاني واتشال من الدفتر بسبب تعارض. الربح المحقق وأوزان الأكياس والإجماليات هنا ممكن تكون مش دقيقة. راجعه وسجّله أو أكّد إنه مكرر.',
+                              'One sale recorded on another device was removed from the ledger because of a conflict. Realised profit, piece weights and totals here may be inaccurate. Review it and record it again, or confirm it is a duplicate.')
+                          : tr('فيه $n مبيعات اتسجّلت على جهاز تاني واتشالت من الدفتر بسبب تعارض. الربح المحقق وأوزان الأكياس والإجماليات هنا ممكن تكون مش دقيقة. راجعها وسجّلها أو أكّد إنها مكررة.',
+                              '$n sales recorded on another device were removed from the ledger because of a conflict. Realised profit, piece weights and totals here may be inaccurate. Review them and record them again, or confirm they are duplicates.'),
                       style: TextStyle(color: p.text, fontSize: MizanType.s14, height: 1.6),
                     ),
                   ),

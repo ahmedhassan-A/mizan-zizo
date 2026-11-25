@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/ui_lang.dart';
 import 'auth_gateway.dart';
 
 /// حالة الحساب. وضع الضيف هو الافتراضي (19.1).
@@ -46,7 +47,7 @@ class AuthController extends Notifier<AuthState> {
 
   AuthGateway get _g {
     final g = ref.read(authGatewayProvider);
-    if (g == null) throw const AuthFailure('الحسابات مش متفعلة في النسخة دي');
+    if (g == null) throw AuthFailure(tr('الحسابات مش متفعلة في النسخة دي', 'Accounts are not enabled in this version'));
     return g;
   }
 
@@ -80,9 +81,9 @@ class AuthController extends Notifier<AuthState> {
   /// نعيد التحقق بكلمة السر أولًا؛ لو غلط نرمي ولا يُحذف شيء.
   Future<void> deleteAccount(String password) async {
     final d = ref.read(accountDeleterProvider);
-    if (d == null) throw const AuthFailure('حذف الحساب مش متاح في النسخة دي');
+    if (d == null) throw AuthFailure(tr('حذف الحساب مش متاح في النسخة دي', 'Account deletion is not available in this version'));
     final email = state.email;
-    if (email == null || password.isEmpty) throw const AuthFailure('اكتب كلمة السر عشان نتأكد إنه إنت');
+    if (email == null || password.isEmpty) throw AuthFailure(tr('اكتب كلمة السر عشان نتأكد إنه إنت', 'Enter your password so we can confirm it is you'));
     await _g.signIn(email, password);
     // الحذف أولًا: لو فشل يبقى المستخدم داخلًا وكل شيء (علامة الإشعارات، صفوف الجهاز) كما هو. التنظيف بعد نجاح الحذف فقط.
     await d.deleteMyAccount();

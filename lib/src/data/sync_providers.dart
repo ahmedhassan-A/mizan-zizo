@@ -58,9 +58,7 @@ class SyncController extends Notifier<SyncStatus> {
         state = SyncStatus(
           phase: SyncPhase.done,
           lastOkAt: DateTime.now(),
-          message: 'اتزامن: ${rep.pushed} اترفع، ${rep.pulledNew + rep.pulledUpdated} اتسحب'
-              '${rep.deletedLocal + rep.deletedRemote > 0 ? '، ${rep.deletedLocal + rep.deletedRemote} حذف' : ''}'
-              '${rep.conflicts > 0 ? '، ${rep.conflicts} تعارض اتحسم لصالح نسخة السيرفر ونسختك محفوظة للمراجعة' : ''}',
+          message: syncDoneMessage(rep),
         );
       } else {
         state = SyncStatus(
@@ -74,7 +72,7 @@ class SyncController extends Notifier<SyncStatus> {
       state = SyncStatus(
         phase: SyncPhase.failed,
         lastOkAt: state.lastOkAt,
-        message: 'المزامنة ماكملتش. بياناتك المحلية سليمة.',
+        message: tr('المزامنة ماكملتش. بياناتك المحلية سليمة.', 'Sync did not finish. Your local data is safe.'),
       );
     } finally {
       _running = false;
@@ -123,4 +121,21 @@ String syncFailureMessage(SyncReport rep) {
             '${other.length} other sync problem(s). Your local data is intact and we will retry.'));
   }
   return b.toString();
+}
+
+/// رسالة نجاح المزامنة بالعربي أو الإنجليزي (الأعداد فقط، بلا نص خام).
+String syncDoneMessage(SyncReport rep) {
+  final pulled = rep.pulledNew + rep.pulledUpdated;
+  final deleted = rep.deletedLocal + rep.deletedRemote;
+  final ar = StringBuffer('اتزامن: ${rep.pushed} اترفع، $pulled اتسحب');
+  final en = StringBuffer('Synced: ${rep.pushed} uploaded, $pulled downloaded');
+  if (deleted > 0) {
+    ar.write('، $deleted حذف');
+    en.write(', $deleted deleted');
+  }
+  if (rep.conflicts > 0) {
+    ar.write('، ${rep.conflicts} تعارض اتحسم لصالح نسخة السيرفر ونسختك محفوظة للمراجعة');
+    en.write(', ${rep.conflicts} conflict(s) resolved in favour of the server version; yours is saved for review');
+  }
+  return tr(ar.toString(), en.toString());
 }
