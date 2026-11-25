@@ -470,8 +470,20 @@ void main() {
       // and really enter values at 320px/2x, then capture the focused state.
       await tester.enterText(fields.first, '100'); // karat 24 weight
       await tester.enterText(fields.last, '50000'); // cash
-      await tester.tap(fields.last);
+      // entering values re-lays out the page (result card grows): settle first, then bring the
+      // field into view again so the tap is a real, hit-testable tap at the current position.
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(fields.last);
+      await tester.pumpAndSettle();
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pump();
+      final cashEditable = find.descendant(of: fields.last, matching: find.byType(EditableText));
+      expect(tester.widget<EditableText>(cashEditable).focusNode.hasFocus, isFalse,
+          reason: 'cash field starts unfocused before the real tap');
+      await tester.tap(fields.last); // no warnIfMissed: the hit must land
       await tester.pump(const Duration(milliseconds: 300));
+      expect(tester.widget<EditableText>(cashEditable).focusNode.hasFocus, isTrue,
+          reason: 'real tap must focus the cash field');
       assertCashLabelRects('focused');
       expect(tester.widget<TextField>(fields.first).controller!.text, '100');
       expect(tester.widget<TextField>(fields.last).controller!.text, '50000');
