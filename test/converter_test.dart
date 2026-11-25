@@ -54,6 +54,14 @@ void main() {
       expect(pa('1,50').kind, AmountParseKind.ambiguous);
       expect(pa('1,5').value, isNull);
     });
+    test('a leading-zero comma group (0,500 / 0,050 / 00,500 / 0,125) is refused, never read as 500 / 50 / 125', () {
+      for (final s in ['0,500', '0,050', '00,500', '0,125', '0,5']) {
+        expect(pa(s).kind, AmountParseKind.ambiguous, reason: s);
+        expect(pa(s).value, isNull, reason: s);
+      }
+      expect(pa('0.500').value, Decimal.parse('0.5'));
+      expect(pa('1,500').value, Decimal.parse('1500'));
+    });
     test('1,500 is pinned as one thousand five hundred (comma = thousands only), 1.500 stays 1.5', () {
       expect(pa('1,500').value, Decimal.parse('1500'));
       expect(pa('1.500').value, Decimal.parse('1.5'));

@@ -39,6 +39,8 @@ AmountParse parseConverterAmount(String input) {
     if (s.contains('.') && s.indexOf(',') > s.indexOf('.')) return const AmountParse(AmountParseKind.invalid);
     final groups = intPart.split(',');
     if (groups.first.isEmpty) return const AmountParse(AmountParseKind.invalid);
+    // أول مجموعة تبدأ بصفر (0,500) لا يمكن أن تكون آلافًا: كسر أوروبي بثلاث خانات، فنرفضه كالملتبس.
+    if (groups.first.startsWith('0')) return const AmountParse(AmountParseKind.ambiguous);
     final single = groups.length == 2;
     if (single && groups[1].isNotEmpty && groups[1].length <= 2 && !s.contains('.')) {
       return const AmountParse(AmountParseKind.ambiguous);
