@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:flutter/services.dart' as services;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mizan/l10n/strings_ext.dart';
 import 'package:mizan/src/core/ui_lang.dart';
 import 'package:mizan/src/data/ad_consent.dart';
 import 'package:mizan/src/features/more/more_screen.dart';
@@ -47,7 +48,8 @@ void main() {
   });
   tearDown(() => UiLang.english = false);
 
-  Future<ProviderContainer> pump(WidgetTester t, AdConsentPlatform? p) async {
+  Future<ProviderContainer> pump(WidgetTester t, AdConsentPlatform? p, {bool en = false}) async {
+    UiLang.english = en;
     t.view.physicalSize = const Size(800, 6000);
     t.view.devicePixelRatio = 1.0;
     addTearDown(t.view.reset);
@@ -58,7 +60,13 @@ void main() {
       container: c,
       child: MaterialApp(
         theme: MizanTheme.dark(),
-        home: const Scaffold(body: MoreScreen()),
+        locale: Locale(en ? 'en' : 'ar'),
+        supportedLocales: AppStrings.supportedLocales,
+        localizationsDelegates: [AppStrings.delegate, ...GlobalMaterialLocalizations.delegates],
+        home: Directionality(
+          textDirection: en ? TextDirection.ltr : TextDirection.rtl,
+          child: const Scaffold(body: MoreScreen()),
+        ),
       ),
     ));
     await t.pumpAndSettle();
@@ -89,8 +97,7 @@ void main() {
 
   for (final lang in ['ar', 'en']) {
     testWidgets('مظهر زر خيارات الخصوصية ($lang) داخل قسم القانوني', (t) async {
-      UiLang.english = lang == 'en';
-      await pump(t, _P());
+      await pump(t, _P(), en: lang == 'en');
       final entry = find.byKey(const Key('ad-privacy-entry'), skipOffstage: false);
       await t.ensureVisible(entry);
       await t.pumpAndSettle();
