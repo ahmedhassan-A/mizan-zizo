@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mizan/src/core/ui_lang.dart';
 import 'package:mizan/src/data/auth_gateway.dart';
 import 'package:mizan/src/data/auth_state.dart';
 import 'package:mizan/src/features/more/account_panel.dart';
@@ -59,6 +60,28 @@ Widget _host(_Gw gw, {required bool enabled}) => ProviderScope(
     );
 
 void main() {
+  tearDown(() => UiLang.english = false);
+
+  testWidgets('English UI: instruction shows DELETE, wrong token stays locked, DELETE unlocks', (t) async {
+    UiLang.english = true;
+    final gw = _Gw();
+    await t.pumpWidget(_host(gw, enabled: true));
+    await t.tap(find.byKey(const Key('delete-account-entry')));
+    await t.pumpAndSettle();
+    expect(find.text('Type "DELETE" to confirm'), findsOneWidget);
+    TextButton btn() => t.widget<TextButton>(find.byKey(const Key('delete-confirm-button')));
+    await t.enterText(find.byKey(const Key('delete-confirm-field')), 'DELET');
+    await t.enterText(find.byKey(const Key('delete-password-field')), 'right-pass-1');
+    await t.pump();
+    expect(btn().onPressed, isNull, reason: 'wrong token stays locked');
+    await t.enterText(find.byKey(const Key('delete-confirm-field')), 'DELETE');
+    await t.pump();
+    expect(btn().onPressed, isNotNull);
+    await t.tap(find.byKey(const Key('delete-confirm-button')));
+    await t.pumpAndSettle();
+    expect(gw.deleteCalls, 1);
+  });
+
   testWidgets('المفتاح مطفأ: لا زر حذف', (t) async {
     await t.pumpWidget(_host(_Gw(), enabled: false));
     expect(find.byKey(const Key('delete-account-entry')), findsNothing);
