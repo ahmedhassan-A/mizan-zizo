@@ -177,8 +177,9 @@ void main() {
     final sc = find.descendant(of: find.byType(BottomSheet), matching: find.byType(Scrollable)).first;
     await tester.drag(sc, const Offset(0, 3000));
     await tester.pumpAndSettle();
-    // يمرّر المستخدم قليلًا فيظهر الخطأ كاملًا فوق اللوحة (0..340 منطقي = 640-300).
-    await tester.ensureVisible(err);
+    // سحبة حقيقية صغيرة للأسفل (إيماءة مستخدم، لا تمرير برمجي) تُظهر الخطأ كاملًا فوق اللوحة
+    // (0..340 منطقي = 640-300). لو السحبة لم تكفِ، الاختبار يفشل ويُثبت عيب تخطيط حقيقي.
+    await tester.drag(sc, const Offset(0, -200));
     await tester.pumpAndSettle();
     await _cursorHiddenPhase(tester);
     final r = tester.getRect(err);
