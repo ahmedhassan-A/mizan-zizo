@@ -236,11 +236,9 @@ class _BackupPanelState extends ConsumerState<BackupPanel> {
         }
         file = decodeBackup(await backupTextFromPickedBytes(bytes, passphrase: pass));
       } on BackupFormatException catch (e) {
-        // نصوص رفض الملف عربية (تشخيصية). في الواجهة الإنجليزية نعرض جملة واضحة ونُبقي التفصيل العربي كما هو.
+        // نصوص رفض الملف ثنائية اللغة عند رميها؛ في الإنجليزية نؤكد أيضًا أن شيئًا لم يُستعد.
         _say(
-          UiLang.english
-              ? 'This file was rejected: it is not a valid, intact Mizan backup. Nothing was restored. Detail (Arabic): ${e.message}'
-              : e.message,
+          UiLang.english ? '${e.message} Nothing was restored.' : e.message,
           error: true,
         );
         return;

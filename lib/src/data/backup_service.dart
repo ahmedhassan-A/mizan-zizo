@@ -4,6 +4,7 @@ import 'package:crypto/crypto.dart';
 import 'package:decimal/decimal.dart';
 
 import '../core/assets/catalog.dart';
+import '../core/ui_lang.dart';
 import '../engines/alert_engine.dart';
 import 'alerts_db.dart';
 import 'portfolio_db.dart';
@@ -158,9 +159,8 @@ String encodeBackup(BackupSnapshot snapshot, {required DateTime now}) {
   // لا نُنتج ملفًا ترفضه الاستعادة لاحقًا: نفشل الآن بوضوح ولا نستبعد شيئًا بصمت، والبيانات المحلية لا تُمس.
   for (final z in snapshot.zakatRecords) {
     if (!zakatReportWithinCaps(z.reportJson)) {
-      throw const BackupFormatException(
-          'في سجل زكاة قديم أكبر من الحد المسموح، فالنسخة مااتعملتش عشان ماتبقاش ملف مش هيتفتح. بياناتك سليمة على جهازك. ماتمسحش سجلات الزكاة؛ لسه مفيش حل تلقائي لنسخة فيها السجل ده.',
-          en: 'An old zakat record is over the size limit, so the backup was not made (it would not be restorable). Your data is intact on this device. Do not delete zakat records; there is no automatic fix yet for a backup containing this record.');
+      throw BackupFormatException(tr('في سجل زكاة قديم أكبر من الحد المسموح، فالنسخة مااتعملتش عشان ماتبقاش ملف مش هيتفتح. بياناتك سليمة على جهازك. ماتمسحش سجلات الزكاة؛ لسه مفيش حل تلقائي لنسخة فيها السجل ده.',
+          'An old zakat record is over the size limit, so the backup was not made (it would not be restorable). Your data is intact on this device. Do not delete zakat records; there is no automatic fix yet for a backup containing this record.'));
     }
   }
   final payload = _payload(snapshot);
@@ -182,29 +182,29 @@ String encodeBackup(BackupSnapshot snapshot, {required DateTime now}) {
 
 T _req<T>(Map<String, dynamic> m, String k, String where) {
   final v = m[k];
-  if (v is! T) throw BackupFormatException('الملف تالف: الحقل «$k» ناقص أو غلط في $where');
+  if (v is! T) throw BackupFormatException(tr('الملف تالف: الحقل «$k» ناقص أو غلط في $where', 'Corrupt file: the field "$k" is missing or wrong in $where'));
   return v;
 }
 
 Decimal _dec(Map<String, dynamic> m, String k, String where) {
   final v = _req<String>(m, k, where);
   final d = Decimal.tryParse(v);
-  if (d == null) throw BackupFormatException('الملف تالف: القيمة «$k» مش رقم في $where');
+  if (d == null) throw BackupFormatException(tr('الملف تالف: القيمة «$k» مش رقم في $where', 'Corrupt file: the value "$k" is not a number in $where'));
   return d;
 }
 
 DateTime _time(Map<String, dynamic> m, String k, String where) {
   final v = DateTime.tryParse(_req<String>(m, k, where));
-  if (v == null) throw BackupFormatException('الملف تالف: التاريخ «$k» غلط في $where');
+  if (v == null) throw BackupFormatException(tr('الملف تالف: التاريخ «$k» غلط في $where', 'Corrupt file: the date "$k" is invalid in $where'));
   return v;
 }
 
 List<Map<String, dynamic>> _list(Map<String, dynamic> payload, String k) {
   final v = payload[k];
-  if (v is! List) throw BackupFormatException('الملف تالف: القسم «$k» ناقص');
+  if (v is! List) throw BackupFormatException(tr('الملف تالف: القسم «$k» ناقص', 'Corrupt file: the section "$k" is missing'));
   return [
     for (final e in v)
-      if (e is Map<String, dynamic>) e else throw BackupFormatException('الملف تالف: عنصر غلط في «$k»'),
+      if (e is Map<String, dynamic>) e else throw BackupFormatException(tr('الملف تالف: عنصر غلط في «$k»', 'Corrupt file: bad element in "$k"')),
   ];
 }
 
@@ -218,85 +218,86 @@ const int kBackupMaxAlerts = 200;
 /// فالرفض هنا كان سيحبس المستخدم خارج نسخته هو. مدخلات المستخدم المباشرة (وزن، سعر) تبقى بحد 6 خانات مثل الواجهة.
 const int _engineScale = 28;
 
-BackupFormatException _bad(String why) => BackupFormatException('الملف مرفوض: $why');
+BackupFormatException _bad(String whyLocalized) =>
+    BackupFormatException(tr('الملف مرفوض: $whyLocalized', 'File rejected: $whyLocalized'));
 
 void _idOk(String id, String where, Set<String> seen) {
-  if (!_idRe.hasMatch(id)) throw _bad('معرّف غير صالح في $where');
-  if (!seen.add(id)) throw _bad('معرّف مكرر في $where');
+  if (!_idRe.hasMatch(id)) throw _bad(tr('معرّف غير صالح في $where', 'invalid id in $where'));
+  if (!seen.add(id)) throw _bad(tr('معرّف مكرر في $where', 'duplicate id in $where'));
 }
 
 /// حدود مثل قيود الخادم (numeric(18,6) وCHECK): ما يُرفض هنا كان سيعطّل المزامنة كلها لاحقًا (الدفع كله أو لا شيء).
 void _money(Decimal d, String what, {bool positive = false, int maxScale = 6}) {
-  if (d.scale > maxScale) throw _bad('$what بدقة أكبر من المسموح');
-  if (d.abs() >= _maxMoney) throw _bad('$what أكبر من المعقول');
-  if (positive ? d <= Decimal.zero : d < Decimal.zero) throw _bad('$what سالب أو صفر');
+  if (d.scale > maxScale) throw _bad(tr('$what بدقة أكبر من المسموح', '$what has more decimal places than allowed'));
+  if (d.abs() >= _maxMoney) throw _bad(tr('$what أكبر من المعقول', '$what is unreasonably large'));
+  if (positive ? d <= Decimal.zero : d < Decimal.zero) throw _bad(tr('$what سالب أو صفر', '$what is negative or zero'));
 }
 
 void _signedMoney(Decimal d, String what) {
-  if (d.scale > _engineScale || d.abs() >= _maxMoney) throw _bad('$what خارج المعقول');
+  if (d.scale > _engineScale || d.abs() >= _maxMoney) throw _bad(tr('$what خارج المعقول', '$what is out of range'));
 }
 
 /// يقرأ الملف ويتحقق من هويته وإصداره وبصمته وحقوله. أي خلل يرمي [BackupFormatException]
 /// برسالة بالعامية ولا يُعدّل أي بيانات.
 BackupFile decodeBackup(String text) {
-  if (text.length > kBackupMaxChars) throw _bad('الملف أكبر من المعقول');
+  if (text.length > kBackupMaxChars) throw _bad(tr('الملف أكبر من المعقول', 'the file is unreasonably large'));
   final Object? root;
   try {
     root = jsonDecode(text);
   } on FormatException {
-    throw const BackupFormatException('الملف ده مش نسخة احتياطية من ميزان أو ناقص.');
+    throw BackupFormatException(tr('الملف ده مش نسخة احتياطية من ميزان أو ناقص.', 'This file is not a Mizan backup, or it is incomplete.'));
   }
   if (root is! Map<String, dynamic> || root['format'] != kBackupFormat) {
-    throw const BackupFormatException('الملف ده مش نسخة احتياطية من ميزان.');
+    throw BackupFormatException(tr('الملف ده مش نسخة احتياطية من ميزان.', 'This file is not a Mizan backup.'));
   }
   final version = root['formatVersion'];
-  if (version is! int || version < 1) throw const BackupFormatException('إصدار الملف غير معروف.');
+  if (version is! int || version < 1) throw BackupFormatException(tr('إصدار الملف غير معروف.', 'Unknown file version.'));
   if (version > kBackupFormatVersion) {
-    throw const BackupFormatException('الملف ده من إصدار أحدث من التطبيق. حدّث التطبيق الأول.');
+    throw BackupFormatException(tr('الملف ده من إصدار أحدث من التطبيق. حدّث التطبيق الأول.', 'This file is from a newer app version. Update the app first.'));
   }
   final payload = root['payload'];
-  if (payload is! Map<String, dynamic>) throw const BackupFormatException('الملف تالف: مفيش بيانات.');
+  if (payload is! Map<String, dynamic>) throw BackupFormatException(tr('الملف تالف: مفيش بيانات.', 'Corrupt file: no data.'));
   if (root['checksum'] != _checksum(payload)) {
-    throw const BackupFormatException('الملف تالف أو اتعدّل: بصمة التحقق مش مطابقة.');
+    throw BackupFormatException(tr('الملف تالف أو اتعدّل: بصمة التحقق مش مطابقة.', 'Corrupt or modified file: checksum mismatch.'));
   }
-  final created = _time(root.cast<String, dynamic>(), 'createdAt', 'الملف');
+  final created = _time(root.cast<String, dynamic>(), 'createdAt', tr('الملف', 'the file'));
 
   void knownAsset(String code, String where) {
-    if (!kAssetByCode.containsKey(code)) throw BackupFormatException('كود أصل غير معروف «$code» في $where');
+    if (!kAssetByCode.containsKey(code)) throw BackupFormatException(tr('كود أصل غير معروف «$code» في $where', 'Unknown asset code "$code" in $where'));
   }
 
   final bags = <Bag>[
     for (final m in _list(payload, 'bags'))
       () {
-        final code = _req<String>(m, 'assetCode', 'قطعة');
-        knownAsset(code, 'قطعة');
+        final code = _req<String>(m, 'assetCode', tr('قطعة', 'piece'));
+        knownAsset(code, tr('قطعة', 'piece'));
         return Bag(
-          id: _req<String>(m, 'id', 'قطعة'),
+          id: _req<String>(m, 'id', tr('قطعة', 'piece')),
           assetCode: code,
-          weightGrams: _dec(m, 'weightGrams', 'قطعة'),
-          paidEgpPerGram: _dec(m, 'paidEgpPerGram', 'قطعة'),
-          makingPaidEgp: _dec(m, 'makingPaidEgp', 'قطعة'),
-          boughtAt: _time(m, 'boughtAt', 'قطعة'),
-          note: _req<String>(m, 'note', 'قطعة'),
+          weightGrams: _dec(m, 'weightGrams', tr('قطعة', 'piece')),
+          paidEgpPerGram: _dec(m, 'paidEgpPerGram', tr('قطعة', 'piece')),
+          makingPaidEgp: _dec(m, 'makingPaidEgp', tr('قطعة', 'piece')),
+          boughtAt: _time(m, 'boughtAt', tr('قطعة', 'piece')),
+          note: _req<String>(m, 'note', tr('قطعة', 'piece')),
         );
       }(),
   ];
   final goals = <Goal>[
     for (final m in _list(payload, 'goals'))
       Goal(
-        id: _req<String>(m, 'id', 'هدف'),
+        id: _req<String>(m, 'id', tr('هدف', 'goal')),
         metal: () {
-          final metal = _req<String>(m, 'metal', 'هدف');
-          if (metal != 'GOLD' && metal != 'SILVER') throw const BackupFormatException('الملف تالف: معدن الهدف غير معروف');
+          final metal = _req<String>(m, 'metal', tr('هدف', 'goal'));
+          if (metal != 'GOLD' && metal != 'SILVER') throw BackupFormatException(tr('الملف تالف: معدن الهدف غير معروف', 'Corrupt file: unknown goal metal'));
           return metal;
         }(),
-        targetGrams: _dec(m, 'targetGrams', 'هدف'),
-        name: _req<String>(m, 'name', 'هدف'),
+        targetGrams: _dec(m, 'targetGrams', tr('هدف', 'goal')),
+        name: _req<String>(m, 'name', tr('هدف', 'goal')),
         assetCode: () {
           final code = m['assetCode'];
           if (code == null) return null;
-          if (code is! String) throw const BackupFormatException('الملف تالف: أصل الهدف غير صالح');
-          knownAsset(code, 'هدف');
+          if (code is! String) throw BackupFormatException(tr('الملف تالف: أصل الهدف غير صالح', 'Corrupt file: invalid goal asset'));
+          knownAsset(code, tr('هدف', 'goal'));
           return code;
         }(),
       ),
@@ -304,113 +305,113 @@ BackupFile decodeBackup(String text) {
   final sales = <Sale>[
     for (final m in _list(payload, 'sales'))
       () {
-        final code = _req<String>(m, 'assetCode', 'عملية بيع');
-        knownAsset(code, 'عملية بيع');
+        final code = _req<String>(m, 'assetCode', tr('عملية بيع', 'sale'));
+        knownAsset(code, tr('عملية بيع', 'sale'));
         return Sale(
-          id: _req<String>(m, 'id', 'عملية بيع'),
-          bagId: _req<String>(m, 'bagId', 'عملية بيع'),
+          id: _req<String>(m, 'id', tr('عملية بيع', 'sale')),
+          bagId: _req<String>(m, 'bagId', tr('عملية بيع', 'sale')),
           assetCode: code,
-          soldGrams: _dec(m, 'soldGrams', 'عملية بيع'),
-          grossEgp: _dec(m, 'grossEgp', 'عملية بيع'),
-          feesEgp: _dec(m, 'feesEgp', 'عملية بيع'),
-          costBasisEgp: _dec(m, 'costBasisEgp', 'عملية بيع'),
-          realizedProfitEgp: _dec(m, 'realizedProfitEgp', 'عملية بيع'),
-          soldAt: _time(m, 'soldAt', 'عملية بيع'),
+          soldGrams: _dec(m, 'soldGrams', tr('عملية بيع', 'sale')),
+          grossEgp: _dec(m, 'grossEgp', tr('عملية بيع', 'sale')),
+          feesEgp: _dec(m, 'feesEgp', tr('عملية بيع', 'sale')),
+          costBasisEgp: _dec(m, 'costBasisEgp', tr('عملية بيع', 'sale')),
+          realizedProfitEgp: _dec(m, 'realizedProfitEgp', tr('عملية بيع', 'sale')),
+          soldAt: _time(m, 'soldAt', tr('عملية بيع', 'sale')),
         );
       }(),
   ];
   final alerts = <AlertRule>[
     for (final m in _list(payload, 'alerts'))
       () {
-        final code = _req<String>(m, 'assetCode', 'تنبيه');
-        knownAsset(code, 'تنبيه');
+        final code = _req<String>(m, 'assetCode', tr('تنبيه', 'alert'));
+        knownAsset(code, tr('تنبيه', 'alert'));
         T? en<T extends Enum>(List<T> values, String k) {
           final v = m[k];
           if (v == null) return null;
           for (final e in values) {
             if (e.name == v) return e;
           }
-          throw BackupFormatException('الملف تالف: قيمة «$k» غير معروفة في تنبيه');
+          throw BackupFormatException(tr('الملف تالف: قيمة «$k» غير معروفة في تنبيه', 'Corrupt file: unknown value "$k" in the alert'));
         }
 
-        Decimal? optDec(String k) => m[k] == null ? null : _dec(m, k, 'تنبيه');
+        Decimal? optDec(String k) => m[k] == null ? null : _dec(m, k, tr('تنبيه', 'alert'));
         return AlertRule(
-          id: _req<String>(m, 'id', 'تنبيه'),
+          id: _req<String>(m, 'id', tr('تنبيه', 'alert')),
           assetCode: code,
-          kind: en(AlertKind.values, 'kind') ?? (throw const BackupFormatException('الملف تالف: نوع التنبيه ناقص')),
+          kind: en(AlertKind.values, 'kind') ?? (throw BackupFormatException(tr('الملف تالف: نوع التنبيه ناقص', 'Corrupt file: alert kind is missing'))),
           direction: en(AlertDirection.values, 'direction'),
           thresholdEgp: optDec('thresholdEgp'),
           changePct: optDec('changePct'),
           basis: en(AlertBasis.values, 'basis') ?? AlertBasis.raw,
-          cooldownMin: _req<int>(m, 'cooldownMin', 'تنبيه'),
-          active: _req<bool>(m, 'active', 'تنبيه'),
-          lastTriggeredAt: m['lastTriggeredAt'] == null ? null : _time(m, 'lastTriggeredAt', 'تنبيه'),
+          cooldownMin: _req<int>(m, 'cooldownMin', tr('تنبيه', 'alert')),
+          active: _req<bool>(m, 'active', tr('تنبيه', 'alert')),
+          lastTriggeredAt: m['lastTriggeredAt'] == null ? null : _time(m, 'lastTriggeredAt', tr('تنبيه', 'alert')),
         );
       }(),
   ];
   // ===== حدود المعنى (بعد فحص النوع) =====
   final seenB = <String>{}, seenG = <String>{}, seenS = <String>{}, seenA = <String>{}, seenZ = <String>{};
   for (final n in [bags.length, goals.length, sales.length, alerts.length]) {
-    if (n > kBackupMaxPerList) throw _bad('عدد عناصر أكبر من المعقول');
+    if (n > kBackupMaxPerList) throw _bad(tr('عدد عناصر أكبر من المعقول', 'unreasonably many items'));
   }
-  if (alerts.length > kBackupMaxAlerts) throw _bad('عدد التنبيهات أكبر من الحد ($kBackupMaxAlerts)');
+  if (alerts.length > kBackupMaxAlerts) throw _bad(tr('عدد التنبيهات أكبر من الحد ($kBackupMaxAlerts)', 'more alerts than the limit ($kBackupMaxAlerts)'));
   for (final b in bags) {
-    _idOk(b.id, 'قطعة', seenB);
-    _money(b.weightGrams, 'وزن القطعة', positive: true);
-    _money(b.paidEgpPerGram, 'سعر الشراء');
-    _money(b.makingPaidEgp, 'المصنعية');
-    if (b.note.length > 2000) throw _bad('ملاحظة طويلة جدًا');
+    _idOk(b.id, tr('قطعة', 'piece'), seenB);
+    _money(b.weightGrams, tr('وزن القطعة', 'piece weight'), positive: true);
+    _money(b.paidEgpPerGram, tr('سعر الشراء', 'purchase price'));
+    _money(b.makingPaidEgp, tr('المصنعية', 'making charge'));
+    if (b.note.length > 2000) throw _bad(tr('ملاحظة طويلة جدًا', 'note too long'));
   }
   for (final g in goals) {
-    _idOk(g.id, 'هدف', seenG);
-    _money(g.targetGrams, 'وزن الهدف', positive: true);
-    if (g.name.length > 200) throw _bad('اسم هدف طويل جدًا');
+    _idOk(g.id, tr('هدف', 'goal'), seenG);
+    _money(g.targetGrams, tr('وزن الهدف', 'goal weight'), positive: true);
+    if (g.name.length > 200) throw _bad(tr('اسم هدف طويل جدًا', 'goal name too long'));
     final c = g.assetCode;
-    if (c != null && !c.startsWith(g.metal)) throw _bad('أصل الهدف لا يطابق المعدن');
+    if (c != null && !c.startsWith(g.metal)) throw _bad(tr('أصل الهدف لا يطابق المعدن', 'goal asset does not match its metal'));
   }
   for (final x in sales) {
-    _idOk(x.id, 'عملية بيع', seenS);
-    if (!_idRe.hasMatch(x.bagId)) throw _bad('معرّف قطعة البيع غير صالح');
-    _money(x.soldGrams, 'وزن البيع', positive: true, maxScale: _engineScale);
-    _money(x.grossEgp, 'إجمالي البيع', maxScale: _engineScale);
-    _money(x.feesEgp, 'رسوم البيع', maxScale: _engineScale);
-    _signedMoney(x.costBasisEgp, 'تكلفة البيع');
-    _signedMoney(x.realizedProfitEgp, 'ربح البيع');
+    _idOk(x.id, tr('عملية بيع', 'sale'), seenS);
+    if (!_idRe.hasMatch(x.bagId)) throw _bad(tr('معرّف قطعة البيع غير صالح', 'invalid piece id on the sale'));
+    _money(x.soldGrams, tr('وزن البيع', 'sale weight'), positive: true, maxScale: _engineScale);
+    _money(x.grossEgp, tr('إجمالي البيع', 'sale total'), maxScale: _engineScale);
+    _money(x.feesEgp, tr('رسوم البيع', 'sale fees'), maxScale: _engineScale);
+    _signedMoney(x.costBasisEgp, tr('تكلفة البيع', 'sale cost basis'));
+    _signedMoney(x.realizedProfitEgp, tr('ربح البيع', 'sale profit'));
   }
   for (final a in alerts) {
-    _idOk(a.id, 'تنبيه', seenA);
-    if (!const {15, 30, 60, 1440}.contains(a.cooldownMin)) throw _bad('مدة تهدئة التنبيه غير مسموحة');
+    _idOk(a.id, tr('تنبيه', 'alert'), seenA);
+    if (!const {15, 30, 60, 1440}.contains(a.cooldownMin)) throw _bad(tr('مدة تهدئة التنبيه غير مسموحة', 'alert cooldown is not allowed'));
     final t = a.thresholdEgp, cp = a.changePct;
-    if (t != null) _money(t, 'حد التنبيه', positive: true);
-    if (cp != null && (cp <= Decimal.zero || cp > Decimal.fromInt(50) || cp.scale > 4)) throw _bad('نسبة التغير خارج المدى');
-    if (a.kind == AlertKind.threshold && (t == null || a.direction == null)) throw _bad('تنبيه سعر ناقص');
-    if (a.kind != AlertKind.threshold && cp == null) throw _bad('تنبيه نسبة ناقص');
+    if (t != null) _money(t, tr('حد التنبيه', 'alert threshold'), positive: true);
+    if (cp != null && (cp <= Decimal.zero || cp > Decimal.fromInt(50) || cp.scale > 4)) throw _bad(tr('نسبة التغير خارج المدى', 'change percent out of range'));
+    if (a.kind == AlertKind.threshold && (t == null || a.direction == null)) throw _bad(tr('تنبيه سعر ناقص', 'incomplete price alert'));
+    if (a.kind != AlertKind.threshold && cp == null) throw _bad(tr('تنبيه نسبة ناقص', 'incomplete percent alert'));
   }
   final hasZakat = version >= 2;
   final zakat = <ZakatRecord>[
     if (hasZakat)
       for (final m in _list(payload, 'zakatRecords'))
         () {
-          final json = _req<String>(m, 'reportJson', 'سجل زكاة');
+          final json = _req<String>(m, 'reportJson', tr('سجل زكاة', 'zakat record'));
           if (!zakatReportWithinCaps(json)) {
-            throw const BackupFormatException('الملف تالف: سجل زكاة أكبر من الحد المسموح');
+            throw BackupFormatException(tr('الملف تالف: سجل زكاة أكبر من الحد المسموح', 'Corrupt file: zakat record over the allowed limit'));
           }
           try {
             ZakatReportData.decode(json);
           } on FormatException {
-            throw const BackupFormatException('الملف تالف: سجل زكاة غير صالح');
+            throw BackupFormatException(tr('الملف تالف: سجل زكاة غير صالح', 'Corrupt file: invalid zakat record'));
           }
           return ZakatRecord(
-            id: _req<String>(m, 'id', 'سجل زكاة'),
-            savedAt: _time(m, 'savedAt', 'سجل زكاة'),
-            dueText: _req<String>(m, 'dueText', 'سجل زكاة'),
-            reached: _req<bool>(m, 'reached', 'سجل زكاة'),
+            id: _req<String>(m, 'id', tr('سجل زكاة', 'zakat record')),
+            savedAt: _time(m, 'savedAt', tr('سجل زكاة', 'zakat record')),
+            dueText: _req<String>(m, 'dueText', tr('سجل زكاة', 'zakat record')),
+            reached: _req<bool>(m, 'reached', tr('سجل زكاة', 'zakat record')),
             reportJson: json,
           );
         }(),
   ];
   for (final z in zakat) {
-    _idOk(z.id, 'سجل زكاة', seenZ);
+    _idOk(z.id, tr('سجل زكاة', 'zakat record'), seenZ);
   }
   return BackupFile(
     createdAt: created,
@@ -513,8 +514,8 @@ void applyRestore(PortfolioDb portfolio, BackupSnapshot incoming, RestoreMode mo
     // سقف مشترك قبل أي كتابة: المحلي + الجديد غير المكرر. لا اقتطاع صامت ولا تجاهل؛ الرفض كامل وتبقى القاعدة كما هي.
     final newAlerts = incoming.alerts.where((a) => !ruleIds.contains(a.id)).length;
     if (ruleIds.length + newAlerts > kBackupMaxAlerts) {
-      throw BackupFormatException(
-          'الدمج هيعدّي الحد الأقصى ($kBackupMaxAlerts تنبيه): عندك ${ruleIds.length} وجديد $newAlerts. امسح تنبيهات أو استخدم الاستبدال');
+      throw BackupFormatException(tr('الدمج هيعدّي الحد الأقصى ($kBackupMaxAlerts تنبيه): عندك ${ruleIds.length} وجديد $newAlerts. امسح تنبيهات أو استخدم الاستبدال',
+          'Merging would exceed the limit ($kBackupMaxAlerts alerts): you have ${ruleIds.length} and $newAlerts new. Delete some alerts or use replace instead.'));
     }
     for (final b in incoming.bags) {
       if (!bagIds.contains(b.id)) portfolio.upsert(b);
