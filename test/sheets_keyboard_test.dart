@@ -127,4 +127,63 @@ void main() {
   testWidgets('نافذة هدف', (tester) async => run(tester, (c) => showGoalSheet(c), 'احفظ الهدف', golden: 'kb_goal_x2'));
   testWidgets('نافذة سجّل بيع', (tester) async => run(tester, (c) => showSaleSheet(c, bag), 'سجّل البيع', golden: 'kb_sale_x2'));
   testWidgets('نافذة تنبيه جديد', (tester) async => run(tester, (c) => showAddAlertSheet(c), 'احفظ التنبيه', golden: 'kb_alert_x2'));
+
+  // إثبات تفاعلي: رسالة الخطأ المقتطعة عند حافة اللوحة في لقطة kb_alert_x2_top ليست عيبًا في التخطيط؛
+  // تمرير المستخدم (ensureVisible) يُظهرها كاملة فوق اللوحة.
+  testWidgets('نافذة تنبيه جديد: خطأ التحقق يُرى كاملًا فوق اللوحة بعد التمرير', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    tester.view.physicalSize = const Size(720, 1280);
+    tester.view.devicePixelRatio = 2.0;
+    tester.view.viewInsets = const FakeViewPadding(bottom: 600); // لوحة 300 منطقي
+    addTearDown(tester.view.reset);
+    final db = PortfolioDb.openAt(':memory:');
+    addTearDown(db.close);
+    db.upsert(bag);
+    final adb = AlertsDb.openAt(':memory:');
+    addTearDown(adb.close);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        authProvider.overrideWith(_SignedIn.new),
+        spotProviderProvider.overrideWithValue(MockProvider()),
+        portfolioDbProvider.overrideWith((ref) async => db),
+        alertsDbProvider.overrideWith((ref) async => adb),
+      ],
+      child: MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: MizanTheme.dark(),
+        locale: const Locale('ar'),
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        supportedLocales: const [Locale('ar')],
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Scaffold(
+            body: Builder(builder: (c) => TextButton(onPressed: () => showAddAlertSheet(c), child: const Text('افتح'))),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('افتح'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    // الحفظ بلا إدخال يُظهر خطأ التحقق.
+    final save = find.widgetWithText(FilledButton, 'احفظ التنبيه');
+    await tester.ensureVisible(save.first);
+    await tester.tap(save.first, warnIfMissed: false);
+    await tester.pumpAndSettle();
+    final err = find.text('الحد مش مظبوط');
+    expect(err, findsOneWidget);
+    // وضع اللقطة القديمة: التمرير لأقصى أعلى يترك الخطأ نصف-مقتطع عند حافة اللوحة.
+    final sc = find.descendant(of: find.byType(BottomSheet), matching: find.byType(Scrollable)).first;
+    await tester.drag(sc, const Offset(0, 3000));
+    await tester.pumpAndSettle();
+    // يمرّر المستخدم قليلًا فيظهر الخطأ كاملًا فوق اللوحة (0..340 منطقي = 640-300).
+    await tester.ensureVisible(err);
+    await tester.pumpAndSettle();
+    await _cursorHiddenPhase(tester);
+    final r = tester.getRect(err);
+    expect(r.top, greaterThanOrEqualTo(0));
+    expect(r.bottom, lessThanOrEqualTo(640 - 300 + 0.5), reason: 'رسالة الخطأ ما زالت تحت لوحة المفاتيح');
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/kb_alert_x2_error_visible.png'));
+  });
 }
