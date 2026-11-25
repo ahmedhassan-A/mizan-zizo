@@ -232,6 +232,43 @@ void main() {
       },
     );
 
+    test('SDK earned callback fires, then the UI future reports dismissed: credited once, as earned', () async {
+      late void Function() fire;
+      final g = FakeRewardedGateway(() async {
+        fire(); // genuine earned event while the ad is on screen
+        return RewardedAdOutcome
+            .dismissed; // then the close completes the UI future
+      });
+      final c = makeT(g);
+      // capture the callback the requester handed to the ad
+      g.onEarnedHook = (f) => fire = f;
+      expect(
+        await c.read(rewardedCompareRequesterProvider).request(),
+        RewardedAdOutcome.earned,
+      );
+      expect(
+        c.read(compareUnlockEndsAtProvider),
+        t0.add(const Duration(hours: 12)),
+      );
+    });
+
+    test('earned callback AFTER the UI future already reported dismissed: still credited once (no arbitrary grace)', () async {
+      final g = FakeRewardedGateway(() async => RewardedAdOutcome.dismissed);
+      final c = makeT(g);
+      expect(
+        await c.read(rewardedCompareRequesterProvider).request(),
+        RewardedAdOutcome.dismissed,
+      );
+      expect(c.read(compareUnlockProvider), isFalse);
+      g.onEarned!();
+      g.onEarned!(); // duplicate callback
+      expect(c.read(compareUnlockProvider), isTrue);
+      expect(
+        c.read(compareUnlockEndsAtProvider),
+        t0.add(const Duration(hours: 12)),
+      );
+    });
+
     test('late dismissed after the cap credits nobody', () async {
       final hold = Completer<RewardedAdOutcome>();
       final c = makeT(

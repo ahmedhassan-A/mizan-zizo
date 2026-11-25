@@ -5,9 +5,7 @@ import 'package:mizan/src/data/sync_engine.dart';
 /// حزمة ذرّية بمقارنة وتبديل، ومبيعات/زكاة لا تُعدَّل. أعداد numeric(18,6) نصوصًا بأصفار.
 class FakeRemote implements RemoteStore {
   static const names = ['bags', 'goals', 'alerts', 'sales', 'zakat_records'];
-  final Map<String, Map<String, Map<String, Object?>>> data = {
-    for (final t in names) t: {},
-  };
+  final Map<String, Map<String, Map<String, Object?>>> data = {for (final t in names) t: {}};
   final Map<String, Map<String, int>> tombs = {for (final t in names) t: {}};
   int _rev = 100;
   bool failPull = false;
@@ -32,17 +30,8 @@ class FakeRemote implements RemoteStore {
   bool Function(PushOp)? rejectSizeIf;
 
   static const _money = {
-    'weight_grams',
-    'paid_egp_per_gram',
-    'making_paid_egp',
-    'target_grams',
-    'threshold_egp',
-    'change_pct',
-    'sold_grams',
-    'gross_egp',
-    'fees_egp',
-    'cost_basis_egp',
-    'realized_profit_egp',
+    'weight_grams', 'paid_egp_per_gram', 'making_paid_egp', 'target_grams', 'threshold_egp', 'change_pct',
+    'sold_grams', 'gross_egp', 'fees_egp', 'cost_basis_egp', 'realized_profit_egp',
   };
 
   int nextRev() => ++_rev;
@@ -78,8 +67,7 @@ class FakeRemote implements RemoteStore {
         for (final t in names)
           t: {
             for (final e in data[t]!.entries)
-              if (!hideIds.contains(e.key))
-                e.key: RemoteRow(e.value['rev']! as int, Map.of(e.value)),
+              if (!hideIds.contains(e.key)) e.key: RemoteRow(e.value['rev']! as int, Map.of(e.value)),
           },
       },
       tombstones: {for (final t in names) t: Map.of(tombs[t]!)},
@@ -92,12 +80,9 @@ class FakeRemote implements RemoteStore {
     pushes++;
     pushLog.add(List.of(ops));
     if (throwOnPush == pushes) throw Exception(throwMessage);
-    if (rejectSizeIf != null && ops.any(rejectSizeIf!))
-      throw Exception('sync_cap_change: single change too large');
+    if (rejectSizeIf != null && ops.any(rejectSizeIf!)) throw Exception('sync_cap_change: single change too large');
     // نطبّق على نسخة ثم نثبّت كلها أو لا شيء.
-    final d = {
-      for (final t in names) t: Map<String, Map<String, Object?>>.of(data[t]!),
-    };
+    final d = {for (final t in names) t: Map<String, Map<String, Object?>>.of(data[t]!)};
     final tb = {for (final t in names) t: Map<String, int>.of(tombs[t]!)};
     final conflicts = <String>[];
     final revs = <String, int>{};
@@ -114,8 +99,7 @@ class FakeRemote implements RemoteStore {
             revs['${o.table}/${o.id}'] = rev;
           }
         case PushOpKind.update:
-          if (o.table == 'sales' || o.table == 'zakat_records')
-            throw Exception('insert-only');
+          if (o.table == 'sales' || o.table == 'zakat_records') throw Exception('insert-only');
           if (t[o.id]?['rev'] != o.baseRev) {
             conflicts.add('${o.table}/${o.id}');
           } else {

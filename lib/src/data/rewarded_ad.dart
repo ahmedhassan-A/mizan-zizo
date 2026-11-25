@@ -25,7 +25,9 @@ enum RewardedAdOutcome {
 /// موارد الإعلان. المدة على الشاشة غير محدودة هنا عمدًا: المستخدم قد يشاهد إعلانًا
 /// طويلًا مشروعًا، ولا نريد ضياع مكافأة مستحقة بمؤقت عام.
 abstract class PreparedRewardedAd {
-  Future<RewardedAdOutcome> show();
+  /// [onEarned] يُستدعى مرة عند حدث «اكتسب» الحقيقي من المنصة، مستقلًّا عن اكتمال
+  /// الـFuture: لو وصل بعد الإغلاق أو بعد سقف الأمان يُحتسب أيضًا (لنطاق الطلب الأصلي).
+  Future<RewardedAdOutcome> show({required void Function() onEarned});
 
   /// يحرر الإعلان لو لم يُعرض (مثلًا وصل متأخرًا بعد انتهاء مهلة التحميل).
   void dispose();
@@ -87,6 +89,13 @@ class RewardedCompareRequester {
     _ref.read(freshnessClockProvider.notifier).touch();
   }
 
+  /// نتيجة العرض بعد اكتساب حقيقي: earned للحساب نفسه، accountChanged لو تغيّر
+  /// (المنح محفوظ للنطاق الأصلي في الحالتين).
+  RewardedAdOutcome _earnedResult(String scope) =>
+      _ref.read(compareUnlockEndsAtProvider.notifier).scope == scope
+      ? RewardedAdOutcome.earned
+      : RewardedAdOutcome.accountChanged;
+
   Future<RewardedAdOutcome?> request() async {
     if (_busy) return null;
     if (_ref.read(compareUnlockProvider)) return null;
@@ -94,6 +103,14 @@ class RewardedCompareRequester {
     try {
       final scope = _ref.read(compareUnlockEndsAtProvider.notifier).scope;
       final RewardedAdOutcome outcome;
+      var credited = false;
+      // منح واحد لكل طلب مهما تكرر حدث الاكتساب أو الـFuture.
+      void creditOnce() {
+        if (credited) return;
+        credited = true;
+        _credit(scope);
+      }
+
       try {
         final loading = _ref.read(rewardedAdGatewayProvider).prepare();
         PreparedRewardedAd? ad;
@@ -107,30 +124,24 @@ class RewardedCompareRequester {
         if (ad == null) {
           return RewardedAdOutcome.unavailable;
         }
-        final shown = ad.show();
+        final shown = ad.show(onEarned: creditOnce);
         try {
           outcome = await shown.timeout(_ref.read(rewardedAdShowCapProvider));
         } on TimeoutException {
-          // لا ردّ من المصدر: نحرر الزر، لكن لو وصل «اكتسب» حقيقي بعدها نمنحه
-          // لنطاقه الأصلي فقط (مرة واحدة)، لا لحساب جديد، ولا نخسر مكافأة مستحقة.
+          // لا ردّ من المصدر: نحرر الزر. حدث «اكتسب» الحقيقي بعدها يمرّ عبر onEarned
+          // (أو عبر اكتمال الـFuture بـ earned) ويُمنح لنطاقه الأصلي مرة واحدة.
           shown
               .then((late) {
-                if (late == RewardedAdOutcome.earned) _credit(scope);
+                if (late == RewardedAdOutcome.earned) creditOnce();
               })
               .catchError((_) {});
           rethrow;
         }
       } catch (_) {
-        return RewardedAdOutcome.failed;
+        return credited ? _earnedResult(scope) : RewardedAdOutcome.failed;
       }
-      if (outcome == RewardedAdOutcome.earned) {
-        if (_ref.read(compareUnlockEndsAtProvider.notifier).scope != scope) {
-          // حدث «اكتسب» حقيقي لكن الحساب الحالي غيره: يُحفظ لنطاقه الأصلي ولا يظهر هنا.
-          _credit(scope);
-          return RewardedAdOutcome.accountChanged;
-        }
-        _credit(scope);
-      }
+      if (outcome == RewardedAdOutcome.earned) creditOnce();
+      if (credited) return _earnedResult(scope);
       return outcome;
     } finally {
       _busy = false;

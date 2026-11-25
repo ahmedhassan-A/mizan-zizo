@@ -8,6 +8,10 @@ class FakeRewardedGateway implements RewardedAdGateway {
   FakeRewardedGateway(this.showRun, {this.loadRun});
   Future<RewardedAdOutcome> Function() showRun;
   Future<void> Function()? loadRun;
+
+  /// آخر callback اكتساب سُلّم للإعلان، لتقليد SDK يطلقه مستقلًّا عن اكتمال الـFuture.
+  void Function()? onEarned;
+  void Function(void Function())? onEarnedHook;
   int prepares = 0;
   int shows = 0;
   int disposed = 0;
@@ -24,9 +28,13 @@ class _Ad implements PreparedRewardedAd {
   _Ad(this.g);
   final FakeRewardedGateway g;
   @override
-  Future<RewardedAdOutcome> show() {
+  Future<RewardedAdOutcome> show({required void Function() onEarned}) async {
     g.shows++;
-    return g.showRun();
+    g.onEarned = onEarned;
+    g.onEarnedHook?.call(onEarned);
+    final o = await g.showRun();
+    if (o == RewardedAdOutcome.earned) onEarned();
+    return o;
   }
 
   @override

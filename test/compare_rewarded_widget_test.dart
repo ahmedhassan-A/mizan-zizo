@@ -45,6 +45,7 @@ void main() {
 
   setUp(() {
     mizanClock = () => DateTime(2026, 11, 25, 12, 0);
+    SharedPreferences.setMockInitialValues(<String, Object>{});
   });
   tearDown(() => mizanClock = DateTime.now);
 
@@ -110,4 +111,31 @@ void main() {
     expect(find.text('قارن'), findsOneWidget);
     expect(find.text('افتحها بمشاهدة إعلان'), findsNothing);
   });
+
+  for (final english in [false, true]) {
+    testWidgets(
+      '${english ? "EN" : "AR"} accountChanged body: reward returns only within the 12 hours',
+      (tester) async {
+        UiLang.english = english;
+        addTearDown(() => UiLang.english = false);
+        tester.view.physicalSize = const Size(780, 1688);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(wrap(RewardedAdOutcome.accountChanged));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.text(
+            english ? 'Open it by watching an ad' : 'افتحها بمشاهدة إعلان',
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.textContaining(
+            english ? 'within the 12 hours' : 'خلال الـ 12 ساعة',
+          ),
+          findsOneWidget,
+        );
+      },
+    );
+  }
 }
