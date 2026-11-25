@@ -26,7 +26,15 @@ import 'package:mizan/src/engines/zakat_engine.dart';
 import 'package:mizan/src/features/auth/forgot_screen.dart';
 import 'package:mizan/src/features/auth/login_screen.dart';
 import 'package:mizan/src/features/auth/reset_password_screen.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:mizan/src/data/alerts_db.dart';
+import 'package:mizan/src/data/alerts_providers.dart';
+import 'package:mizan/src/data/portfolio_db.dart';
+import 'package:mizan/src/data/portfolio_providers.dart';
 import 'package:mizan/src/data/pricing_service.dart';
+import 'package:mizan/src/engines/alert_engine.dart';
+import 'package:mizan/src/features/alerts/alerts_home.dart';
+import 'package:mizan/src/features/wallet/wallet_home.dart';
 import 'package:mizan/src/features/legal/legal_screen.dart';
 import 'package:mizan/src/features/zakat/zakat_screen.dart';
 import 'package:mizan/src/pricing/provider.dart';
@@ -454,6 +462,71 @@ void main() {
       await expectLater(find.byType(MaterialApp),
           matchesGoldenFile('goldens/proof_zakat_screen_${en ? "en" : "ar"}_2x_320_input.png'));
     });
+  }
+
+  for (final en in [false, true]) {
+    for (final (screen, name) in [(0, 'alerts'), (1, 'wallet')]) {
+      testWidgets('$name home ${en ? "en" : "ar"} 2x 320px bounded top+bottom', (tester) async {
+        UiLang.english = en;
+        addTearDown(() => UiLang.english = false);
+        SharedPreferences.setMockInitialValues(<String, Object>{});
+        tester.view.physicalSize = const Size(640, 1600);
+        tester.view.devicePixelRatio = 2.0; // 320x800 logical
+        addTearDown(tester.view.reset);
+        final overrides = <Override>[];
+        if (screen == 0) {
+          final db = AlertsDb.openAt(':memory:');
+          addTearDown(db.close);
+          db.upsertRule(AlertRule(
+              id: 'a1', assetCode: 'GOLD_21', kind: AlertKind.threshold, direction: AlertDirection.above,
+              thresholdEgp: Decimal.parse('4000'), lastTriggeredAt: DateTime.utc(2026, 11, 22, 10),
+              createdAt: DateTime.utc(2026, 11, 19)));
+          db.upsertRule(AlertRule(
+              id: 'a2', assetCode: 'SILVER_999', kind: AlertKind.changePct, changePct: Decimal.parse('3'),
+              basis: AlertBasis.sell, active: false, createdAt: DateTime.utc(2026, 11, 13)));
+          db.recordEvent(AlertEvent(
+              id: 'e1', alertId: 'a1', priceEgp: Decimal.parse('5000'), firedAt: DateTime.utc(2026, 11, 22, 14)));
+          overrides.add(alertsDbProvider.overrideWith((ref) async => db));
+        } else {
+          final db = PortfolioDb.openAt(':memory:');
+          addTearDown(db.close);
+          db.upsert(Bag(
+              id: 'b1', assetCode: 'GOLD_21', weightGrams: Decimal.parse('50'), paidEgpPerGram: Decimal.parse('3000'),
+              makingPaidEgp: Decimal.parse('500'), boughtAt: DateTime.utc(2026, 10, 1), note: ''));
+          db.upsert(Bag(
+              id: 'b2', assetCode: 'GOLD_18', weightGrams: Decimal.parse('20'), paidEgpPerGram: Decimal.parse('3500'),
+              boughtAt: DateTime.utc(2026, 9, 1), note: ''));
+          overrides.add(portfolioDbProvider.overrideWith((ref) async => db));
+        }
+        await tester.pumpWidget(ProviderScope(
+          overrides: [spotProviderProvider.overrideWithValue(MockProvider()), ...overrides],
+          child: _frame(
+              Directionality(
+                  textDirection: en ? TextDirection.ltr : TextDirection.rtl,
+                  child: screen == 0 ? const AlertsHome() : const WalletHome()),
+              en: en),
+        ));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: 'top frame must not overflow at 2x/320px');
+        await expectLater(find.byType(MaterialApp),
+            matchesGoldenFile('goldens/proof_${name}_${en ? "en" : "ar"}_2x_320.png'));
+        final scrollables = find.byType(Scrollable);
+        if (scrollables.evaluate().isNotEmpty) {
+          final scrollable = tester.state<ScrollableState>(scrollables.first);
+          var drags = 0;
+          while (drags < 20) {
+            final before = scrollable.position.pixels;
+            await tester.drag(scrollables.first, const Offset(0, -500));
+            await tester.pumpAndSettle();
+            drags++;
+            if ((scrollable.position.pixels - before).abs() < 0.5) break;
+          }
+          expect(tester.takeException(), isNull, reason: 'bottom frame must not overflow at 2x/320px');
+          await expectLater(find.byType(MaterialApp),
+              matchesGoldenFile('goldens/proof_${name}_${en ? "en" : "ar"}_2x_320_bottom.png'));
+        }
+      });
+    }
   }
 
   for (final (kind, name) in [(LegalKind.terms, 'terms'), (LegalKind.privacy, 'privacy')]) {
