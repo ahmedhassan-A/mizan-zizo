@@ -655,7 +655,7 @@ class _AddBagSheetState extends ConsumerState<_AddBagSheet> {
               TextFormField(
                 controller: _making,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                decoration: InputDecoration(labelText: tr('المصنعية المدفوعة (اختياري)', 'Making charge paid (optional)')),
+                decoration: InputDecoration(labelText: tr('المصنعية المدفوعة (اختياري)', 'Making paid'), helperText: UiLang.english ? 'Optional' : null),
                 validator: (v) {
                   final s = (v ?? '').trim();
                   if (s.isEmpty) return null;

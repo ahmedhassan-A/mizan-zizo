@@ -166,8 +166,8 @@ class _JewelryScreenState extends ConsumerState<JewelryScreen> {
                         textAlign: TextAlign.end,
                         decoration: InputDecoration(
                           labelText: _mode == MakingMode.perGram
-                              ? tr('المصنعية (جنيه للجرام)', 'Making charge (EGP per gram)')
-                              : tr('المصنعية (نسبة من قيمة الذهب)', 'Making charge (% of gold value)'),
+                              ? tr('المصنعية (جنيه للجرام)', 'Making (EGP/gram)')
+                              : tr('المصنعية (نسبة من قيمة الذهب)', 'Making (% of gold)'),
                           labelStyle: TextStyle(color: p.muted),
                           errorText: entryError(_mode == MakingMode.perGram ? _makingPerGram.text : _makingPct.text),
                           errorMaxLines: 5,
@@ -231,13 +231,18 @@ class _JewelryScreenState extends ConsumerState<JewelryScreen> {
                             children: [
                               if (demoBoard)
                                 Text(tr('تجريبي ', 'Demo '), style: TextStyle(color: p.faint, fontSize: MizanType.s12)),
-                              Text(format.egp(inv.buyTotalEgp),
-                                  textDirection: TextDirection.ltr,
-                                  style: TextStyle(
-                                      color: p.gold,
-                                      fontSize: MizanType.s20,
-                                      fontWeight: FontWeight.w600,
-                                      fontFeatures: const [FontFeature.tabularFigures()])),
+                              Flexible(
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(format.egp(inv.buyTotalEgp),
+                                      textDirection: TextDirection.ltr,
+                                      style: TextStyle(
+                                          color: p.gold,
+                                          fontSize: MizanType.s20,
+                                          fontWeight: FontWeight.w600,
+                                          fontFeatures: const [FontFeature.tabularFigures()])),
+                                ),
+                              ),
                             ],
                           ),
                         ],
