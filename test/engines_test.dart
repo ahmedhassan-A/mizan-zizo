@@ -454,7 +454,7 @@ void main() {
       );
       final r = engine.evaluate(cooling, lowBoard, now: now);
       expect(r.fired, isFalse);
-      expect(r.reason, 'تهدئة');
+      expect(r.reason, 'cooldown');
     });
 
     test('مثال 13: تنبيه نسبة تغير', () {
@@ -483,7 +483,7 @@ void main() {
       );
       final r = engine.evaluate(rule, board, now: now);
       expect(r.fired, isFalse);
-      expect(r.reason, 'مرجع مفقود');
+      expect(r.reason, 'reference-missing');
     });
 
     test('يتوقف عند القِدم الشديد (9.9)', () {
@@ -507,7 +507,7 @@ void main() {
       );
       final r = engine.evaluate(rule, oldBoard, now: now);
       expect(r.fired, isFalse);
-      expect(r.reason, 'أسعار قديمة');
+      expect(r.reason, 'outdated');
     });
   });
 

@@ -97,27 +97,27 @@ class AlertEngine {
     DateTime? now,
   }) {
     final ts = now ?? mizanNow();
-    if (!rule.active) return AlertEvaluation(rule: rule, fired: false, reason: 'غير نشط');
+    if (!rule.active) return AlertEvaluation(rule: rule, fired: false, reason: 'inactive');
 
     final quote = board[rule.assetCode];
-    if (quote == null) return AlertEvaluation(rule: rule, fired: false, reason: 'أصل مجهول');
+    if (quote == null) return AlertEvaluation(rule: rule, fired: false, reason: 'unknown-asset');
 
     // يتوقف عند القِدم: لا إشعار مبني على رقم مضلل (9.9).
     if (quote.stale == StaleLevel.outdated) {
-      return AlertEvaluation(rule: rule, fired: false, reason: 'أسعار قديمة');
+      return AlertEvaluation(rule: rule, fired: false, reason: 'outdated');
     }
 
     // التهدئة: لا إطلاق قبل انقضاء المدة منذ lastTriggeredAt.
     final last = rule.lastTriggeredAt;
     if (last != null && ts.difference(last).inMinutes < rule.cooldownMin) {
-      return AlertEvaluation(rule: rule, fired: false, reason: 'تهدئة');
+      return AlertEvaluation(rule: rule, fired: false, reason: 'cooldown');
     }
 
     switch (rule.kind) {
       case AlertKind.threshold:
         final price = _basisPrice(rule, quote);
         if (price == null) {
-          return AlertEvaluation(rule: rule, fired: false, reason: 'الأساس غير متاح');
+          return AlertEvaluation(rule: rule, fired: false, reason: 'basis-unavailable');
         }
         final fired = rule.direction == AlertDirection.above
             ? price >= rule.thresholdEgp!
@@ -127,11 +127,11 @@ class AlertEngine {
       case AlertKind.changePct:
         // مرجع المقارنة: إغلاق أمس بتوقيت القاهرة؛ غيابه = لا إطلاق (مثال 14).
         if (prevCloseEgp == null || prevCloseEgp == zero) {
-          return AlertEvaluation(rule: rule, fired: false, reason: 'مرجع مفقود');
+          return AlertEvaluation(rule: rule, fired: false, reason: 'reference-missing');
         }
         final price = _basisPrice(rule, quote);
         if (price == null) {
-          return AlertEvaluation(rule: rule, fired: false, reason: 'الأساس غير متاح');
+          return AlertEvaluation(rule: rule, fired: false, reason: 'basis-unavailable');
         }
         final change = (((price - prevCloseEgp) / prevCloseEgp).toDecimal(scaleOnInfinitePrecision: 28) * hundred).abs();
         return AlertEvaluation(
