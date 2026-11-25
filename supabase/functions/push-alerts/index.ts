@@ -7,7 +7,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.119.2";
 import { parse } from "./decimal.ts";
 import type { Dec } from "./decimal.ts";
-import type { Spot } from "./derive.ts";
+import { getSpot } from "./spot.ts";
 import { readAllRules, runWindow, visitRule, RULES_PAGE } from "./evaluate.ts";
 import { selectWindow, persistCursor, ruleServable, windowAfter, nextScanState } from "./eval_runner.ts";
 import type { Rule, EvalCursor, VisitCounts } from "./evaluate.ts";
@@ -54,28 +54,6 @@ async function fcmSend(message: unknown): Promise<{ ok: boolean; unregistered: b
   });
   const body = r.ok ? "" : await r.text();
   return { ok: r.ok, unregistered: !r.ok && isUnregistered(r.status, body), status: r.status };
-}
-
-// ---- spot (same sources and staleness limits as the app)
-async function getSpot(): Promise<Spot | null> {
-  const [x, g, fx] = await Promise.all([
-    fetch("https://api.gold-api.com/price/XAU"), fetch("https://api.gold-api.com/price/XAG"),
-    fetch("https://api.frankfurter.dev/v2/rates?base=USD&quotes=EGP,EUR,SAR,GBP,AED,KWD"),
-  ]);
-  if (!x.ok || !g.ok || !fx.ok) return null;
-  const [xj, gj, fj] = [await x.json(), await g.json(), await fx.json()];
-  const at = Math.min(Date.parse(xj.updatedAt), Date.parse(gj.updatedAt));
-  if (!Number.isFinite(at) || Date.now() - at > 6 * 3600_000) return null;
-  const per: Record<string, Dec> = {};
-  let usdEgp: Dec | null = null;
-  let oldestFx = Infinity;
-  for (const r of fj as { quote: string; rate: number; date: string }[]) {
-    oldestFx = Math.min(oldestFx, Date.parse(r.date));
-    if (r.quote === "EGP") usdEgp = parse(String(r.rate));
-    else per[r.quote] = parse(String(r.rate));
-  }
-  if (!usdEgp || Date.now() - oldestFx > 5 * 86400_000) return null;
-  return { xauUsd: parse(String(xj.price)), xagUsd: parse(String(gj.price)), usdEgp, fxPerUsd: per, capturedAtMs: at };
 }
 
 async function challenge(req: Request, body: { token?: string }) {
