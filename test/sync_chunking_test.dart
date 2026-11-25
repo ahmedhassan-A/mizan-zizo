@@ -123,6 +123,11 @@ void main() {
     // الوحدة المعزولة تبقى معلّقة وتُذكر من جديد، ولا تلوّث ما بعدها
     final r2 = await engine().sync();
     expect(r2.quarantined, ['قطعة ومبيعاتها (b1…)']);
+    // الحالة المربوطة ما زالت بالقيمة القديمة (التعديل معلّق لا مُعلَّم كمزامَن)، والمبيعات الجديدة بلا ربط أصلًا
+    final st = db.connection.select("SELECT content FROM sync_state WHERE tbl='bags' AND row_id='b1'");
+    expect(st, hasLength(1), reason: 'العزل لا يحذف ربط المزامنة القديم');
+    expect(st.first['content'], isNot(contains('400.000000')), reason: 'التعديل الجديد لم يُربط = يُعاد تخطيطه');
+    expect(db.connection.select("SELECT COUNT(*) AS n FROM sync_state WHERE tbl='sales'").first['n'], 0, reason: 'مبيعات جديدة بلا ربط = تُعاد');
   });
 
   test('chunks respect exact wire bytes: twenty 60KB bags never exceed the byte budget', () async {
@@ -161,6 +166,9 @@ void main() {
     expect(r.ok, isFalse);
     expect(remote.data['bags']!.keys, ['small']);
     expect(db.connection.select("SELECT 1 FROM bags WHERE id='huge'"), isNotEmpty, reason: 'local data intact');
+    expect(db.connection.select("SELECT 1 FROM sync_state WHERE tbl='bags' AND row_id='huge'"), isEmpty, reason: 'new row without sync_state stays pending');
+    final r2 = await engine().sync();
+    expect(r2.quarantined, ['قطعة ومبيعاتها (huge…)'], reason: 'second sync re-plans and re-quarantines it');
   });
 
   test('chunk 1 succeeds, chunk 2 conflicts: chunk 1 is not re-pushed, retry converges', () async {
@@ -213,6 +221,7 @@ void main() {
     expect(m, isNot(contains('التنبيهات')));
     expect(m, contains('مش هيتحل بإعادة المحاولة'));
     expect(db.connection.select("SELECT 1 FROM bags WHERE id='b1'"), isNotEmpty, reason: 'local data intact');
+    expect(db.connection.select("SELECT 1 FROM sync_state WHERE tbl='bags' AND row_id='b1'"), isEmpty, reason: 'no sync_state = stays pending and re-planned');
   });
 
   test('bare 54000 without the alerts text is not mapped to the alerts guidance', () async {
@@ -222,6 +231,7 @@ void main() {
     final r = await engine().sync();
     expect(r.failures.join(' '), isNot(contains('التنبيهات')));
     expect(db.connection.select("SELECT 1 FROM bags WHERE id='b1'"), isNotEmpty, reason: 'fatal path keeps local data');
+    expect(db.connection.select("SELECT 1 FROM sync_state WHERE tbl='bags' AND row_id='b1'"), isEmpty, reason: 'no sync_state = stays pending');
   });
 
   test('real alerts cap text still maps to the alerts guidance', () async {
@@ -231,6 +241,7 @@ void main() {
     final r = await engine().sync();
     expect(r.failures.join(' '), contains('التنبيهات'));
     expect(db.connection.select("SELECT 1 FROM bags WHERE id='b1'"), isNotEmpty, reason: 'fatal path keeps local data');
+    expect(db.connection.select("SELECT 1 FROM sync_state WHERE tbl='bags' AND row_id='b1'"), isEmpty, reason: 'no sync_state = stays pending');
   });
 
   test('الإبلاغ عن العنصر المعزول مرة واحدة حتى لو أُعيد التخطيط بعد تعارض، بلا طلب حذف', () async {
@@ -251,6 +262,7 @@ void main() {
     expect(r.failures.where((f) => f.contains('huge')), isEmpty, reason: 'بنية منفصلة لا نص عربي');
     expect(r.ok, isFalse);
     expect(db.connection.select("SELECT 1 FROM bags WHERE id='huge'"), isNotEmpty, reason: 'المعزول باقٍ محليًّا');
+    expect(db.connection.select("SELECT 1 FROM sync_state WHERE tbl='bags' AND row_id='huge'"), isEmpty, reason: 'بلا ربط = معلّق');
   });
 
   test('خطأ قيد حجم تقرير الزكاة من الخادم (23514) يُعرض كمشكلة حجم لا كخطأ عام', () async {
@@ -261,6 +273,7 @@ void main() {
     expect(r.quarantined, hasLength(1));
     expect(syncFailureMessage(r), isNot(contains('zakat_report_json_size')));
     expect(db.connection.select("SELECT 1 FROM bags WHERE id='b1'"), isNotEmpty, reason: 'المرفوض يبقى محليًّا');
+    expect(db.connection.select("SELECT 1 FROM sync_state WHERE tbl='bags' AND row_id='b1'"), isEmpty, reason: 'بلا ربط = معلّق ويُعاد');
   });
 
   test('الخادم يرفض حجم وحدة داخل جزء: تُقسَّم الوحدات وتُرفع الصالحة وتُعزل المرفوضة فقط، بلا نص خام', () async {
@@ -275,6 +288,7 @@ void main() {
     expect(syncFailureMessage(r), isNot(contains('sync_cap_')));
     // المحلي سليم والمرفوضة تبقى معلّقة؛ مزامنة ثانية لا ترفع الصالحة ثانيةً ولا تُسقط شيئًا
     expect(db.connection.select("SELECT 1 FROM bags WHERE id='bad'"), isNotEmpty);
+    expect(db.connection.select("SELECT 1 FROM sync_state WHERE tbl='bags' AND row_id='bad'"), isEmpty, reason: 'بلا ربط = يُعاد تخطيطه');
     final n = remote.data['bags']!.length;
     final r2 = await engine().sync();
     expect(remote.data['bags']!.length, n);
@@ -296,6 +310,10 @@ void main() {
     // المعزول يبقى محليًّا كاملًا: البيع وتعديل الكيس المرتبط به لا يُفقدان
     expect(db.connection.select("SELECT 1 FROM sales WHERE id='s1'"), isNotEmpty, reason: 'البيع المعزول باقٍ محليًّا');
     expect(db.connection.select("SELECT weight_grams FROM bags WHERE id='p1'").first['weight_grams'].toString(), startsWith('4'), reason: 'تعديل الكيس باقٍ محليًّا');
+    expect(db.connection.select("SELECT 1 FROM sync_state WHERE tbl='sales' AND row_id='s1'"), isEmpty, reason: 'بيع جديد بلا ربط = يُعاد');
+    final pst = db.connection.select("SELECT content FROM sync_state WHERE tbl='bags' AND row_id='p1'");
+    expect(pst, hasLength(1), reason: 'الربط القديم محفوظ');
+    expect(pst.first['content'], isNot(contains('4.000000')), reason: 'التعديل لم يُربط = معلّق');
   });
 
   test('خطأ رفع عام: لا نص استثناء خام للمستخدم بالعربي ولا بالإنجليزي، والتشخيص نوع فقط', () async {
@@ -312,5 +330,6 @@ void main() {
     expect(r.diagnostics.join(' '), isNot(contains('SECRET')));
     expect(r.diagnostics, isNotEmpty);
     expect(db.connection.select("SELECT 1 FROM bags WHERE id='b1'"), isNotEmpty, reason: 'fatal path keeps local data');
+    expect(db.connection.select("SELECT 1 FROM sync_state WHERE tbl='bags' AND row_id='b1'"), isEmpty, reason: 'no sync_state = stays pending');
   });
 }
