@@ -74,7 +74,6 @@ void main() {
       'lib/src/features/prices/history_chart.dart': 2,
       'lib/src/features/wallet/weekly_summary_card.dart': 2,
       'lib/src/features/zakat/zakat_pdf.dart': 8,
-      'lib/src/features/zakat/zakat_pdf_sheet.dart': 1,
     };
     final perFile = <String, int>{};
     for (final e in exempt) {

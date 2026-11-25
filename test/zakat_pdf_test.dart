@@ -59,11 +59,29 @@ void main() {
         date: date,
       );
 
-  test('استخراج قيمة «الزكاة المستحقة» يعمل باللغتين (كان يرمي في الإنجليزية فلا يُحفظ السجل)', () {
-    expect(zakatDueRowValue(data()), isNotEmpty); // Arabic mode (UiLang.english = false)
+  test('استخراج قيمة «الزكاة المستحقة» بنيوي ويطابق المعروض بالضبط باللغتين وفي مسار قيد المراجعة', () {
+    // The standard fixture excludes silver (under-review path): exact value, both languages.
+    expect(engineResult(inputs).hasExcludedWealthNote, isTrue);
+    final dAr = data();
+    expect(zakatDueRowValue(dAr), kZakatUnderReview);
+    expect(dAr.sections.expand((s) => s.rows).firstWhere((r) => r.label.startsWith('الزكاة المستحقة')).value,
+        zakatDueRowValue(dAr), reason: 'saved text must equal the displayed row');
     UiLang.english = true;
     addTearDown(() => UiLang.english = false);
-    expect(zakatDueRowValue(data()), isNotEmpty); // English mode: label is 'Zakat due (2.5%)'
+    final dEn = data();
+    expect(zakatDueRowValue(dEn), kZakatUnderReview, reason: 'English mode: same tr-based under-review text');
+    expect(dEn.sections.expand((s) => s.rows).firstWhere((r) => r.label.startsWith('Zakat due')).value,
+        zakatDueRowValue(dEn), reason: 'saved text must equal the displayed row');
+    // Numeric path: exact egpExact of the result, not just non-empty.
+    final std = ZakatInputs(goldGramsByKarat: {24: Decimal.parse('100')}, silverGramsByPurity: const {}, cashEgp: Decimal.parse('50000'));
+    final rStd = engineResult(std);
+    expect(rStd.hasExcludedWealthNote, isFalse);
+    final dStd = buildZakatReportData(
+        inputs: std, result: rStd, format: format, stamp: SourceStamp.global,
+        capturedAt: captured, date: date, fxAsOf: DateTime.utc(2026, 11, 20));
+    expect(zakatDueRowValue(dStd), format.egpExact(rStd.dueEgp));
+    expect(dStd.sections.expand((s) => s.rows).firstWhere((r) => r.label.startsWith('Zakat due')).value,
+        format.egpExact(rStd.dueEgp));
   });
 
   test('سطر الأسعار يعرض تاريخ مرجع الصرف للسوق العالمي فقط', () {
@@ -151,6 +169,27 @@ void main() {
     expect(r.totalWealthEgp, isNot(r.totalWealthEgp.floor()));
     expect(format.egpExact(r.totalWealthEgp), contains('.'));
     expect(text, contains(format.egpExact(r.nisabValueEgp)));
+  });
+
+  test('English PDF (standard, no exclusions): pixel-check artifact', () async {
+    UiLang.english = true;
+    addTearDown(() => UiLang.english = false);
+    final std = ZakatInputs(goldGramsByKarat: {24: Decimal.parse('100')}, silverGramsByPurity: const {}, cashEgp: Decimal.parse('50000'));
+    final d = buildZakatReportData(
+      inputs: std,
+      result: engineResult(std),
+      format: format,
+      stamp: SourceStamp.global,
+      capturedAt: captured,
+      date: date,
+      fxAsOf: DateTime.utc(2026, 11, 20),
+    );
+    expect(engineResult(std).hasExcludedWealthNote, isFalse, reason: 'standard scenario must not trigger the excluded-wealth note');
+    final bytes = await buildZakatPdf(
+      d,
+      loadFont: () async => File('assets/fonts/IBMPlexSansArabic-Regular.ttf').readAsBytes().then((b) => b.buffer.asByteData()),
+    );
+    File('/tmp/zakat_report_en_std.pdf').writeAsBytesSync(bytes);
   });
 
   test('English PDF: new export follows the chosen language, pending-review note, no Arabic body text', () async {

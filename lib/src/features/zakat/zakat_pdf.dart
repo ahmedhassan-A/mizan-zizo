@@ -78,7 +78,13 @@ class ZakatReportData {
     required this.estimatedStamp,
     required this.priceLine,
     this.methodVersion = ZakatEngine.methodVersion,
+    this.dueValue = '',
   });
+
+  /// قيمة سطر «الزكاة المستحقة» كما عُرضت وقت البناء (رقم، «قيد المراجعة»، أو «دون النصاب»).
+  /// بنيوية من النتيجة وقت التوليد — لا تُستخرج بمطابقة نص مترجم ولا تُخزَّن في reportJson
+  /// (toJson بلا تغيير). فارغة في السجلات المفكوكة من التاريخ، وهي لا تحتاجها (إعادة رسم فقط).
+  final String dueValue;
 
   /// إصدار طريقة الحساب وقت الحفظ. سجل بلا هذا الحقل حُفظ بالإصدار 1 (قبل ضم الذهب والنقد).
   final int methodVersion;
@@ -193,6 +199,10 @@ ZakatReportData buildZakatReportData({
       ZakatReportRow(tr('فضة نقاء $f', 'Silver purity $f'), tr('${format.number(inputs.silverGramsByPurity[f]!, decimals: 2)} جم', '${format.number(inputs.silverGramsByPurity[f]!, decimals: 2)} g')),
   ];
   final cash = inputs.cashEgp;
+  // قيمة «الزكاة المستحقة» تُحسب مرة هنا وتُستخدم في سطر التقرير وفي dueValue البنيوية.
+  final dueValue = result.hasExcludedWealthNote
+      ? kZakatUnderReview
+      : (result.reached ? format.egpExact(result.dueEgp) : tr('لا زكاة مستحقة — المال دون النصاب', 'No zakat due - wealth is below the nisab'));
   return ZakatReportData(
     title: tr('تقرير زكاة المال — ميزان', 'Zakat report - Mizan'),
     dateLine: tr('تاريخ التقرير: ${_fmtDate(date)}', 'Report date: ${_fmtDate(date)}'),
@@ -213,14 +223,13 @@ ZakatReportData buildZakatReportData({
         ZakatReportRow(tr('المال الخاضع للزكاة', 'Zakatable wealth'), format.egpExact(result.zakatableEgp)),
         ZakatReportRow(
             result.reached ? tr('الزكاة المستحقة (٢٫٥٪)', 'Zakat due (2.5%)') : tr('الزكاة المستحقة', 'Zakat due'),
-            result.hasExcludedWealthNote
-                ? kZakatUnderReview
-                : (result.reached ? format.egpExact(result.dueEgp) : tr('لا زكاة مستحقة — المال دون النصاب', 'No zakat due - wealth is below the nisab'))),
+            dueValue),
         if (result.hasExcludedWealthNote)
           ZakatReportRow(tr('مال خارج الحساب', 'Wealth left out of the calculation'), format.egpExact(result.excludedEgp)),
       ]),
       if (result.hasExcludedWealthNote) ZakatReportSection(tr('تنبيه', 'Note'), [ZakatReportRow(kZakatExcludedNoteLocal, '')]),
     ],
+    dueValue: dueValue,
     basis: kZakatReportBasis,
     disclaimer: kZakatReportDisclaimer,
     estimatedStamp: kZakatReportEstimatedStamp,

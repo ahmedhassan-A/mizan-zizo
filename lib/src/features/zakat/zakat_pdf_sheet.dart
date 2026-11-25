@@ -15,12 +15,13 @@ import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
 import 'zakat_pdf.dart';
 
-/// قيمة سطر «الزكاة المستحقة» كما ظهرت للمستخدم. التسمية مبنية بـtr في buildZakatReportData،
-/// فمطابقة البادئة العربية فقط كانت ترمي StateError عند الحفظ في الوضع الإنجليزي (السجل لم يُحفظ).
-String zakatDueRowValue(ZakatReportData data) => data.sections
-    .expand((s) => s.rows)
-    .firstWhere((r) => r.label.startsWith('الزكاة المستحقة') || r.label.startsWith('Zakat due'))  // l10n-ok: match keys for the localized due-row label (both language prefixes)
-    .value;
+/// قيمة «الزكاة المستحقة» كما ظهرت للمستخدم: بنيوية من النتيجة عبر buildZakatReportData
+/// (لا مطابقة نص مترجم — مطابقة البادئة العربية وحدها كانت ترمي StateError في الوضع الإنجليزي
+/// فلا يُحفظ السجل). reportJson لا يتغير: الحقل لا يُسلسل.
+String zakatDueRowValue(ZakatReportData data) {
+  if (data.dueValue.isEmpty) throw StateError('due-value-missing'); // diagnostic only: sheet data always comes from buildZakatReportData
+  return data.dueValue;
+}
 
 /// المعاينة الإلزامية قبل الحفظ/المشاركة (19.8): الورقة بيضاء دائمًا (ورق)،
 /// وتُرسم من نفس بيانات التقرير التي يُولَّد منها الـPDF.
@@ -77,11 +78,18 @@ class ZakatPaperPreview extends StatelessWidget {
               for (final r in s.rows)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 2),
-                  child: Row(
-                    children: [
-                      Expanded(child: Text(r.label)),
-                      Text(r.value, style: const TextStyle(fontWeight: FontWeight.w600)),
-                    ],
+                  child: LayoutBuilder(
+                    builder: (context, box) => Row(
+                      children: [
+                        Expanded(child: Text(r.label)),
+                        // القيم الطويلة («قيد المراجعة» الإنجليزية مثلًا) كانت تفيض يمينًا؛ تُقيَّد
+                        // بنصف العرض فتلتف، والقصيرة منها تبقى بحجمها الذاتي في مكانها بلا تغيير.
+                        ConstrainedBox(
+                          constraints: BoxConstraints(maxWidth: (box.maxWidth * 0.55).roundToDouble()),
+                          child: Text(r.value, style: const TextStyle(fontWeight: FontWeight.w600)),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               const Divider(),
