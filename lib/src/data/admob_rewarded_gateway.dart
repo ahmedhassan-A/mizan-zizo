@@ -54,7 +54,15 @@ class _Prepared implements PreparedRewardedAd {
       onAdDismissedFullScreenContent: (_) => latch.onDismissed(),
       onAdFailedToShowFullScreenContent: (_, _) => latch.onFailedToShow(),
     );
-    ad.show(onUserEarnedReward: (_, _) => latch.onUserEarned());
+    // رمي متزامن أو فشل غير متزامن من show = لا عرض: failed وتحرير فوري (لا انتظار
+    // سقف 15 دقيقة ولا خطأ غير ملتقط). غير مختبر على SDK حقيقي (النوع نهائي في الإضافة).
+    try {
+      ad
+          .show(onUserEarnedReward: (_, _) => latch.onUserEarned())
+          .catchError((Object _) => latch.onFailedToShow());
+    } catch (_) {
+      latch.onFailedToShow();
+    }
     return latch.outcome;
   }
 
