@@ -100,4 +100,66 @@ void main() {
     await tester.pumpAndSettle();
     await expectLater(find.byType(MoreScreen), matchesGoldenFile('goldens/more_lock.png'));
   });
+
+  testWidgets('more screen lock timeout scrolled x1', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.0;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    tester.view.physicalSize = const Size(780, 1688);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        lockProvider.overrideWith(() => _Locked(locked: false)),
+        settingsProvider.overrideWith(SettingsController.new),
+      ],
+      child: MaterialApp(
+      debugShowCheckedModeBanner: false,
+        theme: MizanTheme.dark(),
+        locale: const Locale('ar'),
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        supportedLocales: const [Locale('ar')],
+        home: const Directionality(textDirection: TextDirection.rtl, child: Scaffold(body: MoreScreen())),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.byKey(const Key('mizan-segmented')), 300, scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
+    final labels = find.descendant(of: find.byKey(const Key('mizan-segmented')), matching: find.byType(InkWell));
+    await tester.tap(labels.at(1));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/more_lock_timeout_x1.png'));
+  });
+
+  testWidgets('more screen lock timeout scrolled x2', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    tester.view.physicalSize = const Size(780, 1688);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        lockProvider.overrideWith(() => _Locked(locked: false)),
+        settingsProvider.overrideWith(SettingsController.new),
+      ],
+      child: MaterialApp(
+      debugShowCheckedModeBanner: false,
+        theme: MizanTheme.dark(),
+        locale: const Locale('ar'),
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        supportedLocales: const [Locale('ar')],
+        home: const Directionality(textDirection: TextDirection.rtl, child: Scaffold(body: MoreScreen())),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.byKey(const Key('mizan-segmented')), 300, scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
+    final labels = find.descendant(of: find.byKey(const Key('mizan-segmented')), matching: find.byType(InkWell));
+    await tester.tap(labels.at(1));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/more_lock_timeout_x2.png'));
+  });
 }
