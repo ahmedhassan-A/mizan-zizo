@@ -12,3 +12,7 @@ create table public.push_eval_cursor (
 insert into public.push_eval_cursor (id, owner_id, rule_id) values (1, null, null);
 revoke all on public.push_eval_cursor from public, anon, authenticated;
 grant select, update on public.push_eval_cursor to service_role;
+
+-- Fail closed for clients: RLS enabled with NO policies, so anon/authenticated get nothing;
+-- only service_role (which bypasses RLS) reads/writes the cursor.
+alter table public.push_eval_cursor enable row level security;

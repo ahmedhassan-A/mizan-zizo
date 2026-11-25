@@ -201,3 +201,84 @@ test("cursorFilter: keyset or-clause strictly after the cursor; null cursor read
   assert.equal(passCompleted(true, false), false);
   assert.equal(passCompleted(false, false), true);
 });
+
+import { visitRule } from "../evaluate.ts";
+import type { VisitOps, VisitCounts } from "../evaluate.ts";
+
+const NOW = Date.parse("2026-11-22T12:00:00Z");
+const freshSpot: Spot = {
+  xauUsd: parse("2650.37"), xagUsd: parse("31.2"), usdEgp: parse("50.4321"),
+  fxPerUsd: {}, capturedAtMs: NOW,
+};
+const fireRule: Rule = {
+  id: "r1", owner_id: "owner-1", asset_code: "GOLD_21", kind: "threshold", direction: "above",
+  threshold_egp: "100", basis: "raw", cooldown_min: 60, active: true, last_triggered_at: null,
+};
+const dev = (token: string) => ({ token, user_id: "owner-1", confirmed_at: new Date(NOW - 3600e3).toISOString(), last_seen_at: new Date(NOW - 60e3).toISOString() });
+const zeroCounts = (): VisitCounts => ({ fired: 0, sent: 0, dropped: 0, reverted: 0, noDevice: 0, claimLost: 0, why: {} });
+const ops = (over: Partial<VisitOps>): VisitOps => ({
+  fetchDevices: async () => [dev("tok-1")],
+  claim: async () => true,
+  send: async () => ({ ok: true }),
+  dropToken: async () => {},
+  revert: async () => true,
+  ...over,
+});
+
+test("handler: no-fire verdict counts the reason and never touches devices", async () => {
+  const counts = zeroCounts();
+  let devCalls = 0;
+  await visitRule({ ...fireRule, threshold_egp: "99999999" }, freshSpot, NOW, ops({ fetchDevices: async () => { devCalls++; return []; } }), counts);
+  assert.equal(counts.why["no-cross"], 1);
+  assert.equal(devCalls, 0);
+  assert.equal(counts.fired, 0);
+});
+
+test("handler: no eligible device does not burn the cooldown claim", async () => {
+  const counts = zeroCounts();
+  let claims = 0;
+  await visitRule(fireRule, freshSpot, NOW, ops({ fetchDevices: async () => [], claim: async () => { claims++; return true; } }), counts);
+  assert.equal(counts.noDevice, 1);
+  assert.equal(claims, 0);
+  assert.equal(counts.fired, 0);
+});
+
+test("handler: lost claim (overlap) sends nothing", async () => {
+  const counts = zeroCounts();
+  let sends = 0;
+  await visitRule(fireRule, freshSpot, NOW, ops({ claim: async () => false, send: async () => { sends++; return { ok: true }; } }), counts);
+  assert.equal(counts.claimLost, 1);
+  assert.equal(sends, 0);
+  assert.equal(counts.fired, 0);
+});
+
+test("handler: successful send counts fired+sent and never reverts", async () => {
+  const counts = zeroCounts();
+  let reverts = 0;
+  await visitRule(fireRule, freshSpot, NOW, ops({ revert: async () => { reverts++; return true; } }), counts);
+  assert.deepEqual([counts.fired, counts.sent, counts.reverted], [1, 1, 0]);
+  assert.equal(reverts, 0);
+});
+
+test("handler: unregistered token is dropped, other failures revert the claim", async () => {
+  const counts = zeroCounts();
+  const dropped: string[] = [];
+  let reverts = 0;
+  await visitRule(fireRule, freshSpot, NOW, ops({
+    fetchDevices: async () => [dev("tok-dead"), dev("tok-broken")],
+    send: async (token) => token === "tok-dead" ? { ok: false, unregistered: true } : { ok: false },
+    dropToken: async (t) => { dropped.push(t); },
+    revert: async () => { reverts++; return true; },
+  }), counts);
+  assert.deepEqual(dropped, ["tok-dead"]);
+  assert.equal(counts.dropped, 1);
+  assert.equal(counts.sent, 0);
+  assert.equal(counts.reverted, 1, "every send failed: claim returned so the next run retries");
+  assert.equal(reverts, 1);
+});
+
+test("handler: throw from send is treated as failure and reverted", async () => {
+  const counts = zeroCounts();
+  await visitRule(fireRule, freshSpot, NOW, ops({ send: async () => { throw new Error("network"); } }), counts);
+  assert.deepEqual([counts.fired, counts.sent, counts.reverted], [1, 0, 1]);
+});

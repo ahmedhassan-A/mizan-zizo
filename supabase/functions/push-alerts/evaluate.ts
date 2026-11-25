@@ -1,3 +1,4 @@
+import { parse } from "./decimal.ts";
 import type { Dec } from "./decimal.ts";
 import type { Pricing, Spot } from "./derive.ts";
 import { DEFAULT_PRICING, quoteOf, staleOf } from "./derive.ts";
@@ -89,4 +90,43 @@ export async function runWindow(
 /** A pass is complete only when nothing stopped it early: no budget exhaustion AND no read cap. */
 export function passCompleted(timedOut: boolean, capped: boolean): boolean {
   return !timedOut && !capped;
+}
+
+// ---- Per-rule visit (the real handler logic), with side effects injected so node tests exercise it directly.
+import { eligibleDevices, alertMessage } from "./recipients.ts";
+
+export interface VisitOps {
+  fetchDevices(ownerId: string): Promise<any[]>;
+  claim(rule: Rule, nowIso: string, cutoffIso: string): Promise<boolean>;
+  send(token: string, ownerId: string, ruleId: string, assetCode: string): Promise<{ ok: boolean; unregistered?: boolean }>;
+  dropToken(token: string): Promise<void>;
+  revert(rule: Rule, nowIso: string): Promise<boolean>;
+}
+export interface VisitCounts { fired: number; sent: number; dropped: number; reverted: number; noDevice: number; claimLost: number; why: Record<string, number> }
+
+export async function visitRule(r: Rule, spot: Spot, now: number, ops: VisitOps, counts: VisitCounts): Promise<void> {
+  const thr = r.threshold_egp === null ? null : parse(String(r.threshold_egp));
+  const v = evaluateRule(r, spot, now, thr);
+  if (!v.fire) { counts.why[v.reason ?? "?"] = (counts.why[v.reason ?? "?"] ?? 0) + 1; return; }
+  const devs = await ops.fetchDevices(r.owner_id);
+  const ok = eligibleDevices(devs, r.owner_id, now);
+  if (ok.length === 0) { counts.noDevice++; return; } // nothing deliverable: do not burn the cooldown
+  // Atomic claim so overlapping runs cannot double-notify.
+  const nowIso = new Date(now).toISOString();
+  const cutoffIso = new Date(now - r.cooldown_min * 60000).toISOString();
+  if (!(await ops.claim(r, nowIso, cutoffIso))) { counts.claimLost++; return; }
+  counts.fired++;
+  let okCount = 0, failed = 0;
+  for (const d of ok) {
+    let s;
+    try { s = await ops.send(d.token, r.owner_id, r.id, r.asset_code); } catch (_) { failed++; continue; }
+    if (s.ok) { counts.sent++; okCount++; }
+    else if (s.unregistered) { await ops.dropToken(d.token); counts.dropped++; }
+    else failed++;
+  }
+  // Nothing was delivered and at least one send failed for a transient/other reason: give the claim back so the next run retries.
+  // (Only exact-match revert: if a client or another run already moved last_triggered_at, leave it.)
+  if (okCount === 0 && failed > 0) {
+    counts.reverted += (await ops.revert(r, nowIso)) ? 1 : 0;
+  }
 }

@@ -8,8 +8,8 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { parse } from "./decimal.ts";
 import type { Dec } from "./decimal.ts";
 import type { Spot } from "./derive.ts";
-import { evaluateRule, readAllRules, runWindow, passCompleted, cursorFilter, nextCursor } from "./evaluate.ts";
-import type { Rule, EvalCursor } from "./evaluate.ts";
+import { readAllRules, runWindow, passCompleted, cursorFilter, nextCursor, visitRule } from "./evaluate.ts";
+import type { Rule, EvalCursor, VisitCounts } from "./evaluate.ts";
 import { alertMessage, confirmMessage, eligibleDevices, isUnregistered } from "./recipients.ts";
 
 const sb = () => createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
@@ -101,12 +101,14 @@ async function evaluate() {
   // Paged read in a stable order (owner_id, id); a persisted cursor resumes where the last run stopped,
   // so repeated budgeted runs serve the tail eventually instead of starving it (F8).
   const t0 = Date.now();
-  const curRow = await c.from("push_eval_cursor").select("owner_id,rule_id").eq("id", 1).single();
-  if (curRow.error) return json({ ok: false, error: "cursor_read" }, 500);
+  // Migration 0022 must be applied before deploying this function version. Until it is, the cursor
+  // read fails; in that gap we still alert (from the top, like the pre-cursor version) but never write.
+  const curRow = await c.from("push_eval_cursor").select("owner_id,rule_id").eq("id", 1).maybeSingle();
+  const cursorOk = !curRow.error;
   let cursor: EvalCursor | null = curRow.data?.owner_id ? { ownerId: String(curRow.data.owner_id), ruleId: String(curRow.data.rule_id) } : null;
   const readFrom = async (cur: EvalCursor | null) => {
     const filter = cursorFilter(cur);
-    return await readAllRules(async (from, to) => {
+    return await readAllRules(async (from: number, to: number) => {
       let q = c.from("alerts").select("id,owner_id,asset_code,kind,direction,threshold_egp,basis,cooldown_min,active,last_triggered_at")
         .eq("active", true).eq("kind", "threshold").order("owner_id").order("id");
       if (filter) q = q.or(filter);
@@ -126,34 +128,26 @@ async function evaluate() {
   const now = Date.now();
   let fired = 0, sent = 0, dropped = 0, reverted = 0, noDevice = 0, claimLost = 0;
   const why: Record<string, number> = {};
-  const outcome = await runWindow(rules.data as Rule[], t0, () => Date.now(), async (r, now) => {
-    const thr = r.threshold_egp === null ? null : parse(String(r.threshold_egp));
-    const v = evaluateRule(r, spot, now, thr);
-    if (!v.fire) { why[v.reason ?? "?"] = (why[v.reason ?? "?"] ?? 0) + 1; continue; }
-    const devs = await c.from("device_tokens").select("token,user_id,confirmed_at,last_seen_at").eq("user_id", r.owner_id);
-    const ok = eligibleDevices(devs.data ?? [], r.owner_id, now);
-    if (ok.length === 0) { noDevice++; continue; } // nothing deliverable: do not burn the cooldown
-    // Atomic claim so overlapping runs cannot double-notify.
-    const cutoff = new Date(now - r.cooldown_min * 60000).toISOString();
-    const claim = await c.from("alerts").update({ last_triggered_at: new Date(now).toISOString() })
-      .eq("id", r.id).eq("owner_id", r.owner_id).or(`last_triggered_at.is.null,last_triggered_at.lte.${cutoff}`).select("id");
-    if (claim.error || !claim.data?.length) { claimLost++; continue; }
-    fired++;
-    let okCount = 0, failed = 0;
-    for (const d of ok) {
-      let s;
-      try { s = await fcmSend(alertMessage(d.token, r.owner_id, r.id, r.asset_code)); } catch (_) { failed++; continue; }
-      if (s.ok) { sent++; okCount++; }
-      else if (s.unregistered) { await c.from("device_tokens").delete().eq("token", d.token); dropped++; }
-      else failed++;
-    }
-    // Nothing was delivered and at least one send failed for a transient/other reason: give the claim back so the next run retries.
-    // (Only exact-match revert: if a client or another run already moved last_triggered_at, leave it.)
-    if (okCount === 0 && failed > 0) {
-      const back = await c.from("alerts").update({ last_triggered_at: r.last_triggered_at })
-        .eq("id", r.id).eq("owner_id", r.owner_id).eq("last_triggered_at", new Date(now).toISOString());
-      reverted += back.error ? 0 : 1;
-    }
+  const counts: VisitCounts = { fired, sent, dropped, reverted, noDevice, claimLost, why };
+  const outcome = await runWindow(rules.data as Rule[], t0, () => Date.now(), async (r: Rule, now: number) => {
+    const nowIso = new Date(now).toISOString();
+    const cutoffIso = new Date(now - r.cooldown_min * 60000).toISOString();
+    await visitRule(r, spot, now, {
+      fetchDevices: async (ownerId) => (await c.from("device_tokens").select("token,user_id,confirmed_at,last_seen_at").eq("user_id", ownerId)).data ?? [],
+      claim: async (rule, nIso, cIso) => {
+        const cl = await c.from("alerts").update({ last_triggered_at: nIso })
+          .eq("id", rule.id).eq("owner_id", rule.owner_id).or(`last_triggered_at.is.null,last_triggered_at.lte.${cIso}`).select("id");
+        return !cl.error && (cl.data?.length ?? 0) > 0;
+      },
+      send: async (token, ownerId, ruleId, assetCode) => await fcmSend(alertMessage(token, ownerId, ruleId, assetCode)),
+      dropToken: async (token) => { await c.from("device_tokens").delete().eq("token", token); },
+      revert: async (rule, nIso) => {
+        const back = await c.from("alerts").update({ last_triggered_at: rule.last_triggered_at })
+          .eq("id", rule.id).eq("owner_id", rule.owner_id).eq("last_triggered_at", nIso);
+        return !back.error;
+      },
+    }, counts);
+    fired = counts.fired; sent = counts.sent; dropped = counts.dropped; reverted = counts.reverted; noDevice = counts.noDevice; claimLost = counts.claimLost;
   });
   const timedOut = outcome.timedOut;
   // Persist where the next run resumes: the last rule actually EVALUATED (not merely read).
@@ -161,15 +155,21 @@ async function evaluate() {
   // the last evaluated rule is what serves rows beyond RULES_MAX instead of skipping them every run.
   const lastEv = outcome.lastKey ?? cursor;
   const nxt = nextCursor(lastEv, passCompleted(timedOut, read.capped));
-  const wr = await c.from("push_eval_cursor").update({
-    owner_id: nxt?.ownerId ?? null, rule_id: nxt?.ruleId ?? null, updated_at: new Date().toISOString(),
-  }).eq("id", 1);
-  if (wr.error) return json({ ok: false, error: "cursor_write" }, 500);
+  let cursorWritten = false;
+  if (cursorOk) {
+    let wr = c.from("push_eval_cursor").update({
+      owner_id: nxt?.ownerId ?? null, rule_id: nxt?.ruleId ?? null, updated_at: new Date().toISOString(),
+    }).eq("id", 1).select("id");
+    // CAS: only overwrite the exact value this run started from.
+    wr = cursor === null ? wr.is("owner_id", null) : wr.eq("owner_id", cursor.ownerId).eq("rule_id", cursor.ruleId);
+    const done = await wr;
+    cursorWritten = !done.error && (done.data?.length ?? 0) > 0;
+  }
   await c.rpc("device_purge_stale");
-  return json({ ok: true, rules: rules.data.length, evaluated: outcome.evaluated, capped: read.capped, fired, sent, dropped, reverted, noDevice, claimLost, why, timedOut, resumedFrom: cursor, nextCursor: nxt });
+  return json({ ok: true, rules: rules.data.length, evaluated: outcome.evaluated, capped: read.capped, fired, sent, dropped, reverted, noDevice, claimLost, why, timedOut, resumedFrom: cursor, nextCursor: cursorWritten ? nxt : "not-written", cursorOk, cursorWritten });
 }
 
-Deno.serve(async (req) => {
+Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ ok: false }, 405);
   let body: { mode?: string; token?: string } = {};
   try { body = await req.json(); } catch { /* empty */ }

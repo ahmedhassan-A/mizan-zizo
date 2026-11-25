@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mizan/src/core/assets/catalog.dart';
 import 'package:mizan/src/data/local_price_history.dart';
 import 'package:mizan/src/data/price_history.dart';
+import 'package:mizan/src/core/ui_lang.dart';
 import 'package:mizan/src/features/prices/history_chart.dart';
 import 'package:mizan/src/pricing/models.dart';
 import 'package:mizan/src/theme/app_theme.dart';
@@ -121,6 +122,37 @@ void main() {
     expect(find.textContaining('للجرام'), findsWidgets);
     expect(tester.takeException(), isNull);
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/history_chips_x2_rows.png'));
+  });
+
+  testWidgets('range chips wrap without overflow at 320dp large font (English)', (tester) async {
+    UiLang.english = true;
+    addTearDown(() { UiLang.english = false; });
+    tester.view.physicalSize = const Size(640, 1000);
+    tester.view.devicePixelRatio = 2.0;
+    tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+    addTearDown(() { tester.view.reset(); tester.platformDispatcher.clearTextScaleFactorTestValue(); });
+    final all = [for (final (d, v) in [(1, '3000'), (7, '3090')]) _p(d, v)];
+    await tester.pumpWidget(ProviderScope(
+      overrides: [priceHistoryProvider.overrideWithValue(_H(all))],
+      child: MaterialApp(
+        theme: MizanTheme.dark(),
+        debugShowCheckedModeBanner: false,
+        home: Directionality(
+          textDirection: TextDirection.ltr,
+          child: Scaffold(
+              body: SingleChildScrollView(
+                  child: Padding(padding: const EdgeInsets.all(16), child: HistoryChart(code: 'GOLD_21', supported: true)))),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Week'), findsOneWidget);
+    expect(find.text('Recorded days (price per gram)'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.drag(find.byType(SingleChildScrollView), const Offset(0, -260));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/history_chips_en_x2_rows.png'));
   });
 
   testWidgets('empty and single-point states are honest, no chart painted', (tester) async {
