@@ -84,6 +84,8 @@ void main() {
     expect(heroAxisLabels([3657, 3657, 3657]), ['3,657']);
     expect(heroAxisLabels([3600.4, 3668.2, 3650]), ['3,668', '3,600']);
     expect(heroAxisLabels([1234567.0, 999.0]), ['1,234,567', '999']);
+    expect(heroAxisLabels([3657.2, 3657.4, 3657.3]), ['3,657.4', '3,657.2']);
+    expect(heroAxisLabels([3657.001, 3657.004]), ['3,657.004', '3,657.001']);
   });
 
   final cases = <String, (List<int>, bool, bool, double, bool)>{
@@ -97,7 +99,7 @@ void main() {
     testWidgets('بطاقة كاملة: ${e.key}', (t) async {
       final (days, flat, light, scale, en) = e.value;
       UiLang.english = en;
-      t.view.physicalSize = Size(720, 1700);
+      t.view.physicalSize = Size(720, 2800);
       t.view.devicePixelRatio = 2.0;
       t.platformDispatcher.textScaleFactorTestValue = scale;
       addTearDown(t.view.reset);
@@ -105,10 +107,10 @@ void main() {
       await t.pumpWidget(_app(_Hist(days, flat: flat), Locale(en ? 'en' : 'ar'), light: light));
       await t.pump(const Duration(milliseconds: 500));
       await t.pump(const Duration(milliseconds: 500));
-      expect(tester_noOverflow(t), isNull);
+      expect(noOverflowException(t), isNull);
       await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/hero_axis_${e.key}.png'));
     });
   }
 }
 
-Object? tester_noOverflow(WidgetTester t) => t.takeException();
+Object? noOverflowException(WidgetTester t) => t.takeException();

@@ -400,17 +400,19 @@ class HeroSparkline extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    // الخط يتبع مقياس نص المستخدم (الحد الأدنى 12) ويتسع تخطيط الرسم معه.
+    final k = (MediaQuery.textScalerOf(context).scale(12) / 12).clamp(1.0, double.infinity).toDouble();
     final up = days.last.$2 >= days.first.$2;
     return Semantics(
       label: tr('رسم سعر جرام عيار 21 العالمي من الأيام المسجّلة على الجهاز، ${_arDays(days.length)}، ${up ? 'اتجاه صاعد' : 'اتجاه هابط'}',
           'Global 21K per-gram price from days saved on this device, ${days.length} saved ${days.length == 1 ? 'day' : 'days'}, ${up ? 'trending up' : 'trending down'}'),
       child: ExcludeSemantics(
         child: SizedBox(
-          height: 124,
+          height: 130 * k,
           width: double.infinity,
           child: Directionality(
             textDirection: TextDirection.ltr,
-            child: CustomPaint(painter: _SparkPainter(days, p.gold, p.hairline, DefaultTextStyle.of(context).style.copyWith(color: p.faint, fontSize: 11, height: 1, fontWeight: FontWeight.w400))),
+            child: CustomPaint(painter: _SparkPainter(days, p.gold, p.hairline, DefaultTextStyle.of(context).style.copyWith(color: p.faint, fontSize: 12 * k, height: 1, fontWeight: FontWeight.w400), k)),
           ),
         ),
       ),
@@ -420,24 +422,33 @@ class HeroSparkline extends StatelessWidget {
 
 /// تسميات المحور: القيم المسجّلة الفعلية فقط (أعلى/أدنى)، وقيمة واحدة إن كانت السلسلة ثابتة.
 List<String> heroAxisLabels(List<double> v) {
-  String num(double x) {
-    final t = x.round().toString();
+  String num(double x, int dec) {
+    final fixed = x.toStringAsFixed(dec);
+    final parts = fixed.split('.');
+    final t = parts[0];
     final b = StringBuffer();
     for (var k = 0; k < t.length; k++) {
-      if (k > 0 && (t.length - k) % 3 == 0) b.write(',');
+      if (k > 0 && (t.length - k) % 3 == 0 && t[k - 1] != '-') b.write(',');
       b.write(t[k]);
     }
-    return b.toString();
+    return parts.length > 1 ? '$b.${parts[1]}' : '$b';
   }
   final lo = v.reduce((a, b) => a < b ? a : b), hi = v.reduce((a, b) => a > b ? a : b);
-  return hi - lo < 1e-9 ? [num(hi)] : [num(hi), num(lo)];
+  if (hi - lo < 1e-9) return [num(hi, hi == hi.roundToDouble() ? 0 : 2)];
+  // لا تُكتب قيمتان متطابقتان لخط غير ثابت: ارفع الدقة حتى تتمايزا.
+  for (final dec in [0, 1, 2, 3]) {
+    final h = num(hi, dec), l = num(lo, dec);
+    if (h != l) return [h, l];
+  }
+  return [num(hi, 4), num(lo, 4)];
 }
 
 class _SparkPainter extends CustomPainter {
-  _SparkPainter(this.days, this.line, this.base, this.labelStyle);
+  _SparkPainter(this.days, this.line, this.base, this.labelStyle, this.k);
   final List<(DateTime, double)> days;
   final Color line, base;
   final TextStyle labelStyle;
+  final double k;
 
   static int _dayNum(DateTime d) => DateTime.utc(d.year, d.month, d.day).millisecondsSinceEpoch ~/ 86400000;
 
@@ -489,7 +500,7 @@ class _SparkPainter extends CustomPainter {
     final flat = hi - lo < 1e-9;
     // التمديد للتخطيط فقط؛ الأرقام المكتوبة دائمًا القيم المسجّلة الفعلية.
     if (flat) { lo -= 1; hi += 1; }
-    const top = 20.0, bottom = 18.0, gutter = 46.0;
+    final top = 26.0 * k, bottom = 18.0 * k, gutter = 48.0 * k;
     final plotH = size.height - top - bottom;
     // خطوط شبكة خافتة (ثلاثة) كالمرجع؛ القيمتان الحدّيتان الفعليتان فقط تُكتبان.
     final grid = Paint()..color = base.withValues(alpha: 0.28)..strokeWidth = 0.6;
@@ -536,20 +547,20 @@ class _SparkPainter extends CustomPainter {
       }
       i = j + 1;
     }
-    _label(canvas, tr('ج/جم', 'EGP/g'), const Offset(0, 6));
+    _label(canvas, tr('ج/جم', 'EGP/g'), Offset(0, 6 * k));
     if (flat) {
-      _label(canvas, heroAxisLabels(vals).first, Offset(0, top + plotH / 2 - 8));
+      _label(canvas, heroAxisLabels(vals).first, Offset(0, top + plotH / 2));
     } else {
-      _label(canvas, heroAxisLabels(vals).first, const Offset(0, top + 9));
-      _label(canvas, heroAxisLabels(vals).last, Offset(0, top + plotH - 9));
+      _label(canvas, heroAxisLabels(vals).first, Offset(0, top));
+      _label(canvas, heroAxisLabels(vals).last, Offset(0, top + plotH));
     }
     final y0 = days.first.$1, y1 = days.last.$1;
     final withYear = y0.year != y1.year;
     String fmt(DateTime d) => withYear ? '${d.year}/${d.month}/${d.day}' : '${d.month}/${d.day}';
-    _label(canvas, fmt(y0), Offset(gutter, size.height - 6));
-    _label(canvas, fmt(y1), Offset(size.width, size.height - 6), right: true);
+    _label(canvas, fmt(y0), Offset(gutter, size.height - 7 * k));
+    _label(canvas, fmt(y1), Offset(size.width, size.height - 7 * k), right: true);
   }
 
   @override
-  bool shouldRepaint(_SparkPainter o) => o.days != days || o.line != line || o.base != base || o.labelStyle != labelStyle;
+  bool shouldRepaint(_SparkPainter o) => o.days != days || o.line != line || o.base != base || o.labelStyle != labelStyle || o.k != k;
 }
