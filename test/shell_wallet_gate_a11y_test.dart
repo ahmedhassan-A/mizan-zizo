@@ -101,20 +101,22 @@ void main() {
             expect(r.top >= 0, isTrue);
           }
         }
-        // «المزيد»: آخر عنصر في القائمة بعد التمرير فوق الشريط.
-        await tester.tap(find.bySemanticsLabel(RegExp(names[4])).last);
+        // الرئيسية/الأسعار/المزيد: آخر عنصر في القائمة بعد التمرير فوق الشريط.
+        for (final tab in [0, 1, 4]) {
+        await tester.tap(find.bySemanticsLabel(RegExp(names[tab])).last);
         await tester.pumpAndSettle();
         await scrollEnd();
         final list = find.byType(ListView);
-        expect(list, findsWidgets, reason: 'More is a ListView');
+        expect(list, findsWidgets, reason: '${names[tab]} is a ListView');
         final lv = tester.widget<ListView>(list.first);
         final navH = tester.view.physicalSize.height / tester.view.devicePixelRatio - navTop;
         final bottomPad = (lv.padding ?? EdgeInsets.zero).resolve(TextDirection.rtl).bottom;
         final pos = tester.state<ScrollableState>(find.descendant(of: list.first, matching: find.byType(Scrollable)).first).position;
         pos.jumpTo(pos.maxScrollExtent);
         await tester.pumpAndSettle();
-        expect(pos.pixels, pos.maxScrollExtent, reason: 'More scrolled to its end');
-        expect(bottomPad >= navH, isTrue, reason: 'More: end-of-list padding $bottomPad must cover nav height $navH (x$sc)');
+        expect(pos.pixels, pos.maxScrollExtent, reason: '${names[tab]} scrolled to its end');
+        expect(bottomPad >= navH, isTrue, reason: '${names[tab]}: end-of-list padding $bottomPad must cover nav height $navH (x$sc)');
+        }
         h.dispose();
       });
     }
