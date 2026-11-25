@@ -380,6 +380,21 @@ void main() {
       expect(done, RewardedAdOutcome.earned);
     });
 
+    test('عطل تقني في بوابة الموافقة: failed (لا consentRequired)، ولا تحميل', () async {
+      final inner = _Inner();
+      final c = ProviderContainer(overrides: [
+        rewardedAdGatewayProvider.overrideWithValue(
+          ConsentGatedRewardedGateway(inner: inner, gate: _Gate(throws: true), configured: () => true),
+        ),
+      ]);
+      addTearDown(c.dispose);
+      c.listen(compareUnlockEndsAtProvider, (_, _) {});
+      c.read(freshnessClockProvider.notifier).touch();
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      expect(await c.read(rewardedCompareRequesterProvider).request(), RewardedAdOutcome.failed);
+      expect(inner.prepares, 0);
+    });
+
     test('مرحلة موافقة لا ترد أبدًا: يتحرر الزر بـfailed بعد السقف، ولا تحميل لاحقًا', () async {
       final inner = _Inner();
       final never = Completer<bool>();
