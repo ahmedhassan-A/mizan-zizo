@@ -103,6 +103,7 @@ void main() {
   test('one atomic unit above the hard cap is quarantined; unrelated changes still sync', () async {
     db.upsert(bag('b1', '1000'));
     await engine().sync();
+    final b1State = db.connection.select("SELECT content FROM sync_state WHERE tbl='bags' AND row_id='b1'").first['content'];
     remote.pushLog.clear();
     for (var i = 0; i < 501; i++) {
       sale('s$i', 'b1', '1');
@@ -126,7 +127,7 @@ void main() {
     // الحالة المربوطة ما زالت بالقيمة القديمة (التعديل معلّق لا مُعلَّم كمزامَن)، والمبيعات الجديدة بلا ربط أصلًا
     final st = db.connection.select("SELECT content FROM sync_state WHERE tbl='bags' AND row_id='b1'");
     expect(st, hasLength(1), reason: 'العزل لا يحذف ربط المزامنة القديم');
-    expect(st.first['content'], isNot(contains('400.000000')), reason: 'التعديل الجديد لم يُربط = يُعاد تخطيطه');
+    expect(st.first['content'], b1State, reason: 'المحتوى المربوط = ما قبل التعديل حرفيًّا = التعديل معلّق');
     expect(db.connection.select("SELECT COUNT(*) AS n FROM sync_state WHERE tbl='sales'").first['n'], 0, reason: 'مبيعات جديدة بلا ربط = تُعاد');
   });
 
@@ -298,6 +299,7 @@ void main() {
   test('رفض حجم لوحدة بيع+كيس مرتبطتين يعزل الوحدة كلها ولا يرفع نصفها', () async {
     db.upsert(bag('p1', '10'));
     await engine().sync();
+    final p1State = db.connection.select("SELECT content FROM sync_state WHERE tbl='bags' AND row_id='p1'").first['content'];
     db.upsert(bag('p1', '4'));
     sale('s1', 'p1', '6');
     db.upsert(bag('ok', '1'));
@@ -313,7 +315,7 @@ void main() {
     expect(db.connection.select("SELECT 1 FROM sync_state WHERE tbl='sales' AND row_id='s1'"), isEmpty, reason: 'بيع جديد بلا ربط = يُعاد');
     final pst = db.connection.select("SELECT content FROM sync_state WHERE tbl='bags' AND row_id='p1'");
     expect(pst, hasLength(1), reason: 'الربط القديم محفوظ');
-    expect(pst.first['content'], isNot(contains('4.000000')), reason: 'التعديل لم يُربط = معلّق');
+    expect(pst.first['content'], p1State, reason: 'المحتوى المربوط = ما قبل التعديل حرفيًّا = التعديل معلّق');
   });
 
   test('خطأ رفع عام: لا نص استثناء خام للمستخدم بالعربي ولا بالإنجليزي، والتشخيص نوع فقط', () async {
