@@ -137,6 +137,7 @@ class RewardedCompareRequester {
             return RewardedAdOutcome.failed;
           }
           if (perm == AdPermission.notConfigured) return RewardedAdOutcome.unavailable;
+          if (perm == AdPermission.technicalFailure) return RewardedAdOutcome.failed;
           if (perm == AdPermission.consentMissing) return RewardedAdOutcome.consentRequired;
         }
         final loading = gateway.prepare();

@@ -112,7 +112,7 @@ void main() {
     test('خطأ البوابة: فشل مغلق', () async {
       final inner = _Inner();
       final g = ConsentGatedRewardedGateway(inner: inner, gate: _Gate(throws: true), configured: () => true);
-      expect(await g.ensureConsent(), AdPermission.consentMissing);
+      expect(await g.ensureConsent(), AdPermission.technicalFailure, reason: 'عطل تقني ليس «لا موافقة»');
       expect(inner.prepares, 0);
     });
 
@@ -263,7 +263,7 @@ void main() {
       expect(p.calls, 2);
     });
 
-    test('ردّ native مفقود: السقف يفرج السلسلة، والتحديث التالي يعمل، والردّ المتأخر يُهمَل', () async {
+    test('بعد السقف: لا عملية جديدة فوق عملية native ما زالت حيّة (الواجهة تتحرر، السلامة تبقى)', () async {
       final p = _Hang();
       final c = ProviderContainer(overrides: [
         adConsentPlatformProvider.overrideWithValue(p),
@@ -271,14 +271,70 @@ void main() {
       ]);
       addTearDown(c.dispose);
       final n = c.read(adConsentProvider.notifier);
-      await n.start(); // الأول لا يرد أبدًا: ينتهي بالسقف
+      await n.start(); // الأولى لا ترد: الواجهة تتحرر بالسقف
+      expect(c.read(adConsentProvider).canRequestAds, isFalse);
+      expect(p.refreshCalls, 1);
+      p.hang = false;
+      await n.start(); // العملية القديمة حيّة: لا نداء جديد، فشل مغلق
+      await n.refresh();
+      expect(p.refreshCalls, 1, reason: 'لا تداخل مع عملية native حيّة');
+      expect(p.maxActive, 1);
+      expect(c.read(adConsentProvider).canRequestAds, isFalse);
+      p.lateHang.complete(const AdConsentState(canRequestAds: true)); // ردّ متأخر
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(c.read(adConsentProvider).canRequestAds, isFalse, reason: 'الردّ المتأخر لا يكتب فوق الحالة');
+      await n.start(); // بعد انتهاء القديمة: عملية جديدة تعمل
+      expect(p.refreshCalls, 2);
+      expect(c.read(adConsentProvider).canRequestAds, isTrue);
+      expect(p.maxActive, 1);
+    });
+
+    test('عملية ثانية في الطابور خلف عملية عالقة: لا تبدأ قبل رجوع native، ولا تُنفَّذ يتيمة لاحقًا', () async {
+      final p = _Hang();
+      final c = ProviderContainer(overrides: [
+        adConsentPlatformProvider.overrideWithValue(p),
+        adConsentOpCapProvider.overrideWithValue(const Duration(milliseconds: 80)),
+      ]);
+      addTearDown(c.dispose);
+      final n = c.read(adConsentProvider.notifier);
+      final first = n.start();
+      final second = n.refresh(); // في الطابور خلف الأولى
+      await Future.wait([first, second]);
+      expect(p.refreshCalls, 1, reason: 'الثانية لم تبدأ فوق native حيّة');
       expect(c.read(adConsentProvider).canRequestAds, isFalse);
       p.hang = false;
-      await n.start(); // تحديث جديد بعد السقف
-      expect(c.read(adConsentProvider).canRequestAds, isTrue);
-      p.lateHang.complete(const AdConsentState()); // ردّ متأخر من العملية العالقة
+      p.lateHang.complete(const AdConsentState(canRequestAds: true));
+      await Future<void>.delayed(const Duration(milliseconds: 40));
+      expect(p.refreshCalls, 1, reason: 'لا تنفيذ يتيم لعملية تخلّى عنها منتظرها');
+      expect(c.read(adConsentProvider).canRequestAds, isFalse, reason: 'الردّ المتأخر لا يكتب إذنًا');
+    });
+
+    test('فشل تقني في التحديث: canRequestAds يرمي (لا يُعامل كعدم موافقة)', () async {
+      final p = _Hang();
+      final c = ProviderContainer(overrides: [
+        adConsentPlatformProvider.overrideWithValue(p),
+        adConsentOpCapProvider.overrideWithValue(const Duration(milliseconds: 80)),
+      ]);
+      addTearDown(c.dispose);
+      await expectLater(c.read(adConsentProvider.notifier).canRequestAds(), throwsStateError);
+    });
+
+    test('ردّ متأخر لا يغلب اختيارًا أحدث', () async {
+      final p = _Hang();
+      final c = ProviderContainer(overrides: [
+        adConsentPlatformProvider.overrideWithValue(p),
+        adConsentOpCapProvider.overrideWithValue(const Duration(milliseconds: 80)),
+      ]);
+      addTearDown(c.dispose);
+      final n = c.read(adConsentProvider.notifier);
+      await n.start();
+      p.lateHang.complete(const AdConsentState(canRequestAds: false));
       await Future<void>.delayed(const Duration(milliseconds: 20));
-      expect(c.read(adConsentProvider).canRequestAds, isTrue, reason: 'الردّ المتأخر لا يكتب فوق الحالة');
+      p.hang = false;
+      await n.start();
+      expect(c.read(adConsentProvider).canRequestAds, isTrue);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(c.read(adConsentProvider).canRequestAds, isTrue);
     });
 
     test('showPrivacyOptions لا يعمل لو الخيارات غير مطلوبة', () async {
@@ -426,8 +482,18 @@ class _Slow implements AdConsentPlatform {
 class _Hang implements AdConsentPlatform {
   bool hang = true;
   final lateHang = Completer<AdConsentState>();
+  int refreshCalls = 0, active = 0, maxActive = 0;
   @override
-  Future<AdConsentState> refresh() => hang ? lateHang.future : Future.value(const AdConsentState(canRequestAds: true));
+  Future<AdConsentState> refresh() async {
+    refreshCalls++;
+    active++;
+    if (active > maxActive) maxActive = active;
+    try {
+      return hang ? await lateHang.future : const AdConsentState(canRequestAds: true);
+    } finally {
+      active--;
+    }
+  }
   @override
   Future<AdConsentState> reread() async => const AdConsentState(canRequestAds: true);
   @override
