@@ -31,6 +31,8 @@ bool _commaIsThousandsOnly(String s) {
   final dot = s.indexOf('.');
   if (dot >= 0 && s.indexOf(',') > dot) return false;
   final groups = (dot >= 0 ? s.substring(0, dot) : s).split(',');
+  // أول مجموعة تبدأ بصفر (0,500) لا يمكن أن تكون آلافًا: كسر أوروبي مكتوب بثلاث خانات.
+  if (groups.first.startsWith('0')) return false;
   return groups.first.isNotEmpty && groups.first.length <= 3 && groups.skip(1).every((g) => g.length == 3);
 }
 

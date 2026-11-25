@@ -8,7 +8,7 @@ Decimal d(String s) => Decimal.parse(s);
 void main() {
   group('shared human-entry parser: comma is thousands only, ambiguity rejected', () {
     test('ambiguous comma is rejected, never read as 15 / 150 / 5', () {
-      for (final s in ['1,5', '1,50', '0,5', '12,5', '1,5.5']) {
+      for (final s in ['1,5', '1,50', '0,5', '12,5', '1,5.5', '0,500', '00,500', '0,050', '0,125']) {
         expect(parsePositiveDecimal(s), isNull, reason: s);
         expect(parseGreaterThanZero(s), isNull, reason: s);
         expect(hasAmbiguousComma(s), isTrue, reason: s);

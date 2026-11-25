@@ -260,7 +260,7 @@ class _RuleRow extends ConsumerWidget {
                 autofocus: true,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 decoration: InputDecoration(labelText: isPct ? tr('نسبة الحركة % (حتى 50)', 'Move % (up to 50)') : tr('الحد بالجنيه', 'Limit in EGP')),
-                validator: (v) => parse(v ?? '') == null ? (isPct ? tr('النسبة مش مظبوطة', 'Invalid percentage') : tr('الحد مش مظبوط', 'Invalid limit')) : null,
+                validator: (v) => ambiguousCommaError(v ?? '') ?? (parse(v ?? '') == null ? (isPct ? tr('النسبة مش مظبوطة', 'Invalid percentage') : tr('الحد مش مظبوط', 'Invalid limit')) : null),
               ),
               if (failure != null)
                 Padding(

@@ -79,6 +79,11 @@ class _ZakatScreenState extends ConsumerState<ZakatScreen> {
             for (final f in kZakatSilverPurities) f: b['SILVER_$f']!.rawEgpPerGram!
           };
 
+          final blocked = anyEntryError([
+            for (final k in kJewelryKarats) _c('g$k').text,
+            for (final f in kZakatSilverPurities) _c('s$f').text,
+            _c('cash').text,
+          ]);
           final inputs = ZakatInputs(
             goldGramsByKarat: {
               for (final k in kJewelryKarats)
@@ -101,7 +106,20 @@ class _ZakatScreenState extends ConsumerState<ZakatScreen> {
             padding: const EdgeInsets.all(MizanSpacing.x4).copyWith(bottom: 120),
             children: [
               // بطاقة النتيجة الحية.
-              Card(
+              if (blocked)
+                Card(
+                  key: const Key('zakat-blocked'),
+                  child: Padding(
+                    padding: const EdgeInsets.all(MizanSpacing.x4),
+                    child: Text(
+                      tr('في رقم مش مفهوم في الحقول تحت. صحّحه الأول: الكسر بنقطة (1.5) والفاصلة للآلاف فقط (1,500). مفيش حساب زكاة لحد ما تصحح.',
+                          'A number below is not understood. Fix it first: decimals with a dot (1.5), a comma only for thousands (1,500). No zakat is calculated until then.'),
+                      style: TextStyle(color: p.warn, fontSize: MizanType.s14, height: 1.5),
+                    ),
+                  ),
+                )
+              else
+                Card(
                 child: Padding(
                   padding: const EdgeInsets.all(MizanSpacing.x4),
                   child: Column(
@@ -241,7 +259,9 @@ class _ZakatScreenState extends ConsumerState<ZakatScreen> {
                   foregroundColor: p.onGold,
                   minimumSize: const Size(0, 44),
                 ),
-                onPressed: () {
+                onPressed: blocked
+                    ? null
+                    : () {
                   final auth = ref.read(authProvider);
                   if (auth.isGuest) {
                     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -330,7 +350,8 @@ class _ZakatScreenState extends ConsumerState<ZakatScreen> {
                     textAlign: TextAlign.end,
                     decoration: InputDecoration(
                       isDense: true,
-                      errorText: ambiguousCommaError(_c(key).text),
+                      errorText: entryError(_c(key).text),
+                      errorMaxLines: 3,
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(MizanRadii.sm)),
                     ),
                     onChanged: (_) => setState(() {}),
@@ -383,6 +404,8 @@ class _ZakatScreenState extends ConsumerState<ZakatScreen> {
               textAlign: TextAlign.end,
               decoration: InputDecoration(
                 isDense: true,
+                errorText: entryError(_c('cash').text),
+                errorMaxLines: 3,
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(MizanRadii.sm)),
               ),
               onChanged: (_) => setState(() {}),

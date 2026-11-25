@@ -191,8 +191,8 @@ void main() {
         await tester.tap(find.byType(FilledButton).last);
         await tester.pumpAndSettle();
         final hint = english
-            ? 'Ambiguous comma: write decimals with a dot (1.5) and no thousands separators'
-            : 'الفاصلة ملتبسة: اكتب الكسر بنقطة (1.5) من غير فواصل آلاف';
+            ? 'Write decimals with a dot (1.5); a comma is only for thousands (1,500)'
+            : 'الكسر بنقطة (1.5)، والفاصلة للآلاف فقط (1,500)';
         expect(find.text(hint), findsNWidgets(2));
         expect(tester.takeException(), isNull);
         expect(db.loadAll(), isEmpty, reason: 'nothing stored: 1,5 must not become 15');
@@ -200,6 +200,36 @@ void main() {
           final r = tester.getRect(find.byWidget(e.widget));
           expect(r.left >= 0 && r.right <= 390 + 0.5, isTrue, reason: 'hint inside 390dp width: $r');
         }
+      });
+    }
+  }
+
+  for (final english in [false, true]) {
+    for (final scale in [1.0, 2.0]) {
+      testWidgets('alert edit-limit blocks "5,5" with the thousands-only hint and keeps the old limit (english=$english, text x$scale)', (tester) async {
+        UiLang.english = english;
+        addTearDown(() => UiLang.english = false);
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        tester.view.physicalSize = const Size(780, 2400);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(tester.view.reset);
+        final db = AlertsDb.openAt(':memory:');
+        addTearDown(db.close);
+        db.upsertRule(_rule('r1', '5000', created: kTestNow.subtract(const Duration(days: 3))));
+        await tester.pumpWidget(_app(const AlertsHome(), [alertsDbProvider.overrideWith((ref) async => db)]));
+        await tester.pumpAndSettle();
+        await tester.tap(find.textContaining('5,000').first);
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextFormField), '5,5');
+        await tester.tap(find.byType(FilledButton).last);
+        await tester.pumpAndSettle();
+        final hint = english ? 'Write decimals with a dot (1.5); a comma is only for thousands (1,500)' : 'الكسر بنقطة (1.5)، والفاصلة للآلاف فقط (1,500)';
+        expect(find.text(hint), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        expect(db.loadRules().firstWhere((r) => r.id == 'r1').thresholdEgp, Decimal.parse('5000'), reason: '5,5 must not become 55');
+        final r = tester.getRect(find.text(hint));
+        expect(r.left >= 0 && r.right <= 390 + 0.5, isTrue, reason: '$r');
       });
     }
   }

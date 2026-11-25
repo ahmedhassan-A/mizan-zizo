@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/clock.dart';
 import '../../core/format/numfmt.dart' show ageLabel;
 import '../../core/assets/catalog.dart';
+import '../../core/entry_hint.dart';
 import '../../core/money/money.dart';
 import '../../data/pricing_service.dart';
 import '../../pricing/models.dart';
@@ -69,6 +70,7 @@ class _JewelryScreenState extends ConsumerState<JewelryScreen> {
           if (raw == null) {
             return Center(child: Text(tr('السعر غير متاح', 'Price unavailable'), style: TextStyle(color: p.muted)));
           }
+          final blocked = anyEntryError([_weight.text, _mode == MakingMode.perGram ? _makingPerGram.text : _makingPct.text]);
           final weight = parsePositiveDecimal(_weight.text) ?? Decimal.zero;
           final makingValue = _mode == MakingMode.perGram
               ? parsePositiveDecimal(_makingPerGram.text) ?? Decimal.zero
@@ -107,6 +109,8 @@ class _JewelryScreenState extends ConsumerState<JewelryScreen> {
                               decoration: InputDecoration(
                                 labelText: tr('الوزن بالجرام', 'Weight in grams'),
                                 labelStyle: TextStyle(color: p.muted),
+                                errorText: entryError(_weight.text),
+                                errorMaxLines: 3,
                                 border: OutlineInputBorder(
                                     borderRadius: BorderRadius.circular(MizanRadii.sm)),
                               ),
@@ -165,6 +169,8 @@ class _JewelryScreenState extends ConsumerState<JewelryScreen> {
                               ? tr('المصنعية (جنيه للجرام)', 'Making charge (EGP per gram)')
                               : tr('المصنعية (نسبة من قيمة الذهب)', 'Making charge (% of gold value)'),
                           labelStyle: TextStyle(color: p.muted),
+                          errorText: entryError(_mode == MakingMode.perGram ? _makingPerGram.text : _makingPct.text),
+                          errorMaxLines: 3,
                           border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(MizanRadii.sm)),
                         ),
@@ -175,7 +181,7 @@ class _JewelryScreenState extends ConsumerState<JewelryScreen> {
                 ),
               ),
               const SizedBox(height: MizanSpacing.x3),
-              Card(
+              if (blocked) _blockedCard(p) else Card(
                 child: Padding(
                   padding: const EdgeInsets.all(MizanSpacing.x4),
                   child: Column(
@@ -236,7 +242,7 @@ class _JewelryScreenState extends ConsumerState<JewelryScreen> {
                           ),
                         ],
                       ),
-                      if (inv.scrapSellEgp != null) ...[
+                      if (inv.scrapSellEgp != null && inv.lossVsInvoiceEgp != null && inv.lossPct != null) ...[
                         Divider(color: p.hairline),
                         _line(tr('«لو هتبيع كسر»', '"If you sell as scrap"'), format.egp(inv.scrapSellEgp!), p),
                         _line(
@@ -254,7 +260,7 @@ class _JewelryScreenState extends ConsumerState<JewelryScreen> {
                 ),
               ),
               const SizedBox(height: MizanSpacing.x3),
-              Card(
+              if (blocked) _blockedCard(p) else Card(
                 child: Column(
                   children: [
                     Padding(
@@ -308,6 +314,18 @@ class _JewelryScreenState extends ConsumerState<JewelryScreen> {
       ),
     );
   }
+
+  Widget _blockedCard(MizanPalette p) => Card(
+        key: const Key('jewelry-blocked'),
+        child: Padding(
+          padding: const EdgeInsets.all(MizanSpacing.x4),
+          child: Text(
+            tr('في رقم مش مفهوم فوق. صحّحه الأول: الكسر بنقطة (1.5) والفاصلة للآلاف فقط (1,500). مفيش فاتورة لحد ما تصحح.',
+                'A number above is not understood. Fix it first: decimals with a dot (1.5), a comma only for thousands (1,500). No invoice is shown until then.'),
+            style: TextStyle(color: p.warn, fontSize: MizanType.s14, height: 1.5),
+          ),
+        ),
+      );
 
   Widget _line(String label, String value, MizanPalette p) {
     return Padding(
