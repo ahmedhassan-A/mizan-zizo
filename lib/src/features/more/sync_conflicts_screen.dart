@@ -17,37 +17,37 @@ import '../../theme/tokens.dart';
 import '../widgets/mizan_widgets.dart';
 
 const _tableNamesAr = {
-  'bags': 'كيس في المحفظة',
-  'goals': 'هدف',
-  'alerts': 'تنبيه',
-  'sales': 'عملية بيع',
-  'zakat_records': 'سجل زكاة',
+  'bags': 'كيس في المحفظة',  // l10n-ok: Arabic label data; English twin map selected via UiLang
+  'goals': 'هدف',  // l10n-ok: Arabic label data; English twin map selected via UiLang
+  'alerts': 'تنبيه',  // l10n-ok: Arabic label data; English twin map selected via UiLang
+  'sales': 'عملية بيع',  // l10n-ok: Arabic label data; English twin map selected via UiLang
+  'zakat_records': 'سجل زكاة',  // l10n-ok: Arabic label data; English twin map selected via UiLang
 };
 
 const _fieldNamesAr = {
-  'asset_code': 'العيار/الأصل',
-  'weight_grams': 'الوزن (جم)',
-  'paid_egp_per_gram': 'سعر الشراء للجرام',
-  'making_paid_egp': 'المصنعية',
-  'bought_at': 'تاريخ الشراء',
-  'note': 'ملاحظة',
-  'metal': 'المعدن',
-  'target_grams': 'الهدف (جم)',
-  'name': 'الاسم',
-  'kind': 'النوع',
-  'direction': 'الاتجاه',
-  'threshold_egp': 'حد السعر',
-  'change_pct': 'نسبة التغير',
-  'basis': 'الأساس',
-  'cooldown_min': 'الفاصل (دقيقة)',
-  'active': 'مفعّل',
-  'sold_grams': 'الجرامات المباعة',
-  'gross_egp': 'إجمالي البيع',
-  'fees_egp': 'المصاريف',
-  'cost_basis_egp': 'تكلفة الشراء',
-  'realized_profit_egp': 'الربح المحقق',
-  'sold_at': 'تاريخ البيع',
-  'bag_id': 'الكيس',
+  'asset_code': 'العيار/الأصل',  // l10n-ok: Arabic label data; English twin map selected via UiLang
+  'weight_grams': 'الوزن (جم)',  // l10n-ok: Arabic label data; English twin map selected via UiLang
+  'paid_egp_per_gram': 'سعر الشراء للجرام',  // l10n-ok: Arabic label data; English twin map selected via UiLang
+  'making_paid_egp': 'المصنعية',  // l10n-ok: Arabic label data; English twin map selected via UiLang
+  'bought_at': 'تاريخ الشراء',  // l10n-ok: Arabic label data; English twin map selected via UiLang
+  'note': 'ملاحظة',  // l10n-ok: Arabic label data; English twin map selected via UiLang
+  'metal': 'المعدن',  // l10n-ok: Arabic label data; English twin map selected via UiLang
+  'target_grams': 'الهدف (جم)',  // l10n-ok: Arabic label data; English twin map selected via UiLang
+  'name': 'الاسم',  // l10n-ok: Arabic label data; English twin map selected via UiLang
+  'kind': 'النوع',  // l10n-ok: Arabic label data; English twin map selected via UiLang
+  'direction': 'الاتجاه',  // l10n-ok: Arabic label data; English twin map selected via UiLang
+  'threshold_egp': 'حد السعر',  // l10n-ok: Arabic label data; English twin map selected via UiLang
+  'change_pct': 'نسبة التغير',  // l10n-ok: Arabic label data; English twin map selected via UiLang
+  'basis': 'الأساس',  // l10n-ok: Arabic label data; English twin map selected via UiLang
+  'cooldown_min': 'الفاصل (دقيقة)',  // l10n-ok: Arabic label data; English twin map selected via UiLang
+  'active': 'مفعّل',  // l10n-ok: Arabic label data; English twin map selected via UiLang
+  'sold_grams': 'الجرامات المباعة',  // l10n-ok: Arabic label data; English twin map selected via UiLang
+  'gross_egp': 'إجمالي البيع',  // l10n-ok: Arabic label data; English twin map selected via UiLang
+  'fees_egp': 'المصاريف',  // l10n-ok: Arabic label data; English twin map selected via UiLang
+  'cost_basis_egp': 'تكلفة الشراء',  // l10n-ok: Arabic label data; English twin map selected via UiLang
+  'realized_profit_egp': 'الربح المحقق',  // l10n-ok: Arabic label data; English twin map selected via UiLang
+  'sold_at': 'تاريخ البيع',  // l10n-ok: Arabic label data; English twin map selected via UiLang
+  'bag_id': 'الكيس',  // l10n-ok: Arabic label data; English twin map selected via UiLang
 };
 
 const _tableNamesEn = {'bags': 'wallet piece','goals': 'goal','alerts': 'alert','sales': 'sale','zakat_records': 'zakat record'};
