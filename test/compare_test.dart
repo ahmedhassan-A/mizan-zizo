@@ -133,6 +133,7 @@ void main() {
       priceHistoryProvider.overrideWithValue(_FakeHistory()),
     ]));
     await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
 
     final state = tester.state(find.byType(CompareScreen)) as dynamic;
     state.debugSetDates(DateTime.utc(2026, 11, 1), DateTime.utc(2026, 11, 15)); // الثاني بلا لقطة
@@ -152,6 +153,7 @@ void main() {
       priceHistoryProvider.overrideWithValue(_FakeHistory()),
     ]));
     await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
 
     final state = tester.state(find.byType(CompareScreen)) as dynamic;
     state.debugSetDates(DateTime.utc(2026, 11, 1), DateTime.utc(2026, 11, 20));
@@ -166,6 +168,33 @@ void main() {
     expect(find.text('تقديري'), findsOneWidget);
     expect(find.textContaining('مش سعر صايغ ولا سعر معاملة'), findsOneWidget);
     await expectLater(find.byType(CompareScreen), matchesGoldenFile('goldens/compare_result.png'));
+  });
+
+  testWidgets('نتيجة مكتملة عند 320px وخط ×2: القائمة والرقائق والنتيجة بلا تجاوز', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    tester.view.physicalSize = const Size(640, 1400);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(wrap(const CompareScreen(), overrides: [
+      compareUnlockProvider.overrideWith((ref) => true),
+      priceHistoryProvider.overrideWithValue(_FakeHistory()),
+    ]));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    final state = tester.state(find.byType(CompareScreen)) as dynamic;
+    state.debugSetDates(DateTime.utc(2026, 11, 1), DateTime.utc(2026, 11, 20));
+    await tester.pump();
+    await tester.ensureVisible(find.text('قارن'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('قارن'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.textContaining('+300'), findsOneWidget);
+    // قائمة نوع الأصل ورقائق التاريخ مرئية فوق النتيجة بلا كسر.
+    expect(find.byType(DropdownButtonFormField<String>), findsOneWidget);
+    await expectLater(find.byType(CompareScreen), matchesGoldenFile('goldens/x2_compare_result.png'));
   });
 
   group('مهلة الفتح 12 ساعة (19.10أ)', () {

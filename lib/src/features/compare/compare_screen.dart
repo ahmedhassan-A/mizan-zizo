@@ -224,14 +224,19 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
                           Expanded(
                             child: OutlinedButton(
                               onPressed: () => _pickDate(true),
-                              child: Text(tr('من: ${_dateLabel(_start)}', 'From: ${_dateLabel(_start)}')),
+                              // تصغير بدل كسر التاريخ داخل السطر عند العرض الضيق والخط الكبير.
+                              child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(tr('من: ${_dateLabel(_start)}', 'From: ${_dateLabel(_start)}'))),
                             ),
                           ),
                           const SizedBox(width: MizanSpacing.x2),
                           Expanded(
                             child: OutlinedButton(
                               onPressed: () => _pickDate(false),
-                              child: Text(tr('إلى: ${_dateLabel(_end)}', 'To: ${_dateLabel(_end)}')),
+                              child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(tr('إلى: ${_dateLabel(_end)}', 'To: ${_dateLabel(_end)}'))),
                             ),
                           ),
                         ],
@@ -346,11 +351,14 @@ class _ResultCard extends StatelessWidget {
               children: [
                 Icon(result.rose ? Icons.arrow_upward : Icons.arrow_downward, color: color, size: 20),
                 const SizedBox(width: 6),
-                Text(
-                  '${result.diffEgp >= Decimal.zero ? '+' : ''}${format.egp(result.diffEgp)}'
-                  '${result.changePct == null ? '' : ' (${result.changePct! >= Decimal.zero ? '+' : ''}${format.number(result.changePct!, decimals: 1)}%)'}',
-                  textDirection: TextDirection.ltr,
-                  style: TextStyle(color: color, fontWeight: FontWeight.w600, fontFeatures: const [FontFeature.tabularFigures()]),
+                // Flexible: النص يتصغّر/يلتف بدل تجاوز يمين السطر عند الخط الكبير.
+                Flexible(
+                  child: Text(
+                    '${result.diffEgp >= Decimal.zero ? '+' : ''}${format.egp(result.diffEgp)}'
+                    '${result.changePct == null ? '' : ' (${result.changePct! >= Decimal.zero ? '+' : ''}${format.number(result.changePct!, decimals: 1)}%)'}',
+                    textDirection: TextDirection.ltr,
+                    style: TextStyle(color: color, fontWeight: FontWeight.w600, fontFeatures: const [FontFeature.tabularFigures()]),
+                  ),
                 ),
                 const SizedBox(width: MizanSpacing.x2),
                 const EstimatedTag(),
