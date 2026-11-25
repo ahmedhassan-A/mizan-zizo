@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:mizan/src/core/clock.dart';
 import '../../core/ui_lang.dart';
 import '../../../l10n/strings_ext.dart';
@@ -92,7 +93,11 @@ class _HeroCard extends ConsumerWidget {
     // سطح مطفي صلب بحد هادئ (مرجع «Ember»): الذهبي للرقم فقط، بلا تدرج ولا حد ذهبي.
     return Container(
       decoration: BoxDecoration(
-        color: p.surface,
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color.alphaBlend(const Color(0x14FFFFFF), p.surface), p.surface],
+        ),
         borderRadius: BorderRadius.circular(MizanRadii.lg),
         border: Border.all(color: p.hairline),
       ),
@@ -401,11 +406,11 @@ class HeroSparkline extends StatelessWidget {
           'Global 21K per-gram price from days saved on this device, ${days.length} saved ${days.length == 1 ? 'day' : 'days'}, ${up ? 'trending up' : 'trending down'}'),
       child: ExcludeSemantics(
         child: SizedBox(
-          height: 44,
+          height: 110,
           width: double.infinity,
           child: Directionality(
             textDirection: TextDirection.ltr,
-            child: CustomPaint(painter: _SparkPainter(days, p.gold, p.hairline)),
+            child: CustomPaint(painter: _SparkPainter(days, p.gold, p.hairline, DefaultTextStyle.of(context).style.copyWith(color: p.faint, fontSize: 10, height: 1, fontWeight: FontWeight.w400))),
           ),
         ),
       ),
@@ -414,25 +419,78 @@ class HeroSparkline extends StatelessWidget {
 }
 
 class _SparkPainter extends CustomPainter {
-  _SparkPainter(this.days, this.line, this.base);
+  _SparkPainter(this.days, this.line, this.base, this.labelStyle);
   final List<(DateTime, double)> days;
   final Color line, base;
+  final TextStyle labelStyle;
 
   static int _dayNum(DateTime d) => DateTime.utc(d.year, d.month, d.day).millisecondsSinceEpoch ~/ 86400000;
 
+  /// منحنى أحادي الاتجاه (Fritsch-Carlson): لا يتجاوز القيم المسجّلة ولا يخترع قمة أو قاع.
+  static Path _monotone(List<Offset> p) {
+    final path = Path()..moveTo(p.first.dx, p.first.dy);
+    final n = p.length;
+    final d = [for (var i = 0; i < n - 1; i++) (p[i + 1].dy - p[i].dy) / (p[i + 1].dx - p[i].dx)];
+    final m = List<double>.filled(n, 0);
+    m[0] = d.first;
+    m[n - 1] = d.last;
+    for (var i = 1; i < n - 1; i++) {
+      m[i] = d[i - 1] * d[i] <= 0 ? 0 : (d[i - 1] + d[i]) / 2;
+    }
+    for (var i = 0; i < n - 1; i++) {
+      if (d[i] == 0) {
+        m[i] = 0;
+        m[i + 1] = 0;
+        continue;
+      }
+      final a = m[i] / d[i], b = m[i + 1] / d[i];
+      final h = a * a + b * b;
+      if (h > 9) {
+        final t = 3 / math.sqrt(h);
+        m[i] = t * a * d[i];
+        m[i + 1] = t * b * d[i];
+      }
+    }
+    for (var i = 0; i < n - 1; i++) {
+      final dx = (p[i + 1].dx - p[i].dx) / 3;
+      path.cubicTo(p[i].dx + dx, p[i].dy + m[i] * dx, p[i + 1].dx - dx, p[i + 1].dy - m[i + 1] * dx, p[i + 1].dx, p[i + 1].dy);
+    }
+    return path;
+  }
+
+  void _label(Canvas c, String t, Offset o, {bool right = false}) {
+    final tp = TextPainter(
+      text: TextSpan(text: t, style: labelStyle),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    tp.paint(c, Offset(right ? o.dx - tp.width : o.dx, o.dy - tp.height / 2));
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawLine(Offset(0, size.height - 0.5), Offset(size.width, size.height - 0.5), Paint()..color = base..strokeWidth = 1);
     final vals = [for (final d in days) d.$2];
     var lo = vals.reduce((a, b) => a < b ? a : b), hi = vals.reduce((a, b) => a > b ? a : b);
     if (hi - lo < 1e-9) { lo -= 1; hi += 1; }
+    const top = 8.0, bottom = 16.0;
+    final plotH = size.height - top - bottom;
+    // خطوط شبكة خافتة (ثلاثة) كالمرجع؛ القيمتان الحدّيتان الفعليتان فقط تُكتبان.
+    final grid = Paint()..color = base.withValues(alpha: 0.55)..strokeWidth = 0.8;
+    for (var g = 0; g < 3; g++) {
+      final y = top + plotH * g / 2;
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), grid);
+    }
     final d0 = _dayNum(days.first.$1);
     final span = (_dayNum(days.last.$1) - d0).clamp(1, 1 << 30);
     Offset at(int i) => Offset(
           size.width * (_dayNum(days[i].$1) - d0) / span,
-          (size.height - 4) * (1 - (days[i].$2 - lo) / (hi - lo)) + 2,
+          top + plotH * (1 - (days[i].$2 - lo) / (hi - lo)),
         );
-    final stroke = Paint()..color = line..style = PaintingStyle.stroke..strokeWidth = 1.6..strokeJoin = StrokeJoin.round..strokeCap = StrokeCap.round;
+    final stroke = Paint()..color = line..style = PaintingStyle.stroke..strokeWidth = 2..strokeJoin = StrokeJoin.round..strokeCap = StrokeCap.round;
+    final glow = Paint()
+      ..color = line.withValues(alpha: 0.35)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 6
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5);
     final dot = Paint()..color = line;
     var i = 0;
     while (i < days.length) {
@@ -441,18 +499,32 @@ class _SparkPainter extends CustomPainter {
         j++;
       }
       if (j == i) {
-        canvas.drawCircle(at(i), 2, dot);
+        canvas.drawCircle(at(i), 2.5, dot);
       } else {
-        final path = Path()..moveTo(at(i).dx, at(i).dy);
-        for (var k = i + 1; k <= j; k++) {
-          path.lineTo(at(k).dx, at(k).dy);
-        }
-        canvas.drawPath(path, stroke);
+        final pts = [for (var k = i; k <= j; k++) at(k)];
+        final curve = _monotone(pts);
+        final area = Path.from(curve)
+          ..lineTo(pts.last.dx, top + plotH)
+          ..lineTo(pts.first.dx, top + plotH)
+          ..close();
+        canvas.drawPath(
+            area,
+            Paint()
+              ..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [line.withValues(alpha: 0.28), line.withValues(alpha: 0)])
+                  .createShader(Rect.fromLTWH(0, top, size.width, plotH)));
+        canvas.drawPath(curve, glow);
+        canvas.drawPath(curve, stroke);
+        canvas.drawCircle(pts.last, 3, dot);
       }
       i = j + 1;
     }
+    _label(canvas, hi.round().toString(), Offset(0, top - 1));
+    _label(canvas, lo.round().toString(), Offset(0, top + plotH + 8));
+    String fmt(DateTime d) => '${d.month}/${d.day}';
+    _label(canvas, fmt(days.first.$1), Offset(size.width * 0.12, size.height - 6));
+    _label(canvas, fmt(days.last.$1), Offset(size.width, size.height - 6), right: true);
   }
 
   @override
-  bool shouldRepaint(_SparkPainter o) => o.days != days || o.line != line || o.base != base;
+  bool shouldRepaint(_SparkPainter o) => o.days != days || o.line != line || o.base != base || o.labelStyle != labelStyle;
 }
