@@ -395,6 +395,16 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('reset-request-new-link')), findsOneWidget);
       expect(tester.takeException(), isNull);
+      // Rect proof: the action is fully inside the 320x500 viewport, not clipped or off-edge.
+      void insideViewport(Finder f, String what) {
+        final r = tester.getRect(f);
+        expect(r.left, greaterThanOrEqualTo(0), reason: '$what left edge inside viewport');
+        expect(r.right, lessThanOrEqualTo(320), reason: '$what right edge inside viewport');
+        expect(r.top, greaterThanOrEqualTo(0), reason: '$what top inside viewport');
+        expect(r.bottom, lessThanOrEqualTo(500), reason: '$what bottom inside viewport');
+      }
+
+      insideViewport(find.byKey(const Key('reset-request-new-link')), 'request-new-link button');
       await expectLater(find.byType(MaterialApp),
           matchesGoldenFile('goldens/proof_reset_${en ? "en" : "ar"}_2x_320_nosession.png'));
       // Signed-in branch: the form, with field-level errors after an invalid save attempt.
@@ -406,6 +416,13 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull,
           reason: 'error state must not overflow at 2x/320px');
+      // Rect proof in the error state: password field and save button inside the viewport and
+      // the button sits below the field (the error text must not push them over each other).
+      insideViewport(find.byKey(const Key('reset-new-password')), 'new-password field');
+      insideViewport(find.byKey(const Key('reset-save')), 'save button');
+      expect(tester.getRect(find.byKey(const Key('reset-save'))).top,
+          greaterThanOrEqualTo(tester.getRect(find.byKey(const Key('reset-new-password'))).bottom - 1),
+          reason: 'save button must not overlap the password field in the error state');
       await expectLater(find.byType(MaterialApp),
           matchesGoldenFile('goldens/proof_reset_${en ? "en" : "ar"}_2x_320_form_error.png'));
     });
@@ -602,6 +619,19 @@ void main() {
         expect(scrollable.position.pixels, greaterThan(0),
             reason: 'bottom frame must be a real scrolled position');
         expect(tester.takeException(), isNull, reason: 'no overflow at the bottom frame');
+        // Rect proof: bottom is the real end of the extent; the sources text and its card are
+        // fully inside the 390x844 viewport and the text sits inside its card.
+        expect(scrollable.position.pixels, scrollable.position.maxScrollExtent,
+            reason: 'bottom frame must be the end of the scroll extent');
+        final srcRect = tester.getRect(find.byKey(const ValueKey('legal-sources')));
+        final cardRect = tester.getRect(find.ancestor(
+            of: find.byKey(const ValueKey('legal-sources')), matching: find.byType(Card)));
+        expect(srcRect.left, greaterThanOrEqualTo(cardRect.left), reason: 'sources text inside card (left)');
+        expect(srcRect.right, lessThanOrEqualTo(cardRect.right), reason: 'sources text inside card (right)');
+        expect(srcRect.bottom, lessThanOrEqualTo(cardRect.bottom), reason: 'sources text inside card (bottom)');
+        expect(cardRect.left, greaterThanOrEqualTo(0));
+        expect(cardRect.right, lessThanOrEqualTo(390));
+        expect(cardRect.bottom, lessThanOrEqualTo(844), reason: 'last card fully reachable at the bottom');
         await expectLater(find.byType(MaterialApp),
             matchesGoldenFile('goldens/proof_legal_${name}_${en ? "en" : "ar"}_2x_bottom.png'));
       });
