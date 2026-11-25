@@ -149,6 +149,7 @@ void main() {
     expect(find.text('Week'), findsOneWidget);
     expect(find.text('Recorded days (price per gram)'), findsOneWidget);
     expect(tester.takeException(), isNull);
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/history_chips_en_x2.png'));
     await tester.drag(find.byType(SingleChildScrollView), const Offset(0, -260));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);

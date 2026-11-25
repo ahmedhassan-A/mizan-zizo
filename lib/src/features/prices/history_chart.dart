@@ -146,7 +146,8 @@ class _SeriesPainter extends CustomPainter {
 }
 
 
-Widget _rtl(Widget w) => Directionality(textDirection: TextDirection.rtl, child: w);
+/// اتجاه لصيقة المحور يتبع لغة الواجهة: عربي RTL وإنجليزي LTR حتى لا ينعكس ترتيب الوحدة («/g EGP 3,000»).
+Widget _dir(Widget w) => Directionality(textDirection: UiLang.english ? TextDirection.ltr : TextDirection.rtl, child: w);
 
 /// الرسم مع محاور مكتوبة: أعلى/أدنى سعر (ج للجرام) على اليسار، وأول/آخر تاريخ مسجل أسفله.
 class _ChartWithAxes extends StatelessWidget {
@@ -171,14 +172,14 @@ class _ChartWithAxes extends StatelessWidget {
       child: Directionality(
         textDirection: TextDirection.ltr,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Align(alignment: Alignment.centerLeft, child: _rtl(Text('${ltrIsolate(format.egpExact(hi))} ${tr('للجرام', '/g')}', style: small))),
+          Align(alignment: Alignment.centerLeft, child: _dir(Text('${ltrIsolate(format.egpExact(hi))} ${tr('للجرام', '/g')}', style: small))),
           const SizedBox(height: 4),
           SizedBox(
             height: 140,
             child: CustomPaint(painter: _SeriesPainter(pts, p.gold, p.hairline, p.muted)),
           ),
           const SizedBox(height: 4),
-          Align(alignment: Alignment.centerLeft, child: _rtl(Text('${ltrIsolate(format.egpExact(lo))} ${tr('للجرام', '/g')}', style: small))),
+          Align(alignment: Alignment.centerLeft, child: _dir(Text('${ltrIsolate(format.egpExact(lo))} ${tr('للجرام', '/g')}', style: small))),
           const SizedBox(height: 2),
           Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
             Text(format.dateLabel(pts.first.date), style: small),

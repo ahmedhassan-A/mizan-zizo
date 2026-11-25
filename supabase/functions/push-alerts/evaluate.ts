@@ -58,10 +58,15 @@ export function budgetExhausted(t0Ms: number, nowMs: number): boolean {
 // ---- Cross-run fairness cursor (F8): the tail is served eventually, not starved by every run restarting at the top.
 export interface EvalCursor { ownerId: string; ruleId: string }
 
-/** PostgREST or-filter selecting rules strictly AFTER the cursor in (owner_id, id) order; null cursor = from the top. */
-export function cursorFilter(cur: EvalCursor | null): string | null {
-  if (!cur) return null;
-  return `owner_id.gt.${cur.ownerId},and(owner_id.eq.${cur.ownerId},id.gt.${cur.ruleId})`;
+/** Merges two already-(owner_id,id)-sorted windows into one, by plain string order.
+ *  Used to resume after the cursor WITHOUT PostgREST or-grammar: alerts.id is client-chosen text,
+ *  and interpolating it raw into an or-clause can alter/break the shared query (review finding). */
+export function mergeByKey(a: Rule[], b: Rule[]): Rule[] {
+  const out: Rule[] = [];
+  let i = 0, j = 0;
+  const key = (r: Rule) => r.owner_id + "\u0000" + r.id;
+  while (i < a.length && j < b.length) out.push(key(a[i]) <= key(b[j]) ? a[i++] : b[j++]);
+  return out.concat(a.slice(i), b.slice(j));
 }
 
 /** Where the NEXT run resumes: null after a completed full pass (wrap to top), else the last evaluated rule's key. */

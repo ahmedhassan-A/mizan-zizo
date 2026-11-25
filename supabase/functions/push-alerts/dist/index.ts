@@ -155,10 +155,15 @@ function budgetExhausted(t0Ms: number, nowMs: number): boolean {
 // ---- Cross-run fairness cursor (F8): the tail is served eventually, not starved by every run restarting at the top.
 interface EvalCursor { ownerId: string; ruleId: string }
 
-/** PostgREST or-filter selecting rules strictly AFTER the cursor in (owner_id, id) order; null cursor = from the top. */
-function cursorFilter(cur: EvalCursor | null): string | null {
-  if (!cur) return null;
-  return `owner_id.gt.${cur.ownerId},and(owner_id.eq.${cur.ownerId},id.gt.${cur.ruleId})`;
+/** Merges two already-(owner_id,id)-sorted windows into one, by plain string order.
+ *  Used to resume after the cursor WITHOUT PostgREST or-grammar: alerts.id is client-chosen text,
+ *  and interpolating it raw into an or-clause can alter/break the shared query (review finding). */
+function mergeByKey(a: Rule[], b: Rule[]): Rule[] {
+  const out: Rule[] = [];
+  let i = 0, j = 0;
+  const key = (r: Rule) => r.owner_id + "\u0000" + r.id;
+  while (i < a.length && j < b.length) out.push(key(a[i]) <= key(b[j]) ? a[i++] : b[j++]);
+  return out.concat(a.slice(i), b.slice(j));
 }
 
 /** Where the NEXT run resumes: null after a completed full pass (wrap to top), else the last evaluated rule's key. */
@@ -346,18 +351,39 @@ async function evaluate() {
   const t0 = Date.now();
   // Migration 0022 must be applied before deploying this function version. Until it is, the cursor
   // read fails; in that gap we still alert (from the top, like the pre-cursor version) but never write.
+  // States are reported distinctly: read-error (migration/table absent), no-row-recreated (singleton
+  // missing: recreated, races ignored), or ok.
   const curRow = await c.from("push_eval_cursor").select("owner_id,rule_id").eq("id", 1).maybeSingle();
-  const cursorOk = !curRow.error;
+  let cursorOk = !curRow.error;
+  let cursorRead = curRow.error ? "read-error" : curRow.data ? "ok" : "no-row-recreated";
+  if (!curRow.error && !curRow.data) {
+    const ins = await c.from("push_eval_cursor").upsert({ id: 1 }, { onConflict: "id", ignoreDuplicates: true });
+    if (ins.error) { cursorOk = false; cursorRead = "no-row-create-failed"; }
+  }
   let cursor: EvalCursor | null = curRow.data?.owner_id ? { ownerId: String(curRow.data.owner_id), ruleId: String(curRow.data.rule_id) } : null;
+  // Resume after the cursor WITHOUT PostgREST or-grammar (alerts.id is client-chosen text; raw
+  // interpolation can alter/break the shared query). Two parameterized queries instead:
+  // A = same owner, id > cursor id (bounded by the 200-alerts-per-user server cap, one page);
+  // B = owner_id > cursor owner (paged keyset via .gt with a parameterized value). Merged in memory.
+  const COLS = "id,owner_id,asset_code,kind,direction,threshold_egp,basis,cooldown_min,active,last_triggered_at";
   const readFrom = async (cur: EvalCursor | null) => {
-    const filter = cursorFilter(cur);
-    return await readAllRules(async (from: number, to: number) => {
-      let q = c.from("alerts").select("id,owner_id,asset_code,kind,direction,threshold_egp,basis,cooldown_min,active,last_triggered_at")
-        .eq("active", true).eq("kind", "threshold").order("owner_id").order("id");
-      if (filter) q = q.or(filter);
-      const pg = await q.range(from, to);
+    if (!cur) {
+      return await readAllRules(async (from: number, to: number) => {
+        const pg = await c.from("alerts").select(COLS)
+          .eq("active", true).eq("kind", "threshold").order("owner_id").order("id").range(from, to);
+        return { rows: (pg.data as Rule[]) ?? [], error: !!pg.error };
+      });
+    }
+    const a = await c.from("alerts").select(COLS)
+      .eq("active", true).eq("kind", "threshold").eq("owner_id", cur.ownerId).gt("id", cur.ruleId).order("id").limit(RULES_PAGE);
+    if (a.error) return { rules: [], error: true, capped: false };
+    const b = await readAllRules(async (from: number, to: number) => {
+      const pg = await c.from("alerts").select(COLS)
+        .eq("active", true).eq("kind", "threshold").gt("owner_id", cur.ownerId).order("owner_id").order("id").range(from, to);
       return { rows: (pg.data as Rule[]) ?? [], error: !!pg.error };
     });
+    if (b.error) return { rules: [], error: true, capped: false };
+    return { rules: mergeByKey(a.data as Rule[], b.rules), error: false, capped: b.capped || (a.data as Rule[]).length >= RULES_PAGE };
   };
   let read = await readFrom(cursor);
   if (read.error) return json({ ok: false, error: "db_read" }, 500);
@@ -398,7 +424,9 @@ async function evaluate() {
   // the last evaluated rule is what serves rows beyond RULES_MAX instead of skipping them every run.
   const lastEv = outcome.lastKey ?? cursor;
   const nxt = nextCursor(lastEv, passCompleted(timedOut, read.capped));
-  let cursorWritten = false;
+  // Write outcome distinguished: written, cas-lost (an overlapping run advanced further; keep theirs),
+  // write-error (reported, never silently resembles CAS loss), skipped (no readable cursor this run).
+  let cursorWrite = "skipped";
   if (cursorOk) {
     let wr = c.from("push_eval_cursor").update({
       owner_id: nxt?.ownerId ?? null, rule_id: nxt?.ruleId ?? null, updated_at: new Date().toISOString(),
@@ -406,10 +434,10 @@ async function evaluate() {
     // CAS: only overwrite the exact value this run started from.
     wr = cursor === null ? wr.is("owner_id", null) : wr.eq("owner_id", cursor.ownerId).eq("rule_id", cursor.ruleId);
     const done = await wr;
-    cursorWritten = !done.error && (done.data?.length ?? 0) > 0;
+    cursorWrite = done.error ? "write-error" : (done.data?.length ?? 0) > 0 ? "written" : "cas-lost";
   }
   await c.rpc("device_purge_stale");
-  return json({ ok: true, rules: rules.data.length, evaluated: outcome.evaluated, capped: read.capped, fired, sent, dropped, reverted, noDevice, claimLost, why, timedOut, resumedFrom: cursor, nextCursor: cursorWritten ? nxt : "not-written", cursorOk, cursorWritten });
+  return json({ ok: true, rules: rules.data.length, evaluated: outcome.evaluated, capped: read.capped, fired, sent, dropped, reverted, noDevice, claimLost, why, timedOut, resumedFrom: cursor, nextCursor: cursorWrite === "written" ? nxt : "not-written", cursorRead, cursorWrite });
 }
 
 Deno.serve(async (req: Request) => {

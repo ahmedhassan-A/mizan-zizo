@@ -146,7 +146,7 @@ test("budget: exhausted only strictly after EVAL_BUDGET_MS", () => {
   assert.equal(RULES_MAX, 10000);
 });
 
-import { runWindow, passCompleted, cursorFilter, nextCursor } from "../evaluate.ts";
+import { runWindow, passCompleted, mergeByKey, nextCursor } from "../evaluate.ts";
 import type { EvalCursor } from "../evaluate.ts";
 
 // In-memory mirror of the production query semantics: rows sorted by (owner_id, id), keyset filter strictly after cursor.
@@ -192,14 +192,36 @@ test("F8 fairness: table beyond the 10000 read cap is still fully served across 
   assert.ok(runs.some((r) => r.capped), "cap actually hit in this scenario");
 });
 
-test("cursorFilter: keyset or-clause strictly after the cursor; null cursor reads from the top", () => {
-  assert.equal(cursorFilter(null), null);
-  assert.equal(cursorFilter({ ownerId: "o1", ruleId: "r9" }), "owner_id.gt.o1,and(owner_id.eq.o1,id.gt.r9)");
+test("mergeByKey: interleaves two sorted windows in (owner_id, id) order", () => {
+  const mk = (owner: string, id: string) => ({ owner_id: owner, id } as any);
+  const merged = mergeByKey([mk("o1", "r5"), mk("o1", "r9")], [mk("o1", "r7"), mk("o2", "r1")]);
+  assert.deepEqual(merged.map((r) => `${r.owner_id}/${r.id}`), ["o1/r5", "o1/r7", "o1/r9", "o2/r1"]);
+});
+
+test("adversarial ids: punctuation, quotes, backslashes and long ids merge unchanged (no filter grammar involved)", () => {
+  const nasty = ['a,"b', "x\\y", "(z)", "q');drop--", "r.".repeat(1200)];
+  const a = nasty.map((id) => ({ owner_id: "o1", id }) as any).sort((x, y) => x.id < y.id ? -1 : 1);
+  const b = [{ owner_id: "o2", id: "plain" } as any];
+  const merged = mergeByKey(a, b);
+  assert.equal(merged.length, nasty.length + 1);
+  for (const id of nasty) assert.ok(merged.some((r) => r.id === id), `id survives: ${id.slice(0, 20)}`);
+  const sorted = [...nasty].sort();
+  assert.deepEqual(merged.slice(0, -1).map((r) => r.id), sorted, "plain string order preserved");
+});
+
+test("nextCursor/passCompleted semantics (cap is never a completed pass)", () => {
   assert.equal(nextCursor({ ownerId: "o1", ruleId: "r9" }, true), null, "completed pass wraps to the top");
   assert.equal(nextCursor({ ownerId: "o1", ruleId: "r9" }, false)?.ruleId, "r9", "incomplete pass resumes after the last evaluated rule");
   assert.equal(passCompleted(false, true), false, "a capped read is never a completed pass");
   assert.equal(passCompleted(true, false), false);
   assert.equal(passCompleted(false, false), true);
+});
+
+test("source guard: the entrypoint never interpolates cursor values into PostgREST or-grammar", () => {
+  const src = readFileSync(new URL("../index.ts", import.meta.url), "utf8");
+  assert.ok(!src.includes("cursorFilter"), "raw cursor filter grammar must stay removed");
+  const ors = src.match(/\.or\(/g) ?? [];
+  assert.ok(ors.length <= 1, "only the claim's constant cooldown or-clause may remain");
 });
 
 import { visitRule } from "../evaluate.ts";
