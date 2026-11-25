@@ -4,7 +4,7 @@
 //   {mode:"challenge", token}  user JWT required. Issues a 10-min nonce for the caller's OWN unconfirmed device row and sends it via FCM.
 //   {mode:"evaluate"}          header x-push-secret required (cron). Evaluates server-supported threshold rules and sends data-only alerts
 //                              to confirmed, fresh devices of the rule owner only. changePct rules are on-device only.
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2.119.2";
 import { parse } from "./decimal.ts";
 import type { Dec } from "./decimal.ts";
 import type { Spot } from "./derive.ts";

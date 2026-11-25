@@ -8,7 +8,7 @@ for f in order:
     s=re.sub(r'^export (?=(const|function|interface|type|async))','',s,flags=re.M)
     out.append(f'\n// ---- {f}\n'+s)
 body=''.join(out)
-imp='import { createClient } from "npm:@supabase/supabase-js@2";\n'
+imp='import { createClient } from "npm:@supabase/supabase-js@2.119.2";\n'
 body=body.replace(imp,'')
 os.makedirs('dist',exist_ok=True)
 open('dist/index.ts','w').write(out[0]+imp+body[len(out[0]):])
