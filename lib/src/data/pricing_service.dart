@@ -129,8 +129,9 @@ class CompareUnlockEndsAt extends Notifier<DateTime?> {
       final j = jsonDecode(raw);
       if (j is Map) {
         j.forEach((k, v) {
-          if (k is String && v is int)
+          if (k is String && v is int) {
             out[k] = DateTime.fromMillisecondsSinceEpoch(v);
+          }
         });
       }
     } catch (_) {}
