@@ -6,6 +6,7 @@ import 'alerts_providers.dart';
 import 'auth_state.dart';
 import 'portfolio_providers.dart';
 import 'sync_engine.dart';
+import 'supabase_remote_store.dart';
 
 /// المخزن البعيد؛ null لو الحسابات غير مهيأة (بناء بلا dart-define). يُربط في main.
 final remoteStoreProvider = Provider<RemoteStore?>((ref) => null);
@@ -44,7 +45,8 @@ class SyncController extends Notifier<SyncStatus> {
       if (db.ownerId != owner) return; // تبدّل الحساب أثناء الانتظار: لا نزامن لمالك آخر
       // جدول التنبيهات يُنشأ عند أول فتح لقاعدته؛ نضمن وجوده قبل المزامنة (idempotent).
       AlertsDb.sharingConnection(db.connection, ownerId: owner);
-      final rep = await SyncEngine(db: db.connection, ownerId: owner, remote: remote).sync();
+      final bound = remote is SupabaseRemoteStore ? remote.boundTo(owner) : remote;
+      final rep = await SyncEngine(db: db.connection, ownerId: owner, remote: bound).sync();
       // ما تغيّر محليًّا بالسحب أو الحذف يظهر فورًا.
       ref
         ..invalidate(bagsProvider)
