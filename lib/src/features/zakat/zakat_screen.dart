@@ -322,6 +322,7 @@ class _ZakatScreenState extends ConsumerState<ZakatScreen> {
                 Semantics(
                   label: label,
                   child: TextField(
+                    key: Key('zakat-field-$key'),
                     controller: _c(key),
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
                     textDirection: TextDirection.ltr,
@@ -373,6 +374,7 @@ class _ZakatScreenState extends ConsumerState<ZakatScreen> {
           Semantics(
             label: label,
             child: TextField(
+              key: const Key('zakat-field-cash'),
               controller: _c('cash'),
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               textDirection: TextDirection.ltr,

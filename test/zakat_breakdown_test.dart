@@ -110,7 +110,7 @@ void main() {
     await tester.pumpAndSettle();
     tester.view.physicalSize = const Size(720, 1280); // 360x640 منطقي
     await tester.pumpAndSettle();
-    final last = find.widgetWithText(TextField, 'النقد بالجنيه المصري');
+    final last = find.byKey(const Key('zakat-field-cash'));
     final sc = find.byType(Scrollable).first;
     await tester.dragUntilVisible(last, sc, const Offset(0, -150));
     await tester.pumpAndSettle();
@@ -162,13 +162,13 @@ void main() {
     expect(find.text('احسب'), findsNothing);
     expect(find.textContaining('إجمالي مالك: '), findsOneWidget);
     final before = tester.widget<Text>(find.textContaining('إجمالي مالك: ')).data;
-    await tester.enterText(find.widgetWithText(TextField, 'النقد بالجنيه المصري'), '12345');
+    await tester.enterText(find.byKey(const Key('zakat-field-cash')), '12345');
     await tester.pumpAndSettle();
     final after = tester.widget<Text>(find.textContaining('إجمالي مالك: ')).data;
     expect(after, isNot(before));
     expect(after, contains('12,345'));
     // قيمة الحقل المجاورة: «—» لحقل فارغ ثم رقم بعد الإدخال.
-    final g24 = find.widgetWithText(TextField, 'عيار 24');
+    final g24 = find.byKey(const Key('zakat-field-g24'));
     expect(g24, findsOneWidget);
     await tester.enterText(g24, '10');
     await tester.pumpAndSettle();
