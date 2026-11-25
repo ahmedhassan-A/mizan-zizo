@@ -19,6 +19,7 @@ import 'src/data/pricing_service.dart';
 import 'src/data/supabase_config.dart';
 import 'src/data/supabase_remote_store.dart';
 import 'src/data/secure_session_storage.dart';
+import 'src/data/secure_pkce_storage.dart';
 import 'src/data/sync_engine.dart';
 import 'src/data/sync_providers.dart';
 import 'src/pricing/live_provider.dart';
@@ -38,6 +39,8 @@ Future<void> main() async {
         ),
         // لا قبول لأي رابط إلا رابط الاستعادة بنمط PKCE (code فقط): رفض التوكنات الخام يمنع تثبيت جلسة مهاجم.
         detectSessionInUriPredicate: guardedAuthCallbackPredicate,
+        // مُثبِّت PKCE في Keystore بدل SharedPreferences الافتراضي (بند audit؛ غير مُتحقَّق على جهاز).
+        pkceAsyncStorage: SecurePkceStorage(),
       ),
     );
     gateway = SupabaseAuthGateway(Supabase.instance.client);
