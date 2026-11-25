@@ -29,7 +29,7 @@ class LegalScreen extends StatelessWidget {
                   const SizedBox(height: MizanSpacing.x2),
                   Directionality(
                     textDirection: TextDirection.rtl,
-                    child: Text('النص القانوني الكامل لسه ماتعتمدش. الصفحة دي مسودة مبدئية.\nالأسعار استرشادية وقد تختلف عن أسعار المحلات.\nأسعار الصاغة المحلية مش من مصدر مرخص، فكل أرقام الشراء والبيع تقديرية.',  // l10n-ok: canonical Arabic legal original; English caveat widget (legal-translation-caveat) shown directly above
+                    child: Text('$_arDraft\n$_arNotice\n$_arLocalPrices',  // l10n-ok: canonical Arabic legal original; English caveat widget (legal-translation-caveat) shown directly above
                         style: TextStyle(color: p.muted, fontSize: MizanType.s14, height: 1.7)),
                   ),
                 ]),
@@ -41,7 +41,7 @@ class LegalScreen extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.all(MizanSpacing.x4),
               child: Text(
-                tr('النص القانوني الكامل لسه ماتعتمدش. الصفحة دي مسودة مبدئية.', 'The full legal text is not approved yet. This page is a preliminary draft.'),
+                tr(_arDraft, 'The full legal text is not approved yet. This page is a preliminary draft.'),
                 style: TextStyle(color: p.muted, fontSize: MizanType.s14, height: 1.7),
               ),
             ),
@@ -56,7 +56,7 @@ class LegalScreen extends StatelessWidget {
                   Text(tr('تنويه ثابت', 'Standing notice'), style: TextStyle(color: p.text, fontWeight: FontWeight.w600)),
                   const SizedBox(height: 6),
                   Text(
-                    tr('الأسعار استرشادية وقد تختلف عن أسعار المحلات.', 'Prices are indicative and may differ from shop prices.'),
+                    tr(_arNotice, 'Prices are indicative and may differ from shop prices.'),
                     style: TextStyle(color: p.muted, fontSize: MizanType.s14, height: 1.7),
                   ),
 
@@ -64,8 +64,7 @@ class LegalScreen extends StatelessWidget {
                   Text(tr('مصادر البيانات', 'Data sources'), style: TextStyle(color: p.text, fontWeight: FontWeight.w600)),
                   const SizedBox(height: 6),
                   Text(
-                    tr('سعر الذهب والفضة العالمي من gold-api.com، وسعر الدولار والعملات من Frankfurter (أسعار مرجعية من بنوك مركزية). '
-                    'أسعار الصاغة المحلية مش من مصدر مرخص، فكل أرقام الشراء والبيع تقديرية.',  // l10n-ok: inside a multi-line tr-call; English twin follows
+                    tr('سعر الذهب والفضة العالمي من gold-api.com، وسعر الدولار والعملات من Frankfurter (أسعار مرجعية من بنوك مركزية). $_arLocalPrices',
                     'Global gold and silver prices come from gold-api.com, and the dollar and currency rates from Frankfurter (reference rates from central banks). Local jeweller prices are not from a licensed source, so all buy and sell numbers are estimates.'),
                     key: const ValueKey('legal-sources'),
                     style: TextStyle(color: p.muted, fontSize: MizanType.s14, height: 1.7),
@@ -81,3 +80,8 @@ class LegalScreen extends StatelessWidget {
 }
 
 enum LegalKind { privacy, terms }
+
+// مصدر واحد لكل جملة عربية (مراجعة 151): بطاقة المرجع الإنجليزية وصفحة العربية تقرآن من هنا فلا ينجرف النص.
+const String _arDraft = 'النص القانوني الكامل لسه ماتعتمدش. الصفحة دي مسودة مبدئية.'; // l10n-ok: canonical Arabic legal original, single source
+const String _arNotice = 'الأسعار استرشادية وقد تختلف عن أسعار المحلات.'; // l10n-ok: canonical Arabic legal original, single source
+const String _arLocalPrices = 'أسعار الصاغة المحلية مش من مصدر مرخص، فكل أرقام الشراء والبيع تقديرية.'; // l10n-ok: canonical Arabic legal original, single source

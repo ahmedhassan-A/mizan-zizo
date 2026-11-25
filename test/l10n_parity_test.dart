@@ -69,7 +69,7 @@ void main() {
       'lib/src/data/sync_providers.dart': 'c974e76cbbdbab7a',
       'lib/src/features/converter/converter_screen.dart': '63d7396752fa35eb',
       'lib/src/features/intro/launch_intro.dart': '776c4730d8cddaad',
-      'lib/src/features/legal/legal_screen.dart': 'cd71ebc01a8e9d44',
+      'lib/src/features/legal/legal_screen.dart': '4518f51c0e0555a1',
       'lib/src/features/more/account_panel.dart': '480176ffe694e755',
       'lib/src/features/more/backup_panel.dart': 'cdb9e2073779b544',
       'lib/src/features/more/sync_conflicts_screen.dart': '9b58330975c79450',
