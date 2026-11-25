@@ -1,8 +1,16 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mizan/src/data/auth_callback.dart';
 
 void main() {
   Uri u(String s) => Uri.parse(s);
+
+  test('main.dart wires the hardened predicate into FlutterAuthClientOptions', () {
+    final src = File('lib/main.dart').readAsStringSync();
+    expect(src, contains('detectSessionInUriPredicate: isSafeAuthCallbackUri'),
+        reason: 'إزالة الفحص تعيد القبول الافتراضي للتوكنات الخام (تثبيت جلسة)');
+  });
 
   group('accepted: PKCE code-only links to the app callback', () {
     test('code in query', () {
