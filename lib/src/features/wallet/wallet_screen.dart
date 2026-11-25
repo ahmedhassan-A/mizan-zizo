@@ -50,9 +50,13 @@ class _LoginGate extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.palette;
+    // يمرَّر المحتوى عند الخط الكبير/الشاشة القصيرة بدل أن يفيض، ويُترك أسفله فراغ الشريط السفلي.
+    final navRoom = MediaQuery.paddingOf(context).bottom;
     return Center(
+      child: SingleChildScrollView(
       child: Padding(
-        padding: const EdgeInsets.all(MizanSpacing.x6),
+        padding: EdgeInsets.fromLTRB(
+            MizanSpacing.x6, MizanSpacing.x6, MizanSpacing.x6, MizanSpacing.x6 + navRoom),
         child: Card(
           child: Padding(
             padding: const EdgeInsets.all(MizanSpacing.x6),
@@ -89,6 +93,7 @@ class _LoginGate extends ConsumerWidget {
             ),
           ),
         ),
+      ),
       ),
     );
   }
