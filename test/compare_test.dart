@@ -195,6 +195,60 @@ void main() {
     // قائمة نوع الأصل ورقائق التاريخ مرئية فوق النتيجة بلا كسر.
     expect(find.byType(DropdownButtonFormField<String>), findsOneWidget);
     await expectLater(find.byType(CompareScreen), matchesGoldenFile('goldens/x2_compare_result.png'));
+
+    // اسحب فعليًّا حتى يظهر صف النتيجة (الفرق + تقديري) ثم التقطه: إثبات إصلاح Flexible.
+    await tester.dragUntilVisible(
+        find.textContaining('+300'), find.byType(Scrollable).first, const Offset(0, -250));
+    await tester.pumpAndSettle();
+    expect(find.text('تقديري'), findsOneWidget);
+    await expectLater(find.byType(CompareScreen), matchesGoldenFile('goldens/x2_compare_result_scrolled.png'));
+  });
+
+  testWidgets('نتيجة هابطة: السالب بعلامة − داخل عازل LTR وسهم هابط', (tester) async {
+    tester.view.physicalSize = const Size(780, 1688);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(wrap(const CompareScreen(), overrides: [
+      compareUnlockProvider.overrideWith((ref) => true),
+      priceHistoryProvider.overrideWithValue(_FakeHistory()),
+    ]));
+    await tester.pumpAndSettle();
+    final state = tester.state(find.byType(CompareScreen)) as dynamic;
+    state.debugSetDates(DateTime.utc(2026, 11, 20), DateTime.utc(2026, 11, 1)); // هابط: 3300 -> 3000
+    await tester.pump();
+    await tester.tap(find.text('قارن'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.textContaining('−300'), findsOneWidget);
+    expect(find.textContaining('(−9.1%)'), findsOneWidget);
+    expect(find.byIcon(Icons.arrow_downward), findsOneWidget);
+    // العازل LTR موجود حول كل مقطع موسوم (U+2066/U+2069).
+    final t = tester.widget<Text>(find.textContaining('−300'));
+    expect(t.data, contains('⁦'));
+    expect(t.data, contains('⁩'));
+  });
+
+  testWidgets('قائمة نوع الأصل المفتوحة: العناصر مقروءة عند 390 و320/×2', (tester) async {
+    for (final cfg in [(const Size(780, 1688), 1.0, ''), (const Size(640, 1400), 2.0, '_x2')]) {
+      tester.platformDispatcher.textScaleFactorTestValue = cfg.$2;
+      tester.view.physicalSize = cfg.$1;
+      tester.view.devicePixelRatio = 2.0;
+      await tester.pumpWidget(wrap(const CompareScreen(), overrides: [
+        compareUnlockProvider.overrideWith((ref) => true),
+        priceHistoryProvider.overrideWithValue(_FakeHistory()),
+      ]));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(DropdownButtonFormField<String>));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      // القائمة تُرسم في الـ Overlay خارج CompareScreen: الالتقاط على MaterialApp.
+      await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/compare_menu_open${cfg.$3}.png'));
+      // أغلق القائمة قبل الضبط التالي.
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+      tester.platformDispatcher.clearTextScaleFactorTestValue();
+      tester.view.reset();
+    }
   });
 
   group('مهلة الفتح 12 ساعة (19.10أ)', () {

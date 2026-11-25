@@ -322,8 +322,13 @@ class _ResultCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('${start.date.day}/${start.date.month}/${start.date.year}',
-                          style: TextStyle(color: p.muted, fontSize: MizanType.s12)),
+                      // تصغير بدل كسر التاريخ داخل السطر عند الخط الكبير.
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Text('${start.date.day}/${start.date.month}/${start.date.year}',
+                            style: TextStyle(color: p.muted, fontSize: MizanType.s12)),
+                      ),
                       Text(format.egpExact(start.priceEgpPerGram),
                           textDirection: TextDirection.ltr,
                           style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()])),
@@ -335,8 +340,12 @@ class _ResultCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('${end.date.day}/${end.date.month}/${end.date.year}',
-                          style: TextStyle(color: p.muted, fontSize: MizanType.s12)),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Text('${end.date.day}/${end.date.month}/${end.date.year}',
+                            style: TextStyle(color: p.muted, fontSize: MizanType.s12)),
+                      ),
                       Text(format.egpExact(end.priceEgpPerGram),
                           textDirection: TextDirection.ltr,
                           style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()])),
@@ -354,8 +363,13 @@ class _ResultCard extends StatelessWidget {
                 // Flexible: النص يتصغّر/يلتف بدل تجاوز يمين السطر عند الخط الكبير.
                 Flexible(
                   child: Text(
-                    '${result.diffEgp >= Decimal.zero ? '+' : ''}${format.egp(result.diffEgp)}'
-                    '${result.changePct == null ? '' : ' (${result.changePct! >= Decimal.zero ? '+' : ''}${format.number(result.changePct!, decimals: 1)}%)'}',
+                    // كل مقطع موسوم داخل عازل LTR: الإشارة قبل الأرقام والنسبة بعدها دائمًا.
+                    ltrIsolate('${result.diffEgp >= Decimal.zero ? '+' : '−'}${format.egp(result.diffEgp.abs())}') +
+                        (result.changePct == null
+                            ? ''
+                            : ' ' +
+                                ltrIsolate(
+                                    '(${result.changePct! >= Decimal.zero ? '+' : '−'}${format.number(result.changePct!.abs(), decimals: 1)}%)')),
                     textDirection: TextDirection.ltr,
                     style: TextStyle(color: color, fontWeight: FontWeight.w600, fontFeatures: const [FontFeature.tabularFigures()]),
                   ),
