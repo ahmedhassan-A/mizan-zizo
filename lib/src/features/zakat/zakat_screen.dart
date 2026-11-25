@@ -327,9 +327,11 @@ class _ZakatScreenState extends ConsumerState<ZakatScreen> {
   Widget _weightField(String key, String label, Decimal gramPrice, MizanFormat format) {
     final p = context.palette;
     final v = _val(key);
+    final err = entryError(_c(key).text);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: MizanSpacing.x1),
-      child: Row(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           Expanded(
@@ -350,8 +352,8 @@ class _ZakatScreenState extends ConsumerState<ZakatScreen> {
                     textAlign: TextAlign.end,
                     decoration: InputDecoration(
                       isDense: true,
-                      errorText: entryError(_c(key).text),
-                      errorMaxLines: 3,
+                      // الرسالة الكاملة تظهر تحت الصف بعرض كامل (الحقل ضيق: كانت تتقطع)؛ هنا الإطار الأحمر فقط.
+                      error: entryError(_c(key).text) == null ? null : const SizedBox.shrink(),
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(MizanRadii.sm)),
                     ),
                     onChanged: (_) => setState(() {}),
@@ -380,6 +382,13 @@ class _ZakatScreenState extends ConsumerState<ZakatScreen> {
           ),
         ],
       ),
+      if (err != null)
+        Padding(
+          key: Key('zakat-field-error-$key'),
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(err, style: TextStyle(color: Theme.of(context).colorScheme.error, fontSize: MizanType.s12, height: 1.4)),
+        ),
+      ]),
     );
   }
 

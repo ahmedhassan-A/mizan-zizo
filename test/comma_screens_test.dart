@@ -106,7 +106,7 @@ void main() {
         expect(tester.takeException(), isNull);
         final r = tester.getRect(find.text(hint));
         expect(r.left >= 0 && r.right <= 390 + 0.5, isTrue, reason: '$r');
-        expect(find.byKey(const Key('jewelry-blocked')), findsNWidgets(2), reason: 'invoice and karat table hidden while rejected');
+        expect(find.byKey(const Key('jewelry-blocked')), findsOneWidget, reason: 'one blocked message replaces the invoice; karat table hidden too');
         expect(find.text('قيمة الذهب الخام'), findsNothing);
         expect(find.text('Raw gold value'), findsNothing);
         await tester.enterText(find.byType(TextField).first, '1.5');
@@ -119,7 +119,7 @@ void main() {
   }
 
   for (final w in ['0', '']) {
-    testWidgets('jewelry: weight "$w" shows no scrap/loss lines and does not throw', (tester) async {
+    testWidgets('jewelry: weight "$w" (empty or zero) renders without throwing and shows no scrap or loss lines', (tester) async {
       tester.view.physicalSize = const Size(780, 8000);
       tester.view.devicePixelRatio = 2.0;
       addTearDown(tester.view.reset);
@@ -128,6 +128,30 @@ void main() {
       await tester.enterText(find.byType(TextField).first, w);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
+      expect(find.byKey(const Key('jewelry-blocked')), findsNothing, reason: 'valid input is not blocked');
+      expect(find.text('الخسارة مقابل الفاتورة'), findsNothing);
+      expect(find.text('«لو هتبيع كسر»'), findsNothing);
+      expect(find.text('قيمة الذهب الخام'), findsOneWidget, reason: 'invoice itself still renders');
+    });
+  }
+
+  for (final key in ['g24', 'g21', 'g18', 'g14', 's999', 's925', 's800']) {
+    testWidgets('zakat: rejected "1,5" in $key alone blocks the result, shows the field error, empty clears it', (tester) async {
+      tester.view.physicalSize = const Size(780, 8000);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(_app(const ZakatScreen(), const []));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(Key('zakat-field-$key')), '1,5');
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('zakat-blocked')), findsOneWidget);
+      expect(find.byKey(Key('zakat-field-error-$key')), findsOneWidget);
+      expect(find.text('الكسر بنقطة (1.5)، والفاصلة للآلاف فقط (1,500)'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.enterText(find.byKey(Key('zakat-field-$key')), '');
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('zakat-blocked')), findsNothing);
+      expect(find.byKey(Key('zakat-field-error-$key')), findsNothing);
     });
   }
 }

@@ -110,7 +110,7 @@ class _JewelryScreenState extends ConsumerState<JewelryScreen> {
                                 labelText: tr('الوزن بالجرام', 'Weight in grams'),
                                 labelStyle: TextStyle(color: p.muted),
                                 errorText: entryError(_weight.text),
-                                errorMaxLines: 3,
+                                errorMaxLines: 5,
                                 border: OutlineInputBorder(
                                     borderRadius: BorderRadius.circular(MizanRadii.sm)),
                               ),
@@ -170,7 +170,7 @@ class _JewelryScreenState extends ConsumerState<JewelryScreen> {
                               : tr('المصنعية (نسبة من قيمة الذهب)', 'Making charge (% of gold value)'),
                           labelStyle: TextStyle(color: p.muted),
                           errorText: entryError(_mode == MakingMode.perGram ? _makingPerGram.text : _makingPct.text),
-                          errorMaxLines: 3,
+                          errorMaxLines: 5,
                           border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(MizanRadii.sm)),
                         ),
@@ -260,7 +260,7 @@ class _JewelryScreenState extends ConsumerState<JewelryScreen> {
                 ),
               ),
               const SizedBox(height: MizanSpacing.x3),
-              if (blocked) _blockedCard(p) else Card(
+              if (blocked) const SizedBox.shrink() else Card(
                 child: Column(
                   children: [
                     Padding(
