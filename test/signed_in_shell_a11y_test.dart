@@ -1,6 +1,8 @@
 import 'support/flutter_paths.dart';
 import 'dart:io';
 
+import 'package:decimal/decimal.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart' as services;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -64,6 +66,17 @@ void main() {
         addTearDown(tester.view.reset);
         addTearDown(tester.platformDispatcher.clearAllTestValues);
         final portfolioDb = PortfolioDb.openAt(':memory:');
+        // محفظة مأهولة: قطعتان وهدف، فتُختبر قائمة المحفظة بمحتوى حقيقي لا حالة فارغة فقط.
+        portfolioDb.upsert(Bag(
+          id: 'b1', assetCode: 'GOLD_21', weightGrams: Decimal.parse('50'),
+          paidEgpPerGram: Decimal.parse('3000'), makingPaidEgp: Decimal.parse('500'),
+          boughtAt: DateTime.utc(2026, 10, 1), note: 'شبكة',
+        ));
+        portfolioDb.upsert(Bag(
+          id: 'b2', assetCode: 'GOLD_18', weightGrams: Decimal.parse('21.5'),
+          paidEgpPerGram: Decimal.parse('2100'), boughtAt: DateTime.utc(2026, 9, 15),
+        ));
+        portfolioDb.upsertGoal(Goal(id: 'g1', metal: 'GOLD', targetGrams: Decimal.parse('100'), name: 'جهاز'));
         final alertsDb = AlertsDb.openAt(':memory:');
         addTearDown(portfolioDb.close);
         addTearDown(alertsDb.close);
@@ -89,12 +102,47 @@ void main() {
           await tester.tap(find.bySemanticsLabel(RegExp(names[k])).last);
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull, reason: '${names[k]} signed-in must not overflow (en=$en x$sc)');
-          final scrollables = find.byType(Scrollable);
-          if (scrollables.evaluate().isNotEmpty) {
-            final pos = tester.state<ScrollableState>(scrollables.first).position;
-            if (pos.axis == Axis.vertical) {
+          // القوائم الطويلة تُبنى كسولًا فيكبر أقصى تمرير: نكرر القفز حتى يثبت (نهاية فعلية).
+          // القائمة المقصودة: أكبر ListView ارتفاعًا في الشاشة (حتمي)، ونقفز لنهايتها الفعلية.
+          final lists = find.byType(ListView).evaluate().toList()
+            ..sort((x, y) => (y.size?.height ?? 0).compareTo(x.size?.height ?? 0));
+          final mustHaveList = k == 0 || k == 1 || k == 4;
+          if (mustHaveList) expect(lists, isNotEmpty, reason: '${names[k]} has a ListView (en=$en x$sc)');
+          if (lists.isNotEmpty) {
+            final lv = lists.first;
+            final pos = tester.state<ScrollableState>(find.descendant(of: find.byWidget(lv.widget), matching: find.byType(Scrollable)).first).position;
+            var prev = -1.0;
+            for (var i = 0; i < 12 && pos.pixels != prev; i++) {
+              prev = pos.pixels;
               pos.jumpTo(pos.maxScrollExtent);
               await tester.pumpAndSettle();
+            }
+            expect(pos.pixels, pos.maxScrollExtent, reason: '${names[k]}: real end of list (en=$en x$sc)');
+            if (sc == 2.0 && mustHaveList) expect(pos.maxScrollExtent > 0, isTrue, reason: '${names[k]}: content overflows the viewport at x2, so the end-of-scroll check is meaningful');
+            final delegate = (lv.widget as ListView).childrenDelegate;
+            if (delegate is SliverChildListDelegate) {
+              final lastW = delegate.children.last;
+              final lastF = find.byWidget(lastW);
+              expect(lastF, findsOneWidget, reason: '${names[k]}: last row built at the end (en=$en x$sc)');
+              final r = tester.getRect(lastF);
+              expect(r.top >= 0 && r.bottom <= navTop + 0.5, isTrue,
+                  reason: '${names[k]}: last row rect $r must be fully above nav top $navTop (en=$en x$sc)');
+              // لا يعترض الشريط النقر عند مركز الصف: لا عنصر من مسار الاختبار تابع لـ WaveNav.
+              final hit = tester.hitTestOnBinding(r.center);
+              final navRo = tester.renderObject(find.byType(WaveNav));
+              final inNav = hit.path.any((h) {
+                final t = h.target;
+                if (t is! RenderObject) return false;
+                RenderObject? c = t;
+                while (c != null) {
+                  if (identical(c, navRo)) return true;
+                  c = c.parent;
+                }
+                return false;
+              });
+              expect(inNav, isFalse, reason: '${names[k]}: hit at last row centre must not land on the nav (en=$en x$sc)');
+            } else if (mustHaveList) {
+              fail('${names[k]}: ListView uses a builder delegate; last-row identity needs a different locator');
             }
           }
           // كل نص ظاهر كليًا داخل الشاشة بعد التمرير لآخره يقع فوق الشريط (آخر صف لا يغطيه الشريط).
@@ -105,7 +153,8 @@ void main() {
             final box = e.renderObject as RenderBox?;
             if (box == null || !box.attached || !box.hasSize) continue;
             final r = box.localToGlobal(Offset.zero) & box.size;
-            if (r.top < 0 || r.bottom > viewH || r.top >= navTop) continue; // خارج الشاشة أو داخل الشريط نفسه
+            if (r.top < 0 || r.bottom > viewH) continue; // خارج الشاشة
+            if (e.findAncestorWidgetOfExactType<WaveNav>() != null) continue; // نص الشريط نفسه (بالنسب لا بالموضع)
             checked++;
             if (r.left < -0.5 || r.right > 360.5) horizontal.add('${(e.widget as Text).data ?? (e.widget as Text).textSpan?.toPlainText()} l=${r.left.toStringAsFixed(1)} r=${r.right.toStringAsFixed(1)}');
             if (r.bottom > worst) worst = r.bottom;
