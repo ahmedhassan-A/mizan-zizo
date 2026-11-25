@@ -146,6 +146,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('zakat-blocked')), findsOneWidget);
       expect(find.byKey(Key('zakat-field-error-$key')), findsOneWidget);
+      expect(tester.getSemantics(find.byKey(Key('zakat-field-$key'))).hint, contains('1.5'), reason: 'error is exposed to screen readers as the field hint');
       expect(find.text('الكسر بنقطة (1.5)، والفاصلة للآلاف فقط (1,500)'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.enterText(find.byKey(Key('zakat-field-$key')), '');

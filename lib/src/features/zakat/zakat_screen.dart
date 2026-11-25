@@ -344,6 +344,7 @@ class _ZakatScreenState extends ConsumerState<ZakatScreen> {
                 const SizedBox(height: 4),
                 Semantics(
                   label: label,
+                  hint: err, // الرسالة مرتبطة بالحقل لقارئ الشاشة (النص المرئي تحت الصف)
                   child: TextField(
                     key: Key('zakat-field-$key'),
                     controller: _c(key),
@@ -386,7 +387,7 @@ class _ZakatScreenState extends ConsumerState<ZakatScreen> {
         Padding(
           key: Key('zakat-field-error-$key'),
           padding: const EdgeInsets.only(top: 4),
-          child: Text(err, style: TextStyle(color: Theme.of(context).colorScheme.error, fontSize: MizanType.s12, height: 1.4)),
+          child: ExcludeSemantics(child: Text(err, style: TextStyle(color: Theme.of(context).colorScheme.error, fontSize: MizanType.s12, height: 1.4))),
         ),
       ]),
     );
