@@ -139,5 +139,16 @@ void main() {
     expect(find.text('أضف قطعة'), findsOneWidget, reason: 'reached after $tries drags');
     expect(find.textContaining('عمليات البيع'), findsWidgets);
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/wallet_x2_scrolled_bottom.png'));
+
+    // تابع السحب حتى نهاية التمرير فعلًا: قسم عمليات البيع يجب أن يظهر كاملًا.
+    for (var i = 0; i < 10; i++) {
+      await tester.drag(scrollable, const Offset(0, -280));
+      await tester.pumpAndSettle();
+    }
+    final salesHeader = find.textContaining('عمليات البيع');
+    expect(salesHeader, findsWidgets);
+    final headerBottom = tester.getBottomLeft(salesHeader.first).dy;
+    expect(headerBottom, lessThan(640), reason: 'sales section header fully inside viewport at max scroll');
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/wallet_x2_scrolled_sales.png'));
   });
 }
