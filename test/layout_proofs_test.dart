@@ -538,10 +538,17 @@ void main() {
         ));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: 'top frame must not overflow at 2x/320px');
+        // Reviewer 151: the proof must show the SEEDED state, not an empty/loading one.
+        expect(find.byType(CircularProgressIndicator), findsNothing,
+            reason: '$name home must be loaded, not a spinner');
+        expect(find.textContaining(en ? 'Gold 21k' : 'ذهب عيار 21'), findsWidgets,
+            reason: 'seeded Gold 21k row/rule must be present in the top frame');
         await expectLater(find.byType(MaterialApp),
             matchesGoldenFile('goldens/proof_${name}_${en ? "en" : "ar"}_2x_320.png'));
         final scrollables = find.byType(Scrollable);
-        if (scrollables.evaluate().isNotEmpty) {
+        expect(scrollables, findsWidgets,
+            reason: 'bottom proof needs a real Scrollable, not a silent skip');
+        {
           final scrollable = tester.state<ScrollableState>(scrollables.first);
           var drags = 0;
           while (drags < 20) {
@@ -551,7 +558,15 @@ void main() {
             drags++;
             if ((scrollable.position.pixels - before).abs() < 0.5) break;
           }
+          expect(drags, greaterThan(1), reason: 'real drags must have scrolled the page');
+          expect(scrollable.position.pixels, greaterThan(0), reason: 'bottom frame must be a scrolled position');
+          expect(scrollable.position.pixels, scrollable.position.maxScrollExtent,
+              reason: 'bottom frame must be the real end of the scroll extent');
           expect(tester.takeException(), isNull, reason: 'bottom frame must not overflow at 2x/320px');
+          if (name == 'wallet') {
+            expect(find.textContaining(en ? 'Gold 18k' : 'ذهب عيار 18'), findsWidgets,
+                reason: 'seeded second bag must be present at the bottom');
+          }
           await expectLater(find.byType(MaterialApp),
               matchesGoldenFile('goldens/proof_${name}_${en ? "en" : "ar"}_2x_320_bottom.png'));
         }
