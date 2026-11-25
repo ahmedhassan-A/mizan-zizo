@@ -381,13 +381,10 @@ final heroHistoryProvider = FutureProvider<List<DatedPrice>>((ref) {
   return ref.watch(priceHistoryProvider).series('GOLD_21');
 });
 
-String _arDays(int n) => n == 1 ? 'يوم واحد' : n == 2 ? 'يومان' : n <= 10 ? '$n أيام' : '$n يومًا';
+String _arDays(int n) => tr(n == 1 ? 'يوم واحد' : n == 2 ? 'يومان' : n <= 10 ? '$n أيام' : '$n يومًا', n == 1 ? '1 day' : '$n days');
 
 /// عدد الأيام المسجّلة فعلًا (لا المدة المنقضية): الفجوات تظهر كانقطاع في الخط.
-String heroHistoryCaption(int savedDays) => tr(
-      'سعر جرام عيار 21 العالمي · الأيام المسجّلة على جهازك: ${_arDays(savedDays)}',
-      'Global 21K per-gram price · $savedDays saved ${savedDays == 1 ? 'day' : 'days'} on this device',
-    );
+String heroHistoryCaption(int savedDays) => tr('سعر جرام عيار 21 العالمي · الأيام المسجّلة على جهازك: ${_arDays(savedDays)}', 'Global 21K per-gram price · $savedDays saved ${savedDays == 1 ? 'day' : 'days'} on this device');
 
 /// خط ذهبي رفيع بلا محاور ولا أرقام. المحور الأفقي بالتاريخ الفعلي (لا بالترتيب)، وأي فجوة يوم
 /// أو أكثر تقطع الخط ولا تُوصَل (كقاعدة «HistoryChart»)؛ النقطة المعزولة تُرسم نقطة. LTR دائمًا.
