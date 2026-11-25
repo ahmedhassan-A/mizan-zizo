@@ -471,18 +471,18 @@ class _SparkPainter extends CustomPainter {
     final vals = [for (final d in days) d.$2];
     var lo = vals.reduce((a, b) => a < b ? a : b), hi = vals.reduce((a, b) => a > b ? a : b);
     if (hi - lo < 1e-9) { lo -= 1; hi += 1; }
-    const top = 8.0, bottom = 16.0;
+    const top = 8.0, bottom = 16.0, gutter = 36.0;
     final plotH = size.height - top - bottom;
     // خطوط شبكة خافتة (ثلاثة) كالمرجع؛ القيمتان الحدّيتان الفعليتان فقط تُكتبان.
-    final grid = Paint()..color = base.withValues(alpha: 0.55)..strokeWidth = 0.8;
+    final grid = Paint()..color = base.withValues(alpha: 0.28)..strokeWidth = 0.6;
     for (var g = 0; g < 3; g++) {
       final y = top + plotH * g / 2;
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), grid);
+      canvas.drawLine(Offset(gutter, y), Offset(size.width, y), grid);
     }
     final d0 = _dayNum(days.first.$1);
     final span = (_dayNum(days.last.$1) - d0).clamp(1, 1 << 30);
     Offset at(int i) => Offset(
-          size.width * (_dayNum(days[i].$1) - d0) / span,
+          gutter + (size.width - gutter - 4) * (_dayNum(days[i].$1) - d0) / span,
           top + plotH * (1 - (days[i].$2 - lo) / (hi - lo)),
         );
     final stroke = Paint()..color = line..style = PaintingStyle.stroke..strokeWidth = 2..strokeJoin = StrokeJoin.round..strokeCap = StrokeCap.round;
@@ -518,10 +518,10 @@ class _SparkPainter extends CustomPainter {
       }
       i = j + 1;
     }
-    _label(canvas, hi.round().toString(), Offset(0, top - 1));
-    _label(canvas, lo.round().toString(), Offset(0, top + plotH + 8));
+    _label(canvas, hi.round().toString(), Offset(0, top));
+    _label(canvas, lo.round().toString(), Offset(0, top + plotH));
     String fmt(DateTime d) => '${d.month}/${d.day}';
-    _label(canvas, fmt(days.first.$1), Offset(size.width * 0.12, size.height - 6));
+    _label(canvas, fmt(days.first.$1), Offset(gutter, size.height - 6));
     _label(canvas, fmt(days.last.$1), Offset(size.width, size.height - 6), right: true);
   }
 
