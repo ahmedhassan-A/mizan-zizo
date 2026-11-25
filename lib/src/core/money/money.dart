@@ -11,16 +11,34 @@ final _plainDecimal = RegExp(r'^\d+(\.\d+)?$');
 /// بوابة تحقق عشرية للمدخلات (9.11 بند 4):
 /// ترفض الصيغة العلمية (1e9)، السالب، والفارغ، وأي شكل غير «أرقام.أرقام».
 Decimal? parsePositiveDecimal(String raw, {Decimal? max, int? maxScale}) {
-  final s = raw.trim().replaceAll(',', '').replaceAll('٬', '').replaceAll('٫', '.');  // l10n-ok: parser accepts Arabic separators as INPUT data, not display text
+  final s = raw.trim().replaceAll('٬', ',').replaceAll('٫', '.');  // l10n-ok: parser accepts Arabic separators as INPUT data, not display text
   if (s.isEmpty) return null;
   // حوّل الأرقام العربية-الهندية لغربية قبل البوابة.
   final western = _toWesternDigits(s);
-  if (!_plainDecimal.hasMatch(western)) return null;
-  final d = Decimal.tryParse(western);
+  if (western.contains(',') && !_commaIsThousandsOnly(western)) return null;
+  final cleaned = western.replaceAll(',', '');
+  if (!_plainDecimal.hasMatch(cleaned)) return null;
+  final d = Decimal.tryParse(cleaned);
   if (d == null || d < zero) return null;
   if (max != null && d > max) return null;
   if (maxScale != null && d.scale > maxScale) return null;
   return d;
+}
+
+/// الفاصلة اللاتينية فاصل آلاف فقط: أول مجموعة 1-3 أرقام والباقي 3 بالضبط، ولا فاصلة بعد النقطة.
+/// «1,5» و«1,50» ملتبسة (كسر أوروبي؟) فتُرفض بدل أن تُقرأ 15 أو 150 بصمت (نفس سياسة المحوّل).
+bool _commaIsThousandsOnly(String s) {
+  final dot = s.indexOf('.');
+  if (dot >= 0 && s.indexOf(',') > dot) return false;
+  final groups = (dot >= 0 ? s.substring(0, dot) : s).split(',');
+  return groups.first.isNotEmpty && groups.first.length <= 3 && groups.skip(1).every((g) => g.length == 3);
+}
+
+/// صحيح لو الإدخال فيه فاصلة لاتينية لا تُقرأ كفاصل آلاف سليم: للتنبيه برسالة واضحة بدل «غير مظبوط».
+bool hasAmbiguousComma(String raw) {
+  final s = raw.trim().replaceAll('٬', ',');  // l10n-ok: Arabic thousands separator as input data
+  final western = _toWesternDigits(s.replaceAll('٫', '.'));  // l10n-ok: Arabic decimal separator as input data
+  return western.contains(',') && !_commaIsThousandsOnly(western);
 }
 
 /// مثل [parsePositiveDecimal] لكن الصفر مرفوض (أكبر من صفر فعلًا): للوزن والسعر والحد.

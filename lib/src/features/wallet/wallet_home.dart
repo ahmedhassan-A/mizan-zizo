@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/assets/catalog.dart';
 import '../../core/format/numfmt.dart';
 import '../../core/clock.dart';
+import '../../core/entry_hint.dart';
 import '../../core/money/money.dart';
 import '../../data/portfolio_db.dart';
 import '../../data/portfolio_providers.dart';
@@ -638,16 +639,17 @@ class _AddBagSheetState extends ConsumerState<_AddBagSheet> {
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 decoration: InputDecoration(labelText: tr('الوزن بالجرام', 'Weight in grams')),
                 validator: (v) =>
-                    parseGreaterThanZero(v ?? '', max: Decimal.fromInt(100000), maxScale: 6) == null
+                    ambiguousCommaError(v ?? '') ??
+                    (parseGreaterThanZero(v ?? '', max: Decimal.fromInt(100000), maxScale: 6) == null
                         ? tr('الوزن لازم يكون أكبر من صفر', 'Weight must be greater than zero')
-                        : null,
+                        : null),
               ),
               const SizedBox(height: MizanSpacing.x2),
               TextFormField(
                 controller: _paid,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 decoration: InputDecoration(labelText: tr('سعر الجرام عند الشراء', 'Price per gram at purchase')),
-                validator: (v) => parseGreaterThanZero(v ?? '', maxScale: 6) == null ? tr('سعر الشراء مش مظبوط', 'Invalid purchase price') : null,
+                validator: (v) => ambiguousCommaError(v ?? '') ?? (parseGreaterThanZero(v ?? '', maxScale: 6) == null ? tr('سعر الشراء مش مظبوط', 'Invalid purchase price') : null),
               ),
               const SizedBox(height: MizanSpacing.x2),
               TextFormField(
@@ -657,7 +659,7 @@ class _AddBagSheetState extends ConsumerState<_AddBagSheet> {
                 validator: (v) {
                   final s = (v ?? '').trim();
                   if (s.isEmpty) return null;
-                  return parsePositiveDecimal(s, maxScale: 6) == null && s != '0' ? tr('المصنعية مش مظبوطة', 'Invalid making charge') : null;
+                  return ambiguousCommaError(s) ?? (parsePositiveDecimal(s, maxScale: 6) == null && s != '0' ? tr('المصنعية مش مظبوطة', 'Invalid making charge') : null);
                 },
               ),
               const SizedBox(height: MizanSpacing.x2),

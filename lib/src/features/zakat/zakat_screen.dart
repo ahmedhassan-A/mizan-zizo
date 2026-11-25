@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/assets/catalog.dart';
 import '../../core/format/numfmt.dart';
+import '../../core/entry_hint.dart';
 import '../../core/money/money.dart';
 import '../../data/auth_state.dart';
 import '../../data/pricing_service.dart';
@@ -329,6 +330,7 @@ class _ZakatScreenState extends ConsumerState<ZakatScreen> {
                     textAlign: TextAlign.end,
                     decoration: InputDecoration(
                       isDense: true,
+                      errorText: ambiguousCommaError(_c(key).text),
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(MizanRadii.sm)),
                     ),
                     onChanged: (_) => setState(() {}),

@@ -61,7 +61,7 @@ void main() {
       'lib/src/app.dart': '0c480ddb050ca7ad',
       'lib/src/core/assets/catalog.dart': '6bbecdba2a2b26ae',
       'lib/src/core/format/numfmt.dart': '22552f2ff323ee3e',
-      'lib/src/core/money/money.dart': 'fb79f0effd1fd8c0',
+      'lib/src/core/money/money.dart': '7ef69c0d5770e139',
       'lib/src/data/lock_state.dart': '1d19aca559a3bcce',
       'lib/src/data/portfolio_db.dart': '58cb7d0d9ea3a349',
       'lib/src/data/push_display.dart': '5c4b229f01d432d5',

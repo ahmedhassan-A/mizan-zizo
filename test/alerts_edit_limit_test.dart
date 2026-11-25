@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mizan/src/core/money/money.dart';
+import 'package:mizan/src/core/ui_lang.dart';
 import 'package:mizan/src/data/alerts_db.dart';
 import 'package:mizan/src/data/alerts_providers.dart';
 import 'package:mizan/src/data/auth_state.dart';
@@ -165,6 +166,43 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(db.loadAll(), isEmpty);
   });
+
+  for (final english in [false, true]) {
+    for (final scale in [1.0, 2.0]) {
+      testWidgets('wallet add sheet blocks ambiguous comma "1,5" with a clear hint and saves nothing (english=$english, text x$scale)', (tester) async {
+        UiLang.english = english;
+        addTearDown(() => UiLang.english = false);
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        tester.view.physicalSize = const Size(780, 2400);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(tester.view.reset);
+        final db = PortfolioDb.openAt(':memory:');
+        addTearDown(db.close);
+        await tester.pumpWidget(_app(
+          Builder(builder: (c) => TextButton(onPressed: () => showAddBagSheet(c), child: const Text('open'))),
+          [portfolioDbProvider.overrideWith((ref) async => db)],
+        ));
+        await tester.tap(find.text('open'));
+        await tester.pumpAndSettle();
+        final fields = find.byType(TextFormField);
+        await tester.enterText(fields.at(0), '1,5');
+        await tester.enterText(fields.at(1), '2,5');
+        await tester.tap(find.byType(FilledButton).last);
+        await tester.pumpAndSettle();
+        final hint = english
+            ? 'Ambiguous comma: write decimals with a dot (1.5) and no thousands separators'
+            : 'الفاصلة ملتبسة: اكتب الكسر بنقطة (1.5) من غير فواصل آلاف';
+        expect(find.text(hint), findsNWidgets(2));
+        expect(tester.takeException(), isNull);
+        expect(db.loadAll(), isEmpty, reason: 'nothing stored: 1,5 must not become 15');
+        for (final e in find.text(hint).evaluate()) {
+          final r = tester.getRect(find.byWidget(e.widget));
+          expect(r.left >= 0 && r.right <= 390 + 0.5, isTrue, reason: 'hint inside 390dp width: $r');
+        }
+      });
+    }
+  }
 
   testWidgets('edit-limit dialog with keyboard open at 2x text on 360x640: error shown, buttons above keyboard', (tester) async {
     tester.platformDispatcher.textScaleFactorTestValue = 2.0;

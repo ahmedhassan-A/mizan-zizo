@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/assets/catalog.dart';
 import '../../core/format/numfmt.dart';
+import '../../core/entry_hint.dart';
 import '../../core/money/money.dart';
 import '../../data/alerts_db.dart';
 import '../../data/alerts_providers.dart';
@@ -499,7 +500,7 @@ class _AddAlertSheetState extends ConsumerState<_AddAlertSheet> {
                         : '${tr('السعر دلوقتي', 'Price now')}: ${format.egp(current)}${board?.stamp == SourceStamp.demo ? tr(' (تجريبي)', ' (demo)') : ''}',
                   ),
                   validator: (v) =>
-                      parseGreaterThanZero(v ?? '', maxScale: 2) == null ? tr('الحد مش مظبوط', 'Invalid limit') : null,
+                      ambiguousCommaError(v ?? '') ?? (parseGreaterThanZero(v ?? '', maxScale: 2) == null ? tr('الحد مش مظبوط', 'Invalid limit') : null),
                 ),
               ] else ...[
                 TextFormField(
@@ -511,9 +512,10 @@ class _AddAlertSheetState extends ConsumerState<_AddAlertSheet> {
                     helperText: tr('تنبيه الحركة بيقارن بإغلاق أمس بتوقيت القاهرة. النسخة دي لسه مفيهاش إغلاق أمس متحقق منه، فالتنبيه ده هيتحفظ لكن مش هيتفعل غير لما الإغلاق يتوفر.', 'Move alerts compare with yesterday\'s close (Cairo time). This version has no verified yesterday close yet, so the alert is saved but will not fire until the close is available.'),
                   ),
                   validator: (v) =>
-                      parseGreaterThanZero(v ?? '', max: Decimal.fromInt(50), maxScale: 2) == null
+                      ambiguousCommaError(v ?? '') ??
+                      (parseGreaterThanZero(v ?? '', max: Decimal.fromInt(50), maxScale: 2) == null
                           ? tr('النسبة مش مظبوطة', 'Invalid percentage')
-                          : null,
+                          : null),
                 ),
               ],
               SizedBox(height: MizanSpacing.x2),
