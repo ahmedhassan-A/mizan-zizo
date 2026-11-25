@@ -550,7 +550,7 @@ void main() {
           child: _frame(
               Directionality(
                   textDirection: en ? TextDirection.ltr : TextDirection.rtl,
-                  child: screen == 0 ? const AlertsHome() : const WalletHome()),
+                  child: Scaffold(body: screen == 0 ? const AlertsHome() : const WalletHome())),
               en: en),
         ));
         await tester.pumpAndSettle();

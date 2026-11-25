@@ -356,13 +356,16 @@ class MizanCard extends StatelessWidget {
   final Clip clipBehavior;
 
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-        decoration: mizanPanelDecoration(context.palette),
-        child: Material(
-          type: MaterialType.transparency,
-          clipBehavior: clipBehavior,
-          borderRadius: BorderRadius.circular(MizanRadii.lg),
-          child: child,
+  Widget build(BuildContext context) => Semantics(
+        container: true, // نفس تجميع قارئ الشاشة الذي كان يعطيه Card
+        child: DecoratedBox(
+          decoration: mizanPanelDecoration(context.palette),
+          child: Material(
+            type: MaterialType.transparency,
+            clipBehavior: clipBehavior,
+            borderRadius: BorderRadius.circular(MizanRadii.lg),
+            child: child,
+          ),
         ),
       );
 }
