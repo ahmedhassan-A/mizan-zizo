@@ -40,6 +40,12 @@ abstract class RewardedAdGateway {
   Future<PreparedRewardedAd?> prepare();
 }
 
+/// بوابة تحتاج مرحلة موافقة بشرية قبل التحميل (نموذج UMP قد يبقى مفتوحًا أي مدة). الطالب
+/// ينتظرها بلا مهلة تحميل، ثم يبدأ مهلة التحميل بعدها فقط. false = لا إعلان.
+abstract class ConsentAwareGateway {
+  Future<bool> ensureConsent();
+}
+
 class UnavailableRewardedAdGateway implements RewardedAdGateway {
   const UnavailableRewardedAdGateway();
   @override
@@ -113,7 +119,11 @@ class RewardedCompareRequester {
       }
 
       try {
-        final loading = _ref.read(rewardedAdGatewayProvider).prepare();
+        final gateway = _ref.read(rewardedAdGatewayProvider);
+        if (gateway is ConsentAwareGateway && !await (gateway as ConsentAwareGateway).ensureConsent()) {
+          return RewardedAdOutcome.unavailable;
+        }
+        final loading = gateway.prepare();
         PreparedRewardedAd? ad;
         try {
           ad = await loading.timeout(_ref.read(rewardedAdLoadTimeoutProvider));

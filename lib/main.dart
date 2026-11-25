@@ -63,11 +63,15 @@ Future<void> main() async {
     overrides: [
       freshnessTickerEnabledProvider.overrideWithValue(true),
       // SDK الإعلانات: كسول (لا تهيئة عند الإقلاع) ويبقى «غير متاح» في release بلا معرّف وحدة حقيقي.
-      rewardedAdGatewayProvider.overrideWithValue(ConsentGatedRewardedGateway(
-        inner: AdMobRewardedGateway(),
-        gate: UmpAdConsentGate(),
-        configured: () => admobRewardedUnitConfigured,
-      )),
+      adConsentPlatformProvider.overrideWithValue(admobRewardedUnitConfigured ? UmpAdConsentPlatform() : null),
+      rewardedAdGatewayProvider.overrideWith((ref) => ConsentGatedRewardedGateway(
+            inner: AdMobRewardedGateway(),
+            gate: FnAdConsentGate(
+              () => ref.read(adConsentProvider.notifier).canRequestAds(),
+              () => ref.read(adConsentProvider.notifier).canRequestNow(),
+            ),
+            configured: () => admobRewardedUnitConfigured,
+          )),
       priceHistoryRecorderProvider.overrideWithValue(history),
       priceHistoryProvider.overrideWithValue(history),
       authGatewayProvider.overrideWithValue(gateway),
@@ -82,6 +86,8 @@ Future<void> main() async {
           LiveWithCacheProvider(live: LiveSpotProvider(), cache: PrefsSpotCache())),
     ],
   );
+  // تحديث موافقة الإعلانات عند كل إقلاع (يُتجاهل تمامًا بلا معرّف وحدة).
+  unawaited(container.read(adConsentProvider.notifier).start());
   if (supabaseConfigured) {
     // رسائل تأكيد التوكن (بيانات فقط) مع تحقق المستلم على الجهاز؛ التأكيد والتطبيق في المقدمة فقط.
     unawaited(container.read(pushListenerProvider)());

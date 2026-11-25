@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../l10n/strings_ext.dart';
 import '../../core/assets/catalog.dart';
 import '../../core/format/numfmt.dart';
+import '../../data/ad_consent.dart';
 import '../../data/lock_state.dart';
 import '../../data/settings.dart';
 import '../widgets/mizan_segmented.dart';
@@ -118,6 +119,13 @@ class MoreScreen extends ConsumerWidget {
           children: [
             _tile(context, Icons.privacy_tip_outlined, context.t.privacyPolicy, () => context.push('/legal/privacy')),
             _tile(context, Icons.description_outlined, context.t.terms, () => context.push('/legal/terms')),
+            if (ref.watch(adConsentProvider).privacyOptionsRequired)
+              ListTile(
+                key: const Key('ad-privacy-entry'),
+                leading: Icon(Icons.ads_click_outlined, color: p.gold, size: 20),
+                title: Text(tr('خيارات الخصوصية للإعلانات', 'Ad privacy options'), style: TextStyle(color: p.text)),
+                onTap: () => ref.read(adConsentProvider.notifier).showPrivacyOptions(),
+              ),
           ],
         ),
         const SizedBox(height: MizanSpacing.x3),
