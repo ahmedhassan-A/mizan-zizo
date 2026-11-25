@@ -230,6 +230,10 @@ class _Shell extends ConsumerWidget {
     final t = context.t;
     final titles = [t.tabHome, t.tabPrices, t.tabWallet, t.tabAlerts, t.tabMore];
     final ltr = Directionality.of(context) == TextDirection.ltr;
+    // عدّاد التنبيهات غير المقروءة على أيقونة «التنبيهات» (نفس مصدر صف الرئيسية).
+    final unread = (ref.watch(alertEventsProvider).value ?? const [])
+        .where((e) => !e.read)
+        .length;
     return Directionality(
       textDirection: Directionality.of(context),
       child: Scaffold(
@@ -254,6 +258,7 @@ class _Shell extends ConsumerWidget {
           labels: titles,
           mirrored: ltr,
           currentIndex: shell.currentIndex,
+          unreadAlerts: unread,
           onTap: (i) => shell.goBranch(i, initialLocation: i == shell.currentIndex),
         ),
       ),
