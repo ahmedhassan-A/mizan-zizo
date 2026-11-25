@@ -272,9 +272,13 @@ class _JewelryScreenState extends ConsumerState<JewelryScreen> {
                             style: TextStyle(
                                 color: r.karat == _karat ? p.gold : p.text,
                                 fontSize: MizanType.s14)),
-                        subtitle: Text(format.egp(r.gramPriceEgp),
-                            textDirection: TextDirection.ltr,
-                            style: TextStyle(color: p.faint, fontSize: MizanType.s12)),
+                        // تصغير بدل كسر الرقم داخل السطر عند العرض الضيق والخط الكبير.
+                        subtitle: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: AlignmentDirectional.centerStart,
+                            child: Text(format.egp(r.gramPriceEgp),
+                                textDirection: TextDirection.ltr,
+                                style: TextStyle(color: p.faint, fontSize: MizanType.s12))),
                         trailing: ConstrainedBox(
                           constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.5),
                           child: FittedBox(fit: BoxFit.scaleDown, child: Row(
