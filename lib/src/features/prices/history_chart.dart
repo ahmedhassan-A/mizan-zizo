@@ -206,10 +206,18 @@ class _PointsList extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 3),
           child: Row(children: [
-            Text(format.dateLabel(shown[i].date), style: TextStyle(color: p.muted, fontSize: MizanType.s14)),
-            const Spacer(),
-            Text('${format.egpExact(shown[i].priceEgpPerGram)} ${tr('للجرام', '/g')}',
-                style: TextStyle(color: p.text, fontSize: MizanType.s14)),
+            Flexible(
+                child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(format.dateLabel(shown[i].date), style: TextStyle(color: p.muted, fontSize: MizanType.s14)))),
+            const SizedBox(width: MizanSpacing.x2),
+            Flexible(
+                child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: Text('${format.egpExact(shown[i].priceEgpPerGram)} ${tr('للجرام', '/g')}',
+                        style: TextStyle(color: p.text, fontSize: MizanType.s14)))),
           ]),
         ),
       if (pts.length > shown.length)

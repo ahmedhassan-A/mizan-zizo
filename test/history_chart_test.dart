@@ -44,7 +44,9 @@ Widget _app(PriceHistorySource h, {bool supported = true}) => ProviderScope(
         debugShowCheckedModeBanner: false,
         home: Directionality(
           textDirection: TextDirection.rtl,
-          child: Scaffold(body: Padding(padding: const EdgeInsets.all(16), child: HistoryChart(code: 'GOLD_21', supported: supported))),
+          child: Scaffold(
+              body: SingleChildScrollView(
+                  child: Padding(padding: const EdgeInsets.all(16), child: HistoryChart(code: 'GOLD_21', supported: supported)))),
         ),
       ),
     );
@@ -101,6 +103,18 @@ void main() {
     expect(find.text('3,100 ج للجرام'), findsWidgets); // أعلى سعر على المحور وفي القائمة
     expect(find.text('2026/11/04'), findsNothing); // يوم لم يُسجَّل لا يظهر
     await expectLater(find.byType(HistoryChart), matchesGoldenFile('goldens/history_chart_gap.png'));
+  });
+
+  testWidgets('range chips wrap without overflow at 320dp large font', (tester) async {
+    tester.view.physicalSize = const Size(640, 1000);
+    tester.view.devicePixelRatio = 2.0;
+    tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+    addTearDown(() { tester.view.reset(); tester.platformDispatcher.clearTextScaleFactorTestValue(); });
+    final all = [for (final (d, v) in [(1, '3000'), (7, '3090')]) _p(d, v)];
+    await tester.pumpWidget(_app(_H(all)));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/history_chips_x2.png'));
   });
 
   testWidgets('empty and single-point states are honest, no chart painted', (tester) async {
