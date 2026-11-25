@@ -208,5 +208,53 @@ void main() {
       expect(find.byIcon(Icons.remove), findsWidgets);
       await expectLater(find.byType(CompareScreen), matchesGoldenFile('goldens/compare_neutral_en_realhost.png'));
     });
+
+    // نفس المضيف الإنجليزي الحقيقي لكن بعرض ضيق (320 منطقي) وبمقياس نص 2x: تركيب الحالة المحايدة فعليًّا، لا افتراضًا.
+    Future<void> pumpRealHost(WidgetTester t, Size physical, {double textScale = 1.0}) async {
+      UiLang.english = true;
+      addTearDown(() => UiLang.english = false);
+      t.view.physicalSize = physical;
+      t.view.devicePixelRatio = 2.0;
+      addTearDown(t.view.reset);
+      if (textScale != 1.0) {
+        t.platformDispatcher.textScaleFactorTestValue = textScale;
+        addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      }
+      await t.pumpWidget(ProviderScope(
+        overrides: [
+          compareUnlockProvider.overrideWith((ref) => true),
+          priceHistoryProvider.overrideWithValue(_Hist('3000', '2999.6')),
+        ],
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: MizanTheme.dark(),
+          locale: const Locale('en'),
+          localizationsDelegates: [AppStrings.delegate, ...GlobalMaterialLocalizations.delegates],
+          supportedLocales: AppStrings.supportedLocales,
+          home: const CompareScreen(),
+        ),
+      ));
+      await t.pumpAndSettle();
+      final state = t.state(find.byType(CompareScreen)) as dynamic;
+      state.debugSetDates(DateTime.utc(2026, 11, 1), DateTime.utc(2026, 11, 20));
+      await t.pump();
+      await t.tap(find.text('Compare'));
+      await t.pumpAndSettle();
+      expect(find.byIcon(Icons.remove), findsWidgets);
+    }
+
+    testWidgets('EN real host, narrow 320 logical: neutral state composition', (t) async {
+      await pumpRealHost(t, const Size(640, 1688));
+      await expectLater(find.byType(CompareScreen), matchesGoldenFile('goldens/compare_neutral_en_realhost_narrow.png'));
+    });
+
+    testWidgets('EN real host, 2x text scale: neutral state composition', (t) async {
+      await pumpRealHost(t, const Size(780, 1688), textScale: 2.0);
+      await expectLater(find.byType(CompareScreen), matchesGoldenFile('goldens/compare_neutral_en_realhost_2x.png'));
+      // صف النتيجة تحت الطية عند 2x: سحب حقيقي لإظهاره ثم التقاطه (التمرير يثبت الوصول، لا ensureVisible).
+      await t.drag(find.byType(Scrollable).first, const Offset(0, -500));
+      await t.pumpAndSettle();
+      await expectLater(find.byType(CompareScreen), matchesGoldenFile('goldens/compare_neutral_en_realhost_2x_scrolled.png'));
+    });
   });
 }
