@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/format/numfmt.dart';
 import '../../data/alerts_providers.dart';
+import '../../data/price_history.dart';
 import '../../data/pricing_service.dart';
 import '../../data/settings.dart';
 import '../../pricing/models.dart';
@@ -78,15 +79,16 @@ class HomeScreen extends ConsumerWidget {
   }
 }
 
-class _HeroCard extends StatelessWidget {
+class _HeroCard extends ConsumerWidget {
   const _HeroCard({required this.quote, required this.format});
 
   final AssetQuote quote;
   final MizanFormat format;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final p = context.palette;
+    final series = ref.watch(heroHistoryProvider).asData?.value ?? const <DatedPrice>[];
     // سطح مطفي صلب بحد هادئ (مرجع «Ember»): الذهبي للرقم فقط، بلا تدرج ولا حد ذهبي.
     return Container(
       decoration: BoxDecoration(
@@ -130,7 +132,16 @@ class _HeroCard extends StatelessWidget {
                 style: TextStyle(color: p.muted, fontSize: MizanType.s12),
               ),
             ],
-            // لا رسم بياني هنا: لا يوجد مصدر تاريخ سعر حقيقي بعد، فلا نعرض أرقامًا مختلقة.
+            // خط بسيط من لقطات الجهاز الموثوقة نفسها (تبدأ من أول تشغيل). أقل من يومين = لا رسم، بلا تركيب أرقام.
+            if (series.length >= 2) ...[
+              const SizedBox(height: MizanSpacing.x3),
+              HeroSparkline(points: [for (final d in series) d.priceEgpPerGram.toDouble()]),
+              const SizedBox(height: MizanSpacing.x1),
+              Text(
+                tr('من أول تشغيل على جهازك · ${series.length} أيام', 'Since first launch on this device · ${series.length} days'),
+                style: TextStyle(color: p.faint, fontSize: MizanType.s12),
+              ),
+            ],
             const SizedBox(height: MizanSpacing.x2),
             StampBadge(
               stamp: quote.stamp,
@@ -359,4 +370,57 @@ Future<void> _refreshBoard(WidgetRef ref) async {
   } catch (_) {
     // الخطأ يظهر في حالة الشاشة نفسها.
   }
+}
+
+
+/// لقطات سعر جرام عيار 21 المسجلة على الجهاز (من الأقدم للأحدث). فارغة قبل التراكم أو عند الخطأ.
+final heroHistoryProvider = FutureProvider<List<DatedPrice>>((ref) => ref.watch(priceHistoryProvider).series('GOLD_21'));
+
+/// خط ذهبي رفيع بلا محاور ولا أرقام؛ دلالة نصية بالأيام والاتجاه. LTR دائمًا (الزمن يمينًا).
+class HeroSparkline extends StatelessWidget {
+  const HeroSparkline({super.key, required this.points});
+  final List<double> points;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final up = points.last >= points.first;
+    return Semantics(
+      label: tr('رسم سعر عيار 21 من لقطات الجهاز، ${points.length} أيام، ${up ? 'اتجاه صاعد' : 'اتجاه هابط'}',
+          '21K price from device snapshots, ${points.length} days, ${up ? 'trending up' : 'trending down'}'),
+      child: ExcludeSemantics(
+        child: SizedBox(
+          height: 44,
+          width: double.infinity,
+          child: Directionality(
+            textDirection: TextDirection.ltr,
+            child: CustomPaint(painter: _SparkPainter(points, p.gold, p.hairline)),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SparkPainter extends CustomPainter {
+  _SparkPainter(this.pts, this.line, this.base);
+  final List<double> pts;
+  final Color line, base;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawLine(Offset(0, size.height - 0.5), Offset(size.width, size.height - 0.5), Paint()..color = base..strokeWidth = 1);
+    var lo = pts.reduce((a, b) => a < b ? a : b), hi = pts.reduce((a, b) => a > b ? a : b);
+    if (hi - lo < 1e-9) { lo -= 1; hi += 1; }
+    final path = Path();
+    for (var i = 0; i < pts.length; i++) {
+      final x = size.width * i / (pts.length - 1);
+      final y = (size.height - 4) * (1 - (pts[i] - lo) / (hi - lo)) + 2;
+      i == 0 ? path.moveTo(x, y) : path.lineTo(x, y);
+    }
+    canvas.drawPath(path, Paint()..color = line..style = PaintingStyle.stroke..strokeWidth = 1.6..strokeJoin = StrokeJoin.round..strokeCap = StrokeCap.round);
+  }
+
+  @override
+  bool shouldRepaint(_SparkPainter o) => o.pts != pts || o.line != line || o.base != base;
 }
