@@ -17,11 +17,11 @@ import 'support/flutter_paths.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _Hist implements PriceHistorySource {
-  _Hist(this.n);
-  final int n;
+  _Hist(this.offsets);
+  List<int> offsets; // أيام من 20 نوفمبر
   @override
   Future<List<DatedPrice>> series(String assetCode) async => [
-        for (var i = 0; i < n; i++)
+        for (final i in offsets)
           DatedPrice(
             date: DateTime(2026, 11, 20 + i),
             priceEgpPerGram: Decimal.parse('${3600 + (i * 37) % 90 - i * 3}'),
@@ -35,10 +35,20 @@ class _Hist implements PriceHistorySource {
   Future<(DateTime, DateTime)?> trustedRange(String assetCode) async => null;
 }
 
-Widget _app(int n, Locale loc) => ProviderScope(
+class _Spot implements SpotProvider {
+  _Spot(this.stamp);
+  final SourceStamp stamp;
+  @override
+  Future<SpotBundle> fetch() async {
+    final m = await MockProvider().fetch();
+    return SpotBundle(xauUsd: m.xauUsd, xagUsd: m.xagUsd, usdEgp: m.usdEgp, fxToEgp: m.fxToEgp, capturedAt: m.capturedAt, stamp: stamp, fxAsOf: m.capturedAt);
+  }
+}
+
+Widget _app(_Hist h, Locale loc, {SourceStamp stamp = SourceStamp.global}) => ProviderScope(
       overrides: [
-        spotProviderProvider.overrideWithValue(MockProvider()),
-        priceHistoryProvider.overrideWithValue(_Hist(n)),
+        spotProviderProvider.overrideWithValue(_Spot(stamp)),
+        priceHistoryProvider.overrideWithValue(h),
       ],
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
@@ -68,28 +78,58 @@ void main() {
     await _fonts();
   });
   tearDown(() => UiLang.english = false);
-  for (final n in [0, 1]) {
-    testWidgets('$n لقطة: لا رسم ولا نص تاريخ مختلق', (t) async {
-      await t.pumpWidget(_app(n, const Locale('ar')));
-      await t.pump(const Duration(milliseconds: 500));
-      await t.pump(const Duration(milliseconds: 500));
+  Future<void> settle(WidgetTester t) async {
+    await t.pump(const Duration(milliseconds: 500));
+    await t.pump(const Duration(milliseconds: 500));
+  }
+
+  for (final o in [<int>[], [0]]) {
+    testWidgets('${o.length} لقطة: لا رسم ولا نص تاريخ مختلق', (t) async {
+      await t.pumpWidget(_app(_Hist(o), const Locale('ar')));
+      await settle(t);
       expect(find.byType(HeroSparkline), findsNothing);
-      expect(find.textContaining('من أول تشغيل'), findsNothing);
+      expect(find.textContaining('الأيام المسجّلة'), findsNothing);
     });
   }
-  testWidgets('3 لقطات: رسم + نص صادق بعدد الأيام، AR', (t) async {
-    await t.pumpWidget(_app(3, const Locale('ar')));
-    await t.pump(const Duration(milliseconds: 500));
-    await t.pump(const Duration(milliseconds: 500));
+  testWidgets('3 أيام: رسم + عنوان بالمصدر وعدد الأيام المسجّلة، AR', (t) async {
+    await t.pumpWidget(_app(_Hist([0, 1, 2]), const Locale('ar')));
+    await settle(t);
     expect(find.byType(HeroSparkline), findsOneWidget);
-    expect(find.textContaining('من أول تشغيل على جهازك · 3 أيام'), findsOneWidget);
+    expect(find.text('سعر جرام عيار 21 العالمي · الأيام المسجّلة على جهازك: 3 أيام'), findsOneWidget);
   });
-  testWidgets('3 لقطات: EN', (t) async {
+  testWidgets('EN', (t) async {
     UiLang.english = true;
-    await t.pumpWidget(_app(3, const Locale('en')));
-    await t.pump(const Duration(milliseconds: 500));
-    await t.pump(const Duration(milliseconds: 500));
-    expect(find.textContaining('Since first launch on this device · 3 days'), findsOneWidget);
+    await t.pumpWidget(_app(_Hist([0, 1, 2]), const Locale('en')));
+    await settle(t);
+    expect(find.text('Global 21K per-gram price · 3 saved days on this device'), findsOneWidget);
+  });
+  testWidgets('فجوة: العدد = الأيام المسجّلة لا المدة (0،1،9 = 3 أيام) والرسم موجود', (t) async {
+    await t.pumpWidget(_app(_Hist([0, 1, 9]), const Locale('ar')));
+    await settle(t);
+    expect(find.text('سعر جرام عيار 21 العالمي · الأيام المسجّلة على جهازك: 3 أيام'), findsOneWidget);
+    expect(find.byType(HeroSparkline), findsOneWidget);
+  });
+  testWidgets('مصدر العنوان غير عالمي (تجريبي): لا رسم', (t) async {
+    await t.pumpWidget(_app(_Hist([0, 1, 2]), const Locale('ar'), stamp: SourceStamp.demo));
+    await settle(t);
+    expect(find.byType(HeroSparkline), findsNothing);
+  });
+  testWidgets('لقطة جديدة بعد فتح الشاشة: تظهر عند تقييم لوحة جديدة بلا إعادة تشغيل', (t) async {
+    final h = _Hist([0]);
+    await t.pumpWidget(_app(h, const Locale('ar')));
+    await settle(t);
+    expect(find.byType(HeroSparkline), findsNothing);
+    h.offsets = [0, 1];
+    final c = ProviderScope.containerOf(t.element(find.byType(HomeScreen)));
+    c.invalidate(priceBoardProvider);
+    await settle(t);
+    expect(find.byType(HeroSparkline), findsOneWidget);
+    expect(find.text('سعر جرام عيار 21 العالمي · الأيام المسجّلة على جهازك: يومان'), findsOneWidget);
+  });
+  test('قواعد العدد العربي', () {
+    UiLang.english = false;
+    expect([for (final n in [1, 2, 3, 10, 11, 25]) heroHistoryCaption(n).split('·')[1].trim()],
+        ['الأيام المسجّلة على جهازك: يوم واحد', 'الأيام المسجّلة على جهازك: يومان', 'الأيام المسجّلة على جهازك: 3 أيام', 'الأيام المسجّلة على جهازك: 10 أيام', 'الأيام المسجّلة على جهازك: 11 يومًا', 'الأيام المسجّلة على جهازك: 25 يومًا']);
   });
   for (final en in [false, true]) {
     testWidgets('لقطة بصرية للبطل مع رسم ${en ? 'EN' : 'AR'}', (t) async {
@@ -97,7 +137,7 @@ void main() {
       t.view.physicalSize = const Size(780, 1200);
       t.view.devicePixelRatio = 2.0;
       addTearDown(t.view.reset);
-      await t.pumpWidget(_app(6, Locale(en ? 'en' : 'ar')));
+      await t.pumpWidget(_app(_Hist([0, 1, 2, 3, 6, 7, 8]), Locale(en ? 'en' : 'ar')));
       await t.pump(const Duration(milliseconds: 500));
       await t.pump(const Duration(milliseconds: 500));
       await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/hero_sparkline_${en ? 'en' : 'ar'}.png'));

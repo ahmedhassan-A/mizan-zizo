@@ -133,12 +133,13 @@ class _HeroCard extends ConsumerWidget {
               ),
             ],
             // خط بسيط من لقطات الجهاز الموثوقة نفسها (تبدأ من أول تشغيل). أقل من يومين = لا رسم، بلا تركيب أرقام.
-            if (series.length >= 2) ...[
+            // السلسلة هي سعر الجرام العالمي المسجّل فقط: لا تُعرض مع عنوان بمصدر آخر (محلي/تجريبي).
+            if (quote.stamp == SourceStamp.global && series.length >= 2) ...[
               const SizedBox(height: MizanSpacing.x3),
-              HeroSparkline(points: [for (final d in series) d.priceEgpPerGram.toDouble()]),
+              HeroSparkline(days: [for (final d in series) (d.date, d.priceEgpPerGram.toDouble())]),
               const SizedBox(height: MizanSpacing.x1),
               Text(
-                tr('من أول تشغيل على جهازك · ${series.length} أيام', 'Since first launch on this device · ${series.length} days'),
+                heroHistoryCaption(series.length),
                 style: TextStyle(color: p.faint, fontSize: MizanType.s12),
               ),
             ],
@@ -374,27 +375,40 @@ Future<void> _refreshBoard(WidgetRef ref) async {
 
 
 /// لقطات سعر جرام عيار 21 المسجلة على الجهاز (من الأقدم للأحدث). فارغة قبل التراكم أو عند الخطأ.
-final heroHistoryProvider = FutureProvider<List<DatedPrice>>((ref) => ref.watch(priceHistoryProvider).series('GOLD_21'));
+final heroHistoryProvider = FutureProvider<List<DatedPrice>>((ref) {
+  // يُعاد التقييم مع كل لوحة جديدة: التسجيل يحدث داخل اشتقاق اللوحة، فتظهر اللقطة الجديدة بلا إعادة تشغيل.
+  ref.watch(priceBoardProvider);
+  return ref.watch(priceHistoryProvider).series('GOLD_21');
+});
 
-/// خط ذهبي رفيع بلا محاور ولا أرقام؛ دلالة نصية بالأيام والاتجاه. LTR دائمًا (الزمن يمينًا).
+String _arDays(int n) => n == 1 ? 'يوم واحد' : n == 2 ? 'يومان' : n <= 10 ? '$n أيام' : '$n يومًا';
+
+/// عدد الأيام المسجّلة فعلًا (لا المدة المنقضية): الفجوات تظهر كانقطاع في الخط.
+String heroHistoryCaption(int savedDays) => tr(
+      'سعر جرام عيار 21 العالمي · الأيام المسجّلة على جهازك: ${_arDays(savedDays)}',
+      'Global 21K per-gram price · $savedDays saved ${savedDays == 1 ? 'day' : 'days'} on this device',
+    );
+
+/// خط ذهبي رفيع بلا محاور ولا أرقام. المحور الأفقي بالتاريخ الفعلي (لا بالترتيب)، وأي فجوة يوم
+/// أو أكثر تقطع الخط ولا تُوصَل (كقاعدة «HistoryChart»)؛ النقطة المعزولة تُرسم نقطة. LTR دائمًا.
 class HeroSparkline extends StatelessWidget {
-  const HeroSparkline({super.key, required this.points});
-  final List<double> points;
+  const HeroSparkline({super.key, required this.days});
+  final List<(DateTime, double)> days;
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final up = points.last >= points.first;
+    final up = days.last.$2 >= days.first.$2;
     return Semantics(
-      label: tr('رسم سعر عيار 21 من لقطات الجهاز، ${points.length} أيام، ${up ? 'اتجاه صاعد' : 'اتجاه هابط'}',
-          '21K price from device snapshots, ${points.length} days, ${up ? 'trending up' : 'trending down'}'),
+      label: tr('رسم سعر جرام عيار 21 العالمي من الأيام المسجّلة على الجهاز، ${_arDays(days.length)}، ${up ? 'اتجاه صاعد' : 'اتجاه هابط'}',
+          'Global 21K per-gram price from days saved on this device, ${days.length} saved ${days.length == 1 ? 'day' : 'days'}, ${up ? 'trending up' : 'trending down'}'),
       child: ExcludeSemantics(
         child: SizedBox(
           height: 44,
           width: double.infinity,
           child: Directionality(
             textDirection: TextDirection.ltr,
-            child: CustomPaint(painter: _SparkPainter(points, p.gold, p.hairline)),
+            child: CustomPaint(painter: _SparkPainter(days, p.gold, p.hairline)),
           ),
         ),
       ),
@@ -403,24 +417,45 @@ class HeroSparkline extends StatelessWidget {
 }
 
 class _SparkPainter extends CustomPainter {
-  _SparkPainter(this.pts, this.line, this.base);
-  final List<double> pts;
+  _SparkPainter(this.days, this.line, this.base);
+  final List<(DateTime, double)> days;
   final Color line, base;
+
+  static int _dayNum(DateTime d) => DateTime.utc(d.year, d.month, d.day).millisecondsSinceEpoch ~/ 86400000;
 
   @override
   void paint(Canvas canvas, Size size) {
     canvas.drawLine(Offset(0, size.height - 0.5), Offset(size.width, size.height - 0.5), Paint()..color = base..strokeWidth = 1);
-    var lo = pts.reduce((a, b) => a < b ? a : b), hi = pts.reduce((a, b) => a > b ? a : b);
+    final vals = [for (final d in days) d.$2];
+    var lo = vals.reduce((a, b) => a < b ? a : b), hi = vals.reduce((a, b) => a > b ? a : b);
     if (hi - lo < 1e-9) { lo -= 1; hi += 1; }
-    final path = Path();
-    for (var i = 0; i < pts.length; i++) {
-      final x = size.width * i / (pts.length - 1);
-      final y = (size.height - 4) * (1 - (pts[i] - lo) / (hi - lo)) + 2;
-      i == 0 ? path.moveTo(x, y) : path.lineTo(x, y);
+    final d0 = _dayNum(days.first.$1);
+    final span = (_dayNum(days.last.$1) - d0).clamp(1, 1 << 30);
+    Offset at(int i) => Offset(
+          size.width * (_dayNum(days[i].$1) - d0) / span,
+          (size.height - 4) * (1 - (days[i].$2 - lo) / (hi - lo)) + 2,
+        );
+    final stroke = Paint()..color = line..style = PaintingStyle.stroke..strokeWidth = 1.6..strokeJoin = StrokeJoin.round..strokeCap = StrokeCap.round;
+    final dot = Paint()..color = line;
+    var i = 0;
+    while (i < days.length) {
+      var j = i;
+      while (j + 1 < days.length && _dayNum(days[j + 1].$1) - _dayNum(days[j].$1) == 1) {
+        j++;
+      }
+      if (j == i) {
+        canvas.drawCircle(at(i), 2, dot);
+      } else {
+        final path = Path()..moveTo(at(i).dx, at(i).dy);
+        for (var k = i + 1; k <= j; k++) {
+          path.lineTo(at(k).dx, at(k).dy);
+        }
+        canvas.drawPath(path, stroke);
+      }
+      i = j + 1;
     }
-    canvas.drawPath(path, Paint()..color = line..style = PaintingStyle.stroke..strokeWidth = 1.6..strokeJoin = StrokeJoin.round..strokeCap = StrokeCap.round);
   }
 
   @override
-  bool shouldRepaint(_SparkPainter o) => o.pts != pts || o.line != line || o.base != base;
+  bool shouldRepaint(_SparkPainter o) => o.days != days || o.line != line || o.base != base;
 }
