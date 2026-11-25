@@ -142,10 +142,12 @@ void main() {
   testWidgets('enum codes in the conflict preview render as Arabic labels (kind/direction/basis)', (t) async {
     final db = await seededWithAlertConflict(t);
     await pumpTall(t, db);
-    for (final w in ['حد السعر', 'نسبة التغير', 'يوصل فوق', 'ينزل تحت', 'لو هتشتري', 'لو هتبيع كسر']) {
+    // Positives pinned to the value position of the rendered rows (نسختك:/السيرفر: prefixes).
+    for (final w in ['نسختك: حد السعر', 'السيرفر: نسبة التغير', 'نسختك: يوصل فوق', 'السيرفر: ينزل تحت', 'نسختك: لو هتشتري', 'السيرفر: لو هتبيع كسر']) {
       expect(find.textContaining(w), findsWidgets, reason: 'Arabic label missing: $w');
     }
-    for (final raw in ['threshold', 'changePct', "'above'", "'buy'"]) {
+    // Exact raw-code negatives in the same value positions (no vacuous quote-wrapped patterns).
+    for (final raw in ['نسختك: threshold', 'السيرفر: changePct', 'نسختك: above', 'السيرفر: below', 'نسختك: buy', 'السيرفر: sell', 'نسختك: raw']) {
       expect(find.textContaining(raw), findsNothing, reason: 'raw enum code leaked: $raw');
     }
     db.close();
@@ -156,8 +158,13 @@ void main() {
     addTearDown(() => UiLang.english = false);
     final db = await seededWithAlertConflict(t);
     await pumpTall(t, db);
-    for (final w in ['Price limit', 'Change %', 'Goes above', 'Drops below', 'If you buy', 'If you sell as scrap']) {
+    // Positives pinned to the value position of the rendered rows (Your version:/Server: prefixes).
+    for (final w in ['Your version: Price limit', 'Server: Change %', 'Your version: Goes above', 'Server: Drops below', 'Your version: If you buy', 'Server: If you sell as scrap']) {
       expect(find.textContaining(w), findsWidgets, reason: 'English label missing: $w');
+    }
+    // Exact raw-code negatives in the same value positions (English test previously had none).
+    for (final raw in ['Your version: threshold', 'Server: changePct', 'Your version: above', 'Server: below', 'Your version: buy', 'Server: sell', 'Your version: raw']) {
+      expect(find.textContaining(raw), findsNothing, reason: 'raw enum code leaked: $raw');
     }
     expect(find.textContaining('يوصل فوق'), findsNothing);
     db.close();
