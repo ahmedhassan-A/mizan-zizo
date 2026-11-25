@@ -448,13 +448,31 @@ void main() {
       expect(tester.takeException(), isNull, reason: 'bottom frame must not overflow at 2x/320px');
       await expectLater(find.byType(MaterialApp),
           matchesGoldenFile('goldens/proof_zakat_screen_${en ? "en" : "ar"}_2x_320_bottom.png'));
+      final fields = find.byType(TextField);
+      // Reviewer 147: the cash label must never overlap its own field or the preceding
+      // field/divider, unfocused AND focused. On the old floating-label layout the focused
+      // label floated up into the purity-800 field; these rect assertions fail there.
+      void assertCashLabelRects(String state) {
+        final cashLabel =
+            find.text(en ? 'Cash in Egyptian pounds' : 'النقد بالجنيه المصري');
+        expect(cashLabel, findsOneWidget, reason: '$state: label must be on screen');
+        final labelRect = tester.getRect(cashLabel);
+        final cashRect = tester.getRect(fields.last);
+        final prevRect = tester.getRect(fields.at(fields.evaluate().length - 2));
+        expect(labelRect.bottom, lessThanOrEqualTo(cashRect.top + 1),
+            reason: '$state: label must sit above its own field, not inside/overlapping it');
+        expect(labelRect.top, greaterThanOrEqualTo(prevRect.bottom - 1),
+            reason: '$state: label must not overlap the preceding field or its divider');
+      }
+
+      assertCashLabelRects('unfocused');
       // Reviewer 146: the wrapped label must not crowd out the input - focus the cash field
       // and really enter values at 320px/2x, then capture the focused state.
-      final fields = find.byType(TextField);
       await tester.enterText(fields.first, '100'); // karat 24 weight
       await tester.enterText(fields.last, '50000'); // cash
       await tester.tap(fields.last);
       await tester.pump(const Duration(milliseconds: 300));
+      assertCashLabelRects('focused');
       expect(tester.widget<TextField>(fields.first).controller!.text, '100');
       expect(tester.widget<TextField>(fields.last).controller!.text, '50000');
       expect(tester.takeException(), isNull,
