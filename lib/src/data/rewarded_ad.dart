@@ -5,7 +5,14 @@ import 'pricing_service.dart';
 
 /// نتيجة محاولة عرض إعلان المكافأة، كما يبلّغها مصدر الإعلان.
 /// المكافأة لا تُمنح إلا في [earned] (ردّ «اكتسب المستخدم المكافأة» من المنصة نفسها).
-enum RewardedAdOutcome { earned, dismissed, unavailable, failed }
+/// [accountChanged] ينتجه الطالب نفسه، لا المصدر: الحساب تغيّر أثناء الإعلان فلا منح.
+enum RewardedAdOutcome {
+  earned,
+  dismissed,
+  unavailable,
+  failed,
+  accountChanged,
+}
 
 /// حدّ الاتصال بمنصة الإعلانات. لا يوجد SDK مربوط بعد: التنفيذ الافتراضي
 /// [UnavailableRewardedAdGateway] يقول «غير متاح» بصدق. ربط AdMob الحقيقي يأتي
@@ -25,11 +32,19 @@ final rewardedAdGatewayProvider = Provider<RewardedAdGateway>(
   (ref) => const UnavailableRewardedAdGateway(),
 );
 
+/// أقصى مدة ننتظرها ردّ المصدر قبل اعتبار المحاولة فاشلة. ردّ متأخر بعدها يُهمَل
+/// ولا يمنح شيئًا. (مصدر حقيقي لازم يغلق إعلانه هو الآخر عند انتهاء المهلة.)
+final rewardedAdTimeoutProvider = Provider<Duration>(
+  (ref) => const Duration(seconds: 60),
+);
+
 /// يطلب مكافأة «قارن» 12 ساعة: اختياري، وبعد ردّ اكتساب حقيقي فقط.
 /// - لا يعرض إعلانًا لو الأداة مفتوحة أصلًا (لا تمديد ولا إعلان بلا مقابل).
 /// - طلب واحد في الوقت نفسه (نقرة مزدوجة لا تعرض إعلانين ولا تمنح مرتين).
-/// - أي استثناء من المصدر = failed بلا منح.
-/// - المنح محلي في الذاكرة فقط (يُفقد بإعادة التشغيل): ليس استحقاقًا خادميًّا.
+/// - أي استثناء من المصدر أو انتهاء المهلة = failed بلا منح؛ والردّ المتأخر مُهمَل.
+/// - يُسجَّل نطاق الحساب قبل الإعلان؛ لو تغيّر عند الردّ (دخول/خروج/تبديل) لا يُمنح
+///   أحد: النتيجة accountChanged.
+/// - المنح محلي ومحفوظ بنطاقه (انظر CompareUnlockEndsAt): ليس استحقاقًا خادميًّا.
 class RewardedCompareRequester {
   RewardedCompareRequester(this._ref);
   final Ref _ref;
@@ -40,16 +55,20 @@ class RewardedCompareRequester {
     if (_ref.read(compareUnlockProvider)) return null;
     _busy = true;
     try {
+      final scope = _ref.read(compareUnlockEndsAtProvider.notifier).scope;
       RewardedAdOutcome outcome;
       try {
-        outcome = await _ref.read(rewardedAdGatewayProvider).showRewarded();
+        outcome = await _ref
+            .read(rewardedAdGatewayProvider)
+            .showRewarded()
+            .timeout(_ref.read(rewardedAdTimeoutProvider));
       } catch (_) {
         outcome = RewardedAdOutcome.failed;
       }
       if (outcome == RewardedAdOutcome.earned) {
-        _ref
-            .read(compareUnlockEndsAtProvider.notifier)
-            .grantUntil(mizanNow().add(kCompareUnlockWindow));
+        final notifier = _ref.read(compareUnlockEndsAtProvider.notifier);
+        if (notifier.scope != scope) return RewardedAdOutcome.accountChanged;
+        notifier.grantUntil(mizanNow().add(kCompareUnlockWindow));
         _ref.read(freshnessClockProvider.notifier).touch();
       }
       return outcome;

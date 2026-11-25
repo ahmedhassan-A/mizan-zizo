@@ -124,6 +124,10 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
           tr('الإعلان اتقفل قبل ما يخلص', 'The ad was closed early'),
           tr('الأداة ما اتفتحتش لأن الإعلان ما خلصش. تقدر تجرب تاني.', 'The tool did not open because the ad did not finish. You can try again.'),
         ),
+      RewardedAdOutcome.accountChanged => (
+          tr('الحساب اتغير أثناء الإعلان', 'The account changed during the ad'),
+          tr('الأداة ما اتفتحتش لأن الحساب اتغير وقت الإعلان. جرّب تاني من الحساب اللي عايز تستخدمه.', 'The tool did not open because the account changed while the ad was showing. Try again from the account you want to use.'),
+        ),
       RewardedAdOutcome.failed => (
           tr('مقدرناش نعرض الإعلان', 'We could not show the ad'),
           tr('حصلت مشكلة في تحميل الإعلان، والأداة ما اتفتحتش. جرّب بعد شوية.', 'Something went wrong loading the ad, and the tool did not open. Try again in a bit.'),

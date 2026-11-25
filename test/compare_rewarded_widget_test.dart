@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mizan/src/core/clock.dart';
+import 'package:mizan/src/core/ui_lang.dart';
 import 'package:mizan/src/data/price_history.dart';
 import 'package:mizan/src/data/rewarded_ad.dart';
 import 'package:mizan/src/features/compare/compare_screen.dart';
@@ -48,24 +49,55 @@ void main() {
   });
   tearDown(() => mizanClock = DateTime.now);
 
-  for (final o in [RewardedAdOutcome.dismissed, RewardedAdOutcome.failed]) {
-    testWidgets(
-      '$o: dialog says so, tool stays locked, no "not connected" text',
-      (tester) async {
-        tester.view.physicalSize = const Size(780, 1688);
-        tester.view.devicePixelRatio = 2.0;
-        addTearDown(tester.view.reset);
-        await tester.pumpWidget(wrap(o));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('افتحها بمشاهدة إعلان'));
-        await tester.pumpAndSettle();
-        expect(find.textContaining('الإعلانات لسه مش مربوطة'), findsNothing);
-        await tester.tap(find.text('تمام'));
-        await tester.pumpAndSettle();
-        expect(find.text('قارن'), findsNothing);
-        expect(find.text('افتحها بمشاهدة إعلان'), findsOneWidget);
-      },
-    );
+  const titles = {
+    RewardedAdOutcome.dismissed: (
+      'الإعلان اتقفل قبل ما يخلص',
+      'The ad was closed early',
+    ),
+    RewardedAdOutcome.failed: (
+      'مقدرناش نعرض الإعلان',
+      'We could not show the ad',
+    ),
+    RewardedAdOutcome.unavailable: (
+      'الإعلانات لسه مش مربوطة',
+      'Ads are not connected yet',
+    ),
+    RewardedAdOutcome.accountChanged: (
+      'الحساب اتغير أثناء الإعلان',
+      'The account changed during the ad',
+    ),
+  };
+  for (final english in [false, true]) {
+    for (final e in titles.entries) {
+      final o = e.key;
+      testWidgets(
+        '${english ? "EN" : "AR"} $o: its own dialog, tool stays locked',
+        (tester) async {
+          UiLang.english = english;
+          addTearDown(() => UiLang.english = false);
+          tester.view.physicalSize = const Size(780, 1688);
+          tester.view.devicePixelRatio = 2.0;
+          addTearDown(tester.view.reset);
+          await tester.pumpWidget(wrap(o));
+          await tester.pumpAndSettle();
+          final open = english
+              ? 'Open it by watching an ad'
+              : 'افتحها بمشاهدة إعلان';
+          await tester.tap(find.text(open));
+          await tester.pumpAndSettle();
+          expect(find.text(english ? e.value.$2 : e.value.$1), findsOneWidget);
+          for (final other in titles.entries.where((x) => x.key != o)) {
+            expect(
+              find.text(english ? other.value.$2 : other.value.$1),
+              findsNothing,
+            );
+          }
+          await tester.tap(find.text(english ? 'OK' : 'تمام'));
+          await tester.pumpAndSettle();
+          expect(find.text(open), findsOneWidget);
+        },
+      );
+    }
   }
 
   testWidgets('earned: the tool opens', (tester) async {
