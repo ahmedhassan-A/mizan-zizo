@@ -93,7 +93,7 @@ void main() {
     test('بلا موافقة: لا تحميل', () async {
       final inner = _Inner();
       final g = ConsentGatedRewardedGateway(inner: inner, gate: _Gate(ensure: () async => false, now: false), configured: () => true);
-      expect(await g.ensureConsent(), isFalse);
+      expect(await g.ensureConsent(), AdPermission.consentMissing);
       expect(await g.prepare(), isNull);
     });
 
@@ -112,7 +112,7 @@ void main() {
     test('خطأ البوابة: فشل مغلق', () async {
       final inner = _Inner();
       final g = ConsentGatedRewardedGateway(inner: inner, gate: _Gate(throws: true), configured: () => true);
-      expect(await g.ensureConsent(), isFalse);
+      expect(await g.ensureConsent(), AdPermission.consentMissing);
       expect(inner.prepares, 0);
     });
 
@@ -120,7 +120,7 @@ void main() {
       final inner = _Inner();
       final gate = _Gate();
       final g = ConsentGatedRewardedGateway(inner: inner, gate: gate, configured: () => false);
-      expect(await g.ensureConsent(), isFalse);
+      expect(await g.ensureConsent(), AdPermission.notConfigured);
       expect(await g.prepare(), isNull);
       expect(gate.ensureCalls + gate.nowCalls, 0);
     });
@@ -210,8 +210,75 @@ void main() {
       await n.start();
       expect(c.read(adConsentProvider).privacyOptionsRequired, isTrue);
       await n.showPrivacyOptions();
-      expect(api.log, containsAllInOrder(['options', 'update']));
+      expect(api.log.sublist(api.log.indexOf('options')), ['options', 'can', 'status']);
       expect(c.read(adConsentProvider).privacyOptionsRequired, isFalse);
+    });
+
+    test('بعد الخيارات: إعادة قراءة الإذن والحالة فقط، بلا تحديث ولا نموذج جديد', () async {
+      final api = _FakeUmp()..required = true;
+      final c = boot(UmpAdConsentPlatform(api));
+      final n = c.read(adConsentProvider.notifier);
+      await n.start();
+      api.log.clear();
+      await n.showPrivacyOptions();
+      expect(api.log, ['options', 'can', 'status']);
+    });
+
+    test('فشل قراءة حالة الزر العابر لا يخفي زرًا لازمًا', () async {
+      final api = _FakeUmp()..required = true;
+      final c = boot(UmpAdConsentPlatform(api));
+      final n = c.read(adConsentProvider.notifier);
+      await n.start();
+      expect(c.read(adConsentProvider).privacyOptionsRequired, isTrue);
+      api.statusThrows = true;
+      await n.refresh();
+      expect(c.read(adConsentProvider).privacyOptionsRequired, isTrue, reason: 'تحتفظ بالسابق');
+    });
+
+    test('فشل التحديث الكامل (استثناء) لا يخفي الزر أيضًا', () async {
+      final api = _FakeUmp()..required = true;
+      var fail = false;
+      final c = boot(_Flaky(UmpAdConsentPlatform(api), () => fail));
+      final n = c.read(adConsentProvider.notifier);
+      await n.start();
+      fail = true;
+      await n.refresh();
+      expect(c.read(adConsentProvider).privacyOptionsRequired, isTrue);
+      expect(c.read(adConsentProvider).canRequestAds, isFalse);
+    });
+
+    test('العمليات متسلسلة: لا تداخل بين تحديثين ولا بين نموذج وخيارات', () async {
+      final p = _Slow();
+      final c = boot(p);
+      final n = c.read(adConsentProvider.notifier);
+      final a = n.start();
+      final b = n.refresh();
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      expect(p.maxConcurrent, 1);
+      p.release();
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      p.release();
+      await Future.wait([a, b]);
+      expect(p.maxConcurrent, 1);
+      expect(p.calls, 2);
+    });
+
+    test('ردّ native مفقود: السقف يفرج السلسلة، والتحديث التالي يعمل، والردّ المتأخر يُهمَل', () async {
+      final p = _Hang();
+      final c = ProviderContainer(overrides: [
+        adConsentPlatformProvider.overrideWithValue(p),
+        adConsentOpCapProvider.overrideWithValue(const Duration(milliseconds: 80)),
+      ]);
+      addTearDown(c.dispose);
+      final n = c.read(adConsentProvider.notifier);
+      await n.start(); // الأول لا يرد أبدًا: ينتهي بالسقف
+      expect(c.read(adConsentProvider).canRequestAds, isFalse);
+      p.hang = false;
+      await n.start(); // تحديث جديد بعد السقف
+      expect(c.read(adConsentProvider).canRequestAds, isTrue);
+      p.lateHang.complete(const AdConsentState()); // ردّ متأخر من العملية العالقة
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(c.read(adConsentProvider).canRequestAds, isTrue, reason: 'الردّ المتأخر لا يكتب فوق الحالة');
     });
 
     test('showPrivacyOptions لا يعمل لو الخيارات غير مطلوبة', () async {
@@ -257,7 +324,44 @@ void main() {
       expect(done, RewardedAdOutcome.earned);
     });
 
-    test('رفض الموافقة: unavailable بلا تحميل ولا فتح', () async {
+    test('مرحلة موافقة لا ترد أبدًا: يتحرر الزر بـfailed بعد السقف، ولا تحميل لاحقًا', () async {
+      final inner = _Inner();
+      final never = Completer<bool>();
+      final c = ProviderContainer(overrides: [
+        rewardedConsentWaitCapProvider.overrideWithValue(const Duration(milliseconds: 100)),
+        rewardedAdGatewayProvider.overrideWithValue(
+          ConsentGatedRewardedGateway(inner: inner, gate: _Gate(ensure: () => never.future), configured: () => true),
+        ),
+      ]);
+      addTearDown(c.dispose);
+      c.listen(compareUnlockEndsAtProvider, (_, _) {});
+      c.read(freshnessClockProvider.notifier).touch();
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      final r = c.read(rewardedCompareRequesterProvider);
+      expect(await r.request(), RewardedAdOutcome.failed);
+      never.complete(true); // ردّ متأخر جدًا: لا تحميل ولا منح
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      expect(inner.prepares, 0);
+      expect(c.read(compareUnlockProvider), isFalse);
+      // الزر حرّ: طلب جديد يعمل (الآن يرد البوابة فورًا).
+      expect(await r.request(), RewardedAdOutcome.earned);
+    });
+
+    test('بلا معرّف وحدة: unavailable (وليس consentRequired)', () async {
+      final inner = _Inner();
+      final c = ProviderContainer(overrides: [
+        rewardedAdGatewayProvider.overrideWithValue(
+          ConsentGatedRewardedGateway(inner: inner, gate: _Gate(), configured: () => false),
+        ),
+      ]);
+      addTearDown(c.dispose);
+      c.listen(compareUnlockEndsAtProvider, (_, _) {});
+      c.read(freshnessClockProvider.notifier).touch();
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      expect(await c.read(rewardedCompareRequesterProvider).request(), RewardedAdOutcome.unavailable);
+    });
+
+    test('رفض الموافقة: consentRequired بلا تحميل ولا فتح', () async {
       final inner = _Inner();
       final c = ProviderContainer(overrides: [
         rewardedAdGatewayProvider.overrideWithValue(
@@ -268,7 +372,7 @@ void main() {
       c.listen(compareUnlockEndsAtProvider, (_, _) {});
       c.read(freshnessClockProvider.notifier).touch();
       await Future<void>.delayed(const Duration(milliseconds: 60));
-      expect(await c.read(rewardedCompareRequesterProvider).request(), RewardedAdOutcome.unavailable);
+      expect(await c.read(rewardedCompareRequesterProvider).request(), RewardedAdOutcome.consentRequired);
       expect(inner.prepares, 0);
       expect(c.read(compareUnlockProvider), isFalse);
     });
@@ -288,7 +392,46 @@ class _Flaky implements AdConsentPlatform {
   }
 
   @override
+  Future<AdConsentState> reread() => inner.reread();
+  @override
   Future<void> showPrivacyOptions() => inner.showPrivacyOptions();
   @override
   Future<bool> canRequestNow() => inner.canRequestNow();
+}
+
+class _Slow implements AdConsentPlatform {
+  int calls = 0, running = 0, maxConcurrent = 0;
+  final _gates = <Completer<void>>[];
+  void release() => _gates.removeAt(0).complete();
+  @override
+  Future<AdConsentState> refresh() async {
+    calls++;
+    running++;
+    if (running > maxConcurrent) maxConcurrent = running;
+    final g = Completer<void>();
+    _gates.add(g);
+    await g.future;
+    running--;
+    return const AdConsentState(canRequestAds: true);
+  }
+
+  @override
+  Future<AdConsentState> reread() async => const AdConsentState(canRequestAds: true);
+  @override
+  Future<void> showPrivacyOptions() async {}
+  @override
+  Future<bool> canRequestNow() async => true;
+}
+
+class _Hang implements AdConsentPlatform {
+  bool hang = true;
+  final lateHang = Completer<AdConsentState>();
+  @override
+  Future<AdConsentState> refresh() => hang ? lateHang.future : Future.value(const AdConsentState(canRequestAds: true));
+  @override
+  Future<AdConsentState> reread() async => const AdConsentState(canRequestAds: true);
+  @override
+  Future<void> showPrivacyOptions() async {}
+  @override
+  Future<bool> canRequestNow() async => true;
 }

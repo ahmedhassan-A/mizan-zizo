@@ -61,8 +61,12 @@ void main() {
       'We could not show the ad',
     ),
     RewardedAdOutcome.unavailable: (
-      'الإعلانات لسه مش مربوطة',
-      'Ads are not connected yet',
+      'الإعلانات مش متاحة دلوقتي',
+      'Ads are not available right now',
+    ),
+    RewardedAdOutcome.consentRequired: (
+      'محتاجين موافقتك على الإعلانات',
+      'Ad consent is needed',
     ),
     RewardedAdOutcome.accountChanged: (
       'الحساب اتغير أثناء الإعلان',

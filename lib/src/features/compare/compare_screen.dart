@@ -132,9 +132,13 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
           tr('مقدرناش نعرض الإعلان', 'We could not show the ad'),
           tr('حصلت مشكلة في تحميل الإعلان، والأداة ما اتفتحتش. جرّب بعد شوية.', 'Something went wrong loading the ad, and the tool did not open. Try again in a bit.'),
         ),
+      RewardedAdOutcome.consentRequired => (
+          tr('محتاجين موافقتك على الإعلانات', 'Ad consent is needed'),
+          tr('الأداة بتفتح بمشاهدة إعلان، ومن غير موافقتك على الإعلانات ما نقدرش نعرضه فالأداة ما اتفتحتش. لو خيار «خيارات الخصوصية للإعلانات» ظاهر في المزيد > القانونية تقدر تغيّر اختيارك منه.', 'The tool opens by watching an ad, and without your consent for ads we cannot show one, so the tool did not open. If "Ad privacy options" is shown under More > Legal, you can change your choice there.'),
+        ),
       _ => (
-          tr('الإعلانات لسه مش مربوطة', 'Ads are not connected yet'),
-          tr('فتح الأداة بالإعلانات هيشتغل لما منصة الإعلانات تتربط فعلًا. مش هنعمل مشاهدة شكلية تفتح الأداة من غير إعلان حقيقي.', 'Opening the tool with ads will work once the ad platform is actually connected. We will not fake a view to open the tool without a real ad.'),
+          tr('الإعلانات مش متاحة دلوقتي', 'Ads are not available right now'),
+          tr('مفيش إعلان جاهز للعرض أو الإعلانات مش متفعّلة في النسخة دي، فالأداة ما اتفتحتش. مش هنعمل مشاهدة شكلية تفتح الأداة من غير إعلان حقيقي.', 'There is no ad ready to show, or ads are not enabled in this build, so the tool did not open. We will not fake a view to open the tool without a real ad.'),
         ),
     };
     await showDialog<void>(

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/clock.dart';
+import 'ad_consent.dart';
 import 'pricing_service.dart';
 
 /// نتيجة محاولة عرض إعلان المكافأة.
@@ -14,6 +15,9 @@ enum RewardedAdOutcome {
   unavailable,
   failed,
   accountChanged,
+
+  /// الموافقة على الإعلانات غير ممنوحة: لا تحميل ولا فتح.
+  consentRequired,
 }
 
 /// إعلان جاهز للعرض (تحميل انتهى). [show] تكتمل بنتيجة واحدة:
@@ -43,8 +47,12 @@ abstract class RewardedAdGateway {
 /// بوابة تحتاج مرحلة موافقة بشرية قبل التحميل (نموذج UMP قد يبقى مفتوحًا أي مدة). الطالب
 /// ينتظرها بلا مهلة تحميل، ثم يبدأ مهلة التحميل بعدها فقط. false = لا إعلان.
 abstract class ConsentAwareGateway {
-  Future<bool> ensureConsent();
+  Future<AdPermission> ensureConsent();
 }
+
+/// سقف انتظار مرحلة الموافقة كلها (قراءة النموذج مسموحة طويلًا): لو لم يصل ردّ نهائيًّا
+/// يتحرر الزر بنتيجة failed بدل أن يبقى مشغولًا للأبد. ليس مهلة تحميل إعلان.
+final rewardedConsentWaitCapProvider = Provider<Duration>((_) => const Duration(minutes: 12));
 
 class UnavailableRewardedAdGateway implements RewardedAdGateway {
   const UnavailableRewardedAdGateway();
@@ -120,8 +128,16 @@ class RewardedCompareRequester {
 
       try {
         final gateway = _ref.read(rewardedAdGatewayProvider);
-        if (gateway is ConsentAwareGateway && !await (gateway as ConsentAwareGateway).ensureConsent()) {
-          return RewardedAdOutcome.unavailable;
+        if (gateway is ConsentAwareGateway) {
+          final AdPermission perm;
+          try {
+            perm = await (gateway as ConsentAwareGateway).ensureConsent().timeout(_ref.read(rewardedConsentWaitCapProvider));
+          } on TimeoutException {
+            // لا ردّ من مرحلة الموافقة: نحرر الزر. أي ردّ متأخر لا يبدأ تحميلًا ولا يمنح شيئًا.
+            return RewardedAdOutcome.failed;
+          }
+          if (perm == AdPermission.notConfigured) return RewardedAdOutcome.unavailable;
+          if (perm == AdPermission.consentMissing) return RewardedAdOutcome.consentRequired;
         }
         final loading = gateway.prepare();
         PreparedRewardedAd? ad;

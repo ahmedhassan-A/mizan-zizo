@@ -129,7 +129,7 @@ void main() {
 
     await tester.tap(find.text('افتحها بمشاهدة إعلان'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('الإعلانات لسه مش مربوطة'), findsOneWidget);
+    expect(find.textContaining('الإعلانات مش متاحة دلوقتي'), findsOneWidget);
     // لا فتح وهمي: الأداة ما زالت مقفلة بعد إغلاق الحوار.
     await tester.tap(find.text('تمام'));
     await tester.pumpAndSettle();

@@ -7,15 +7,24 @@ import 'rewarded_ad.dart';
 
 /// حالة موافقة الإعلانات كما أبلغتها المنصة. الافتراضي مغلق: لا طلب إعلان ولا زر خيارات.
 class AdConsentState {
-  const AdConsentState({this.canRequestAds = false, this.privacyOptionsRequired = false});
+  const AdConsentState({this.canRequestAds = false, this.privacyOptionsRequired = false, this.privacyStatusKnown = true});
   final bool canRequestAds;
   final bool privacyOptionsRequired;
+
+  /// false = قراءة حالة زر الخصوصية فشلت: يحتفظ المتحكم بالقيمة السابقة بدل إخفاء زر لازم.
+  final bool privacyStatusKnown;
 }
+
+/// نتيجة مرحلة الموافقة قبل الطلب (تفرّق الأسباب كي تكون رسالة المستخدم صادقة).
+enum AdPermission { allowed, notConfigured, consentMissing }
 
 /// حدّ منصة الموافقة (UMP). [refresh] = دورة Google الرسمية كاملة (تحديث المعلومات،
 /// ثم النموذج لو لزم، ثم canRequestAds + حالة زر خيارات الخصوصية).
 abstract class AdConsentPlatform {
   Future<AdConsentState> refresh();
+
+  /// بعد نموذج الخيارات: إعادة قراءة canRequestAds وحالة الزر فقط (لا دورة تحديث ونموذج كاملة).
+  Future<AdConsentState> reread();
   Future<void> showPrivacyOptions();
 
   /// قراءة جديدة لـcanRequestAds (لا تُخزَّن): اختيار المستخدم قد يتغير بين الطلبات.
@@ -25,51 +34,77 @@ abstract class AdConsentPlatform {
 /// null = لا إعلانات في هذا البناء (لا معرّف وحدة): لا يلمس التطبيق UMP أصلًا.
 final adConsentPlatformProvider = Provider<AdConsentPlatform?>((_) => null);
 
+/// سقف أمان لعملية UMP واحدة لم يرجع ردّها (ردّ native مفقود): بعده تُفرَج السلسلة.
+/// طويل عمدًا (قراءة المستخدم للنموذج ليست فشلًا). الردّ المتأخر بعد السقف يُهمَل.
+final adConsentOpCapProvider = Provider<Duration>((_) => const Duration(minutes: 10));
+
 class AdConsentController extends Notifier<AdConsentState> {
   Future<void>? _launch;
   Future<void>? _inflight;
+  Future<void> _tail = Future.value();
 
   @override
   AdConsentState build() => const AdConsentState();
 
-  Future<bool> _run(AdConsentPlatform p) async {
-    try {
-      state = await p.refresh();
-      return true;
-    } catch (_) {
-      state = const AdConsentState();
+  /// عمليات UMP تُنفَّذ واحدة بعد الأخرى (لا تداخل بين تحديث ونموذج وخيارات). لكل عملية
+  /// سقف؛ عند السقف أو الخطأ تُرجَع ok=false وتتابع السلسلة.
+  Future<({bool ok, Object? value})> _serial(Future<Object?> Function() op) {
+    final cap = ref.read(adConsentOpCapProvider);
+    final c = Completer<({bool ok, Object? value})>();
+    _tail = _tail.then((_) async {
+      try {
+        c.complete((ok: true, value: await Future<Object?>.sync(op).timeout(cap)));
+      } catch (_) {
+        c.complete((ok: false, value: null));
+      }
+    });
+    return c.future;
+  }
+
+  AdConsentState _merge(AdConsentState next) => AdConsentState(
+        canRequestAds: next.canRequestAds,
+        privacyOptionsRequired: next.privacyStatusKnown ? next.privacyOptionsRequired : state.privacyOptionsRequired,
+      );
+
+  Future<bool> _run(AdConsentPlatform p, Future<AdConsentState> Function() read) async {
+    final r = await _serial(read);
+    final ok = r.ok ? r.value as AdConsentState : null;
+    if (ok == null) {
+      // فشل أو سقف: مغلق للإذن، لكن زر الخصوصية اللازم لا يختفي بسبب عطل عابر.
+      state = AdConsentState(canRequestAds: false, privacyOptionsRequired: state.privacyOptionsRequired);
       return false;
     }
+    state = _merge(ok);
+    return true;
   }
 
   /// تحديث الموافقة عند إقلاع التطبيق (الدليل الرسمي: في كل إقلاع). يُنفَّذ مرة، ويُعاد
-  /// المحاولة في الطلب التالي لو فشل.
+  /// في الطلب التالي لو فشل أو انتهى سقفه.
   Future<void> start() {
     final p = ref.read(adConsentPlatformProvider);
     if (p == null) return Future.value();
-    return _launch ??= _run(p).then((ok) {
+    return _launch ??= _run(p, p.refresh).then((ok) {
       if (!ok) _launch = null;
     });
   }
 
-  /// تحديث بعد تغيير المستخدم لخياراته؛ طلبات متزامنة تشارك نفس التنفيذ.
+  /// دورة كاملة (تحديث ثم نموذج لو لزم)؛ طلبات متزامنة تشارك نفس التنفيذ.
   Future<void> refresh() {
     final p = ref.read(adConsentPlatformProvider);
     if (p == null) return Future.value();
-    return _inflight ??= _run(p).then((_) {}).whenComplete(() => _inflight = null);
+    return _inflight ??= _run(p, p.refresh).then((_) {}).whenComplete(() => _inflight = null);
   }
 
+  /// يعرض نموذج الخيارات ثم يعيد قراءة الإذن وحالة الزر فقط (بلا تحديث ولا نموذج جديد).
   Future<void> showPrivacyOptions() async {
     final p = ref.read(adConsentPlatformProvider);
     if (p == null || !state.privacyOptionsRequired) return;
-    try {
-      await p.showPrivacyOptions();
-    } catch (_) {}
-    await refresh();
+    await _serial(p.showPrivacyOptions);
+    await _run(p, p.reread);
   }
 
-  /// يضمن تحديث الإقلاع (وقد يعرض نموذجًا بشريًّا، بلا مهلة)، ثم قراءة canRequestAds
-  /// طازجة من المنصة في كل استدعاء. لا يُخزَّن منطقي الإذن.
+  /// يضمن تحديث الإقلاع (وقد يعرض نموذجًا بشريًّا)، ثم قراءة canRequestAds طازجة من
+  /// المنصة في كل استدعاء. لا يُخزَّن منطقي الإذن.
   Future<bool> canRequestAds() async {
     await start();
     return canRequestNow();
@@ -121,12 +156,12 @@ class ConsentGatedRewardedGateway implements RewardedAdGateway, ConsentAwareGate
   /// مرحلة الموافقة (قد تنتظر نموذجًا يقرؤه المستخدم): يستدعيها الطالب قبل مهلة التحميل
   /// ولا تدخل فيها. false = لا إعلان (غير مُهيّأ، أو لا موافقة، أو خطأ).
   @override
-  Future<bool> ensureConsent() async {
-    if (!configured()) return false;
+  Future<AdPermission> ensureConsent() async {
+    if (!configured()) return AdPermission.notConfigured;
     try {
-      return await gate.canRequestAds();
+      return await gate.canRequestAds() ? AdPermission.allowed : AdPermission.consentMissing;
     } catch (_) {
-      return false;
+      return AdPermission.consentMissing;
     }
   }
 
@@ -204,12 +239,17 @@ class UmpAdConsentPlatform implements AdConsentPlatform {
   @override
   Future<AdConsentState> refresh() async {
     await _update();
+    return reread();
+  }
+
+  @override
+  Future<AdConsentState> reread() async {
     final can = await _api.canRequestAds();
-    var required = false;
     try {
-      required = await _api.privacyOptionsRequired();
-    } catch (_) {}
-    return AdConsentState(canRequestAds: can, privacyOptionsRequired: required);
+      return AdConsentState(canRequestAds: can, privacyOptionsRequired: await _api.privacyOptionsRequired());
+    } catch (_) {
+      return AdConsentState(canRequestAds: can, privacyStatusKnown: false);
+    }
   }
 
   @override

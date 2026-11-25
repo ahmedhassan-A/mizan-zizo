@@ -20,6 +20,8 @@ class _P implements AdConsentPlatform {
   @override
   Future<AdConsentState> refresh() async => AdConsentState(canRequestAds: true, privacyOptionsRequired: required);
   @override
+  Future<AdConsentState> reread() async => AdConsentState(canRequestAds: true, privacyOptionsRequired: required);
+  @override
   Future<void> showPrivacyOptions() async {
     shown++;
     required = false; // النموذج غيّر الحالة (مثلًا الموافقة اكتملت)
