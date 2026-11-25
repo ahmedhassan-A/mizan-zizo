@@ -5,9 +5,10 @@
 project_id = "mizan"
 
 # Called by pg_cron with the public anon key as Bearer (supabase/ops/gold_ohlc_cron.sql).
-# The function has no secret check of its own, so the gateway JWT check is its only gate.
+# The function has no secret check of its own. The anon key is PUBLIC (it ships in the app), so the gateway check
+# only filters malformed/unsupported callers; it is NOT authentication. Safety rests on the function's own bounds below.
 # Key format caveat: see the comment block in supabase/ops/gold_ohlc_cron.sql (legacy anon JWT vs sb_publishable, docs disagree).
-# Safe by design: server-computed day, no caller input, idempotent, atomic claim, <=1 upstream call/day.
+# Abuse bound (the real protection): server-computed day, no caller input, idempotent, atomic claim, <=1 upstream call/day.
 [functions.gold-ohlc-daily]
 verify_jwt = true
 

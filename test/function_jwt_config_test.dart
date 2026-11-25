@@ -21,11 +21,13 @@ void main() {
     }
   });
 
-  test('gold-ohlc-daily: JWT مفعّل لأن الدالة بلا سر ذاتي ويستدعيها cron بمفتاح anon', () {
+  test('gold-ohlc-daily: JWT مفعّل كمرشّح للطلبات المشوّهة فقط (مفتاح anon عام وليس مصادقة)، والدالة بلا سر ذاتي ويستدعيها cron بمفتاح anon', () {
     expect(verifyJwt('gold-ohlc-daily'), isTrue);
     final fn = read('supabase/functions/gold-ohlc-daily/index.ts');
     expect(fn.contains('x-push-secret'), isFalse);
-    expect(fn.contains('push_cron_ok'), isFalse); // لا مصادقة ذاتية: البوابة هي الحارس الوحيد
+    expect(fn.contains('push_cron_ok'), isFalse); // لا مصادقة ذاتية؛ الحماية الفعلية حدود الدالة أدناه لا البوابة
+    expect(fn.contains('claim_gold_ohlc_day'), isTrue); // مطالبة ذرّية
+    expect(fn.contains('already_stored'), isTrue); // idempotent
     final cron = read('supabase/ops/gold_ohlc_cron.sql');
     expect(cron.contains("'Authorization','Bearer <ANON_KEY>'"), isTrue);
     expect(cron.contains('<ANON_KEY>') && !RegExp(r'eyJ[A-Za-z0-9_-]{20,}').hasMatch(cron), isTrue); // لا مفتاح حقيقي
