@@ -24,8 +24,10 @@ class AuthState {
 final authGatewayProvider = Provider<AuthGateway?>((ref) => null);
 
 /// حذف الحساب؛ null لو غير متاح في البناء (لا زر حذف بلا مسار فعلي).
-/// مفتاح إظهار «حذف الحساب»: مطفأ حتى تُطبَّق دالة 0007 على الخادم الحي بموافقة المالك.
-/// بلا الدالة الزر كان سيفشل؛ فلا يظهر.
+/// مفتاح إظهار «حذف الحساب»: مطفأ عمدًا (قرار إظهار إجراء مدمّر للمستخدم، ولم يُجرَّب حذف فعلي).
+/// حالة الخادم (قراءة حيّة للتعريف فقط، 25 نوفمبر): الدالة delete_my_account موجودة بنسخة 0019
+/// (security definer، search_path فارغ، تنفيذ لـauthenticated فقط). لم يتحقق: من طبّقها ومتى،
+/// ولا سلوكها الفعلي. الترحيل 0007 مسودة قديمة (ترويسته «لم يُطبَّق» لم تعد دقيقة).
 final accountDeletionEnabledProvider = Provider<bool>((ref) => false);
 
 final accountDeleterProvider = Provider<AccountDeleter?>((ref) => null);
