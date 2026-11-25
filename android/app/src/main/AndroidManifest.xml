@@ -39,6 +39,13 @@
         </activity>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
+        <!-- AdMob app ID: required by the Google Mobile Ads SDK at process start
+             (its ContentProvider runs before Dart). Value comes ONLY from build config
+             (see app/build.gradle.kts): debug = Google's official sample ID,
+             release/profile = -PADMOB_APP_ID, and the build FAILS if it is missing. -->
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="${admobAppId}" />
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />

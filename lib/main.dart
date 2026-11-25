@@ -20,6 +20,8 @@ import 'src/data/supabase_config.dart';
 import 'src/data/supabase_remote_store.dart';
 import 'src/data/secure_session_storage.dart';
 import 'src/data/secure_pkce_storage.dart';
+import 'src/data/admob_rewarded_gateway.dart';
+import 'src/data/rewarded_ad.dart';
 import 'src/data/sync_engine.dart';
 import 'src/data/sync_providers.dart';
 import 'src/pricing/live_provider.dart';
@@ -59,6 +61,8 @@ Future<void> main() async {
   final container = ProviderContainer(
     overrides: [
       freshnessTickerEnabledProvider.overrideWithValue(true),
+      // SDK الإعلانات: كسول (لا تهيئة عند الإقلاع) ويبقى «غير متاح» في release بلا معرّف وحدة حقيقي.
+      rewardedAdGatewayProvider.overrideWithValue(AdMobRewardedGateway()),
       priceHistoryRecorderProvider.overrideWithValue(history),
       priceHistoryProvider.overrideWithValue(history),
       authGatewayProvider.overrideWithValue(gateway),

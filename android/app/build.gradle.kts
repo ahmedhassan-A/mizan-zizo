@@ -48,9 +48,36 @@ android {
             }
         }
     }
+    // معرّف تطبيق AdMob. debug: المعرّف التجريبي الرسمي من Google فقط (إعلانات اختبار موسومة).
+    // release/profile: من -PADMOB_APP_ID أو متغير بيئة، والبناء يفشل إن غاب أو كان تجريبيًا
+    // (لا معرّف فارغ ولا مخترع ولا تجريبي في الإصدار؛ فالغياب يُسقط التطبيق عند الإقلاع).
+    val admobSampleAppId = "ca-app-pub-3940256099942544~3347511713"
+    val admobRealAppId: String = (project.findProperty("ADMOB_APP_ID") as String?)
+        ?: System.getenv("ADMOB_APP_ID") ?: ""
     buildTypes {
+        debug {
+            manifestPlaceholders["admobAppId"] = admobSampleAppId
+        }
         release {
             signingConfig = if (hasReleaseKey) signingConfigs.getByName("release") else null
+            manifestPlaceholders["admobAppId"] = admobRealAppId
+        }
+        create("profile") {
+            initWith(getByName("release"))
+            manifestPlaceholders["admobAppId"] = admobRealAppId
+        }
+    }
+    gradle.taskGraph.whenReady {
+        val releaseLike = allTasks.any { t ->
+            t.project == project && (t.name.contains("Release") || t.name.contains("Profile"))
+        }
+        if (releaseLike) {
+            val ok = Regex("^ca-app-pub-[0-9]{16}~[0-9]{10}$").matches(admobRealAppId)
+            if (!ok || admobRealAppId == admobSampleAppId) {
+                throw GradleException(
+                    "ADMOB_APP_ID is missing, malformed or the sample ID: release/profile builds need the real AdMob app ID (-PADMOB_APP_ID=...). Refusing to build an app that would crash at launch or ship test IDs."
+                )
+            }
         }
     }
 }
