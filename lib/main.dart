@@ -37,7 +37,7 @@ Future<void> main() async {
           persistSessionKey: supabaseSessionKey(kSupabaseUrl),
         ),
         // لا قبول لأي رابط إلا رابط الاستعادة بنمط PKCE (code فقط): رفض التوكنات الخام يمنع تثبيت جلسة مهاجم.
-        detectSessionInUriPredicate: isSafeAuthCallbackUri,
+        detectSessionInUriPredicate: guardedAuthCallbackPredicate,
       ),
     );
     gateway = SupabaseAuthGateway(Supabase.instance.client);

@@ -13,6 +13,8 @@
 /// تُتجاهل كليًّا (لا جلسة ولا حدث passwordRecovery).
 library;
 
+import 'dart:async';
+
 bool isSafeAuthCallbackUri(Uri uri) {
   if (uri.scheme != 'app.mizan.mizan' || uri.host != 'reset-callback') return false;
   final qAll = uri.queryParametersAll;
@@ -25,4 +27,43 @@ bool isSafeAuthCallbackUri(Uri uri) {
   final fCode = frag['code'];
   final codes = [...qCodes, if (fCode != null) fCode];
   return codes.length == 1 && codes.single.isNotEmpty;
+}
+
+/// تصنيف رابط عميق وارد يخص مخطط التطبيق. نميّز بين أربع حالات:
+/// notOurs (ليس رابط استرجاع أصلًا)، safeCode (PKCE صالح)، errorLink (رابط
+/// استرجاع من الخادم لكنه يحمل خطأ: منتهي/مستعمل — يستحق رسالة للمستخدم)،
+/// unsafe (توكنات خام أو مدخلات غامضة: رفض أمني صامت بلا دعوة لإعادة المحاولة).
+enum AuthCallbackKind { notOurs, safeCode, errorLink, unsafe }
+
+AuthCallbackKind classifyAuthCallbackUri(Uri uri) {
+  if (uri.scheme != 'app.mizan.mizan' || uri.host != 'reset-callback') return AuthCallbackKind.notOurs;
+  final qAll = uri.queryParametersAll;
+  final frag = uri.hasFragment ? Uri.splitQueryString(uri.fragment) : const <String, String>{};
+  const banned = ['access_token', 'refresh_token'];
+  for (final b in banned) {
+    if (qAll.containsKey(b) || frag.containsKey(b)) return AuthCallbackKind.unsafe;
+  }
+  final qCodes = qAll['code'] ?? const <String>[];
+  final fCode = frag['code'];
+  final codes = [...qCodes, if (fCode != null) fCode];
+  if (codes.length == 1 && codes.single.isNotEmpty) return AuthCallbackKind.safeCode;
+  // رابط خطأ من الخادم (مثل error_code=otp_expired) أو شكل رابط استرجاع بلا كود:
+  // جاء من مسار الاسترجاع غالبًا، فالمستخدم يستحق تفسيرًا بدل التجاهل الصامت.
+  if (qAll.containsKey('error') || qAll.containsKey('error_code') || frag.containsKey('error') || frag.containsKey('error_code')) {
+    return AuthCallbackKind.errorLink;
+  }
+  return codes.isEmpty ? AuthCallbackKind.errorLink : AuthCallbackKind.unsafe;
+}
+
+/// أحداث روابط الاسترجاع الفاشلة (منتهية/مستعملة) ليعرضها التطبيق للمستخدم.
+final StreamController<void> recoveryLinkErrorEvents = StreamController<void>.broadcast();
+
+/// النسخة المسلّكة من فحص الرابط: نفس قرار القبول الأمني، وتُبلّغ عن روابط الخطأ.
+/// تُمرَّر إلى detectSessionInUriPredicate فترى كل رابط وارد، فلا نحتاج مستمع روابط إضافيًّا.
+bool guardedAuthCallbackPredicate(Uri uri) {
+  final kind = classifyAuthCallbackUri(uri);
+  if (kind == AuthCallbackKind.errorLink && !recoveryLinkErrorEvents.isClosed) {
+    recoveryLinkErrorEvents.add(null);
+  }
+  return kind == AuthCallbackKind.safeCode;
 }

@@ -189,15 +189,23 @@ void main() {
     expect(find.text('home-reached'), findsOneWidget);
   });
 
-  testWidgets('شاشة كلمة السر الجديدة بدون جلسة استرجاع: تطلب فتح الرابط ولا تعرض حقول', (t) async {
+  testWidgets('شاشة كلمة السر الجديدة بدون جلسة استرجاع: تطلب فتح الرابط، لا تعرض حقول، وتوفر طلب رابط جديد', (t) async {
     final gw = _Gw(null);
+    final router = GoRouter(routes: [
+      GoRoute(path: '/', builder: (_, _) => const Scaffold(body: Text('home'))),
+      GoRoute(path: '/reset-password', builder: (_, _) => const ResetPasswordScreen()),
+      GoRoute(path: '/forgot-password', builder: (_, _) => const Scaffold(body: Text('forgot-reached'))),
+    ], initialLocation: '/reset-password');
     await t.pumpWidget(ProviderScope(
       key: UniqueKey(),
       overrides: [authGatewayProvider.overrideWithValue(gw)],
-      child: MaterialApp(theme: MizanTheme.dark(), home: const ResetPasswordScreen()),
+      child: MaterialApp.router(theme: MizanTheme.dark(), routerConfig: router),
     ));
     await t.pumpAndSettle();
     expect(find.textContaining('افتح رابط الاسترجاع'), findsOneWidget);
     expect(find.byKey(const Key('reset-save')), findsNothing);
+    await t.tap(find.byKey(const Key('reset-request-new-link')));
+    await t.pumpAndSettle();
+    expect(find.text('forgot-reached'), findsOneWidget);
   });
 }

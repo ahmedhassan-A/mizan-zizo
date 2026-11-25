@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/ui_lang.dart';
+import 'auth_callback.dart';
 import 'auth_gateway.dart';
 
 /// حالة الحساب. وضع الضيف هو الافتراضي (19.1).
@@ -134,3 +135,6 @@ final passwordRecoveryProvider = StreamProvider<void>((ref) {
   final g = ref.watch(authGatewayProvider);
   return g == null ? const Stream<void>.empty() : g.passwordRecovery;
 });
+
+/// يطلق عند فتح رابط استرجاع فاشل (منتهي/مستعمل) ليعرض التطبيق رسالة بدل التجاهل الصامت.
+final recoveryLinkErrorProvider = StreamProvider<void>((ref) => recoveryLinkErrorEvents.stream);

@@ -48,6 +48,7 @@ class MizanApp extends ConsumerStatefulWidget {
 class _MizanAppState extends ConsumerState<MizanApp> with WidgetsBindingObserver {
   DateTime? _backgroundedAt;
   bool _introShowing = true;
+  final _messengerKey = GlobalKey<ScaffoldMessengerState>();
 
   @override
   void initState() {
@@ -95,12 +96,27 @@ class _MizanAppState extends ConsumerState<MizanApp> with WidgetsBindingObserver
     ref.listen(passwordRecoveryProvider, (_, next) {
       if (next is AsyncData) router.go('/reset-password');
     });
+    // رابط استرجاع فاشل (منتهي/مستعمل): رسالة مفهومة مع طريق لطلب رابط جديد بدل التجاهل الصامت.
+    ref.listen(recoveryLinkErrorProvider, (_, next) {
+      if (next is! AsyncData) return;
+      _messengerKey.currentState
+        ?..clearSnackBars()
+        ..showSnackBar(SnackBar(
+          content: Text(
+              tr('رابط الاسترجاع ده مش شغال (يمكن انتهت صلاحيته أو اتفتح قبل كده). اطلب رابط جديد.', 'This recovery link is not working (it may have expired or been opened before). Request a new link.')),
+          action: SnackBarAction(
+            label: tr('طلب رابط جديد', 'Request new link'),
+            onPressed: () => router.go('/forgot-password'),
+          ),
+        ));
+    });
     UiLang.english = switch (settings.language) {
       MizanLanguage.ar => false,
       MizanLanguage.en => true,
       MizanLanguage.system => WidgetsBinding.instance.platformDispatcher.locale.languageCode == 'en',
     };
     return MaterialApp.router(
+      scaffoldMessengerKey: _messengerKey,
       title: 'ميزان',
       debugShowCheckedModeBanner: false,
       theme: MizanTheme.light(),

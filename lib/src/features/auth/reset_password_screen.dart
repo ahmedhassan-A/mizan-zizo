@@ -124,9 +124,17 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                 ],
               )
             : Center(
-                child: Text(tr('افتح رابط الاسترجاع اللي وصلك في الإيميل من الموبايل ده، وهتيجي هنا.', 'Open the recovery link from your email on this phone and you will land here.'),
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: p.muted, fontSize: MizanType.s14, height: 1.7)),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Text(tr('افتح رابط الاسترجاع اللي وصلك في الإيميل من الموبايل ده، وهتيجي هنا.', 'Open the recovery link from your email on this phone and you will land here.'),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: p.muted, fontSize: MizanType.s14, height: 1.7)),
+                  const SizedBox(height: MizanSpacing.x3),
+                  TextButton(
+                    key: const Key('reset-request-new-link'),
+                    onPressed: () => context.go('/forgot-password'),
+                    child: Text(tr('اطلب رابط استرجاع جديد', 'Request a new recovery link')),
+                  ),
+                ]),
               ),
       ),
     );
