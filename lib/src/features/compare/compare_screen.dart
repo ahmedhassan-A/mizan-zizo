@@ -310,51 +310,33 @@ class _ResultCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final color = result.rose ? p.up : p.down;
+    // كل مقطع موسوم داخل عازل LTR: الإشارة قبل الأرقام والنسبة بعدها دائمًا.
+    final diffSign = result.diffEgp >= Decimal.zero ? '+' : '−';
+    final diffSpan = ltrIsolate('$diffSign${format.egp(result.diffEgp.abs())}');
+    final pct = result.changePct;
+    final pctSign = (pct == null || pct >= Decimal.zero) ? '+' : '−';
+    final pctSpan = pct == null
+        ? ''
+        : ' ${ltrIsolate('($pctSign${format.number(pct.abs(), decimals: 1)}%)')}';
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(MizanSpacing.x4),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // تصغير بدل كسر التاريخ داخل السطر عند الخط الكبير.
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: AlignmentDirectional.centerStart,
-                        child: Text('${start.date.day}/${start.date.month}/${start.date.year}',
-                            style: TextStyle(color: p.muted, fontSize: MizanType.s12)),
-                      ),
-                      Text(format.egpExact(start.priceEgpPerGram),
-                          textDirection: TextDirection.ltr,
-                          style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()])),
-                      StampBadge(stamp: start.stamp, capturedAt: start.capturedAt, fxAsOf: start.fxAsOf),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: AlignmentDirectional.centerStart,
-                        child: Text('${end.date.day}/${end.date.month}/${end.date.year}',
-                            style: TextStyle(color: p.muted, fontSize: MizanType.s12)),
-                      ),
-                      Text(format.egpExact(end.priceEgpPerGram),
-                          textDirection: TextDirection.ltr,
-                          style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()])),
-                      StampBadge(stamp: end.stamp, capturedAt: end.capturedAt, fxAsOf: end.fxAsOf),
-                    ],
-                  ),
-                ),
-              ],
-            ),
+            // عند الخط الكبير تتكدّس اللقطتان رأسيًّا بدل عمودين متلاصقين يتداخل وصفاهما.
+            if (MediaQuery.textScalerOf(context).scale(14) / 14 > 1.3) ...[
+              _PointBlock(point: start, format: format),
+              const SizedBox(height: MizanSpacing.x3),
+              _PointBlock(point: end, format: format),
+            ] else
+              Row(
+                children: [
+                  Expanded(child: _PointBlock(point: start, format: format)),
+                  const SizedBox(width: MizanSpacing.x3),
+                  Expanded(child: _PointBlock(point: end, format: format)),
+                ],
+              ),
             const SizedBox(height: MizanSpacing.x3),
             Row(
               children: [
@@ -363,13 +345,7 @@ class _ResultCard extends StatelessWidget {
                 // Flexible: النص يتصغّر/يلتف بدل تجاوز يمين السطر عند الخط الكبير.
                 Flexible(
                   child: Text(
-                    // كل مقطع موسوم داخل عازل LTR: الإشارة قبل الأرقام والنسبة بعدها دائمًا.
-                    ltrIsolate('${result.diffEgp >= Decimal.zero ? '+' : '−'}${format.egp(result.diffEgp.abs())}') +
-                        (result.changePct == null
-                            ? ''
-                            : ' ' +
-                                ltrIsolate(
-                                    '(${result.changePct! >= Decimal.zero ? '+' : '−'}${format.number(result.changePct!.abs(), decimals: 1)}%)')),
+                    diffSpan + pctSpan,
                     textDirection: TextDirection.ltr,
                     style: TextStyle(color: color, fontWeight: FontWeight.w600, fontFeatures: const [FontFeature.tabularFigures()]),
                   ),
@@ -393,6 +369,35 @@ class _ResultCard extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// عمود لقطة واحدة (تاريخ + سعر + ختم مصدر) في بطاقة نتيجة المقارنة.
+class _PointBlock extends StatelessWidget {
+  const _PointBlock({required this.point, required this.format});
+
+  final DatedPrice point;
+  final MizanFormat format;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // تصغير بدل كسر التاريخ داخل السطر عند الخط الكبير.
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: AlignmentDirectional.centerStart,
+          child: Text('${point.date.day}/${point.date.month}/${point.date.year}',
+              style: TextStyle(color: p.muted, fontSize: MizanType.s12)),
+        ),
+        Text(format.egpExact(point.priceEgpPerGram),
+            textDirection: TextDirection.ltr,
+            style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()])),
+        StampBadge(stamp: point.stamp, capturedAt: point.capturedAt, fxAsOf: point.fxAsOf),
+      ],
     );
   }
 }

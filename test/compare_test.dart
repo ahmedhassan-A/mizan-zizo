@@ -7,6 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mizan/src/core/clock.dart';
+import 'package:mizan/src/core/ui_lang.dart';
+import 'package:mizan/l10n/strings_ext.dart';
 import 'package:mizan/src/data/price_history.dart';
 import 'package:mizan/src/data/pricing_service.dart';
 import 'package:mizan/src/engines/compare_engine.dart';
@@ -91,6 +93,13 @@ void main() {
     test('سعر بداية صفر: لا نسبة', () {
       final r = comparePrices(startPrice: Decimal.zero, endPrice: Decimal.one);
       expect(r.changePct, isNull);
+    });
+
+    test('تغير صفر بسعر بداية غير صفر: فرق صفر ونسبة 0.0% (ليست null)', () {
+      final r = comparePrices(startPrice: Decimal.parse('3000'), endPrice: Decimal.parse('3000'));
+      expect(r.diffEgp, Decimal.zero);
+      expect(r.changePct, Decimal.zero);
+      expect(r.changePct, isNotNull); // مختلف عن حالة البداية الصفرية
     });
   });
 
@@ -226,6 +235,41 @@ void main() {
     final t = tester.widget<Text>(find.textContaining('−300'));
     expect(t.data, contains('⁦'));
     expect(t.data, contains('⁩'));
+  });
+
+  testWidgets('نتيجة بالإنجليزية الفعلية: الفرق والنسبة مرتبان LTR والوسوم إنجليزية', (tester) async {
+    UiLang.english = true;
+    addTearDown(() => UiLang.english = false);
+    tester.view.physicalSize = const Size(780, 1688);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        compareUnlockProvider.overrideWith((ref) => true),
+        priceHistoryProvider.overrideWithValue(_FakeHistory()),
+      ],
+      child: MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: MizanTheme.dark(),
+        locale: const Locale('en'),
+        localizationsDelegates: [AppStrings.delegate, ...GlobalMaterialLocalizations.delegates],
+        supportedLocales: AppStrings.supportedLocales,
+        home: const Directionality(textDirection: TextDirection.ltr, child: CompareScreen()),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    final state = tester.state(find.byType(CompareScreen)) as dynamic;
+    state.debugSetDates(DateTime.utc(2026, 11, 1), DateTime.utc(2026, 11, 20));
+    await tester.pump();
+    await tester.tap(find.text('Compare'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.textContaining('+EGP 300'), findsOneWidget);
+    expect(find.textContaining('(+10.0%)'), findsOneWidget);
+    expect(find.text('Estimated'), findsOneWidget); // EstimatedTag
+    expect(find.text('Demo data'), findsNWidgets(2)); // StampBadge للقطتين، لا عربية متبقية
+    expect(find.byIcon(Icons.arrow_upward), findsOneWidget);
+    await expectLater(find.byType(CompareScreen), matchesGoldenFile('goldens/compare_result_en.png'));
   });
 
   testWidgets('قائمة نوع الأصل المفتوحة: العناصر مقروءة عند 390 و320/×2', (tester) async {
