@@ -14,11 +14,40 @@ const kAlertChannelId = 'mizan_price_alerts';
 
 /// علامة «الحساب الداخل الآن» لعزل المستلم في عملية الخلفية (لا جلسة Riverpod هناك).
 /// تُكتب عند الدخول وتُمسح أول خطوة في الخروج؛ فشلها = الإسقاط وليس العرض.
-Future<void> setPushUidMarker(String? uid, {FlutterSecureStorage store = const FlutterSecureStorage()}) async {
+///
+/// التحديثات متسلسلة في طابور واحد (الأخيرة تكتب أخيرًا، فلا تتجاوز كتابة قديمة مسحًا أو كتابة أحدث).
+/// الانتقال من حساب لآخر بلا خروج (رابط استرجاع فاشل/نسيت كلمة السر) يكتب الجديد؛ لو فشلت الكتابة
+/// يُحاوَل مسح العلامة فتبقى فارغة (إسقاط) بدل بقاء حساب سابق. لا نافذة مسح قبل الكتابة، وكتابة نفس
+/// الحساب مرة ثانية في هذه العملية تُتخطّى. يبقى فقط فشل الكتابة والمسح معًا في التخزين الآمن نفسه
+/// (عطل جهاز؛ لا يُدّعى سدّه من المصدر)، ونافذة ميلي ثوانٍ بين تغيّر الحساب وانتهاء الكتابة.
+Future<void> _markerChain = Future<void>.value();
+FlutterSecureStorage? _lastStore;
+String? _lastWrittenUid; // آخر قيمة نجحت كتابتها في هذه العملية على _lastStore (null = غير معروف/ممسوح)
+
+Future<void> setPushUidMarker(String? uid, {FlutterSecureStorage store = const FlutterSecureStorage()}) {
+  final run = _markerChain.catchError((_) {}).then((_) => _applyMarker(uid, store));
+  _markerChain = run.catchError((_) {});
+  return run;
+}
+
+Future<void> _applyMarker(String? uid, FlutterSecureStorage store) async {
+  if (!identical(_lastStore, store)) {
+    _lastStore = store;
+    _lastWrittenUid = null;
+  }
   if (uid == null) {
+    _lastWrittenUid = null; // أي نتيجة بعد هذا غير معروفة حتى تنجح كتابة جديدة
     await store.delete(key: _kUidMarker);
-  } else {
+    return;
+  }
+  if (_lastWrittenUid == uid) return;
+  _lastWrittenUid = null;
+  try {
     await store.write(key: _kUidMarker, value: uid);
+    _lastWrittenUid = uid;
+    return;
+  } catch (_) {
+    await store.delete(key: _kUidMarker); // فشل الكتابة: لا نترك حسابًا سابقًا؛ فشل المسح يصل للمستدعي
   }
 }
 
