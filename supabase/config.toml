@@ -1,0 +1,18 @@
+# Per-function JWT gateway setting, pinned in the repo so a redeploy cannot silently change it.
+# Source-only: this file does NOT change anything on a live project until a deploy applies it,
+# and the effective live setting can only be read from the project itself (dashboard / API).
+# project_id is a local label for the Supabase CLI, not the hosted project ref.
+project_id = "mizan"
+
+# Called by pg_cron with the public anon key as Bearer (supabase/ops/gold_ohlc_cron.sql).
+# The function has no secret check of its own, so the gateway JWT check is its only gate.
+# Safe by design: server-computed day, no caller input, idempotent, atomic claim, <=1 upstream call/day.
+[functions.gold-ohlc-daily]
+verify_jwt = true
+
+# Both modes authenticate themselves, so the gateway check is off:
+#   evaluate  -> x-push-secret header checked in-DB via public.push_cron_ok (vault secret);
+#   challenge -> user JWT checked in code via auth.getUser (anonymous users rejected).
+# The cron call sends no Authorization header (supabase/ops/push_alerts_cron.sql).
+[functions.push-alerts]
+verify_jwt = false
