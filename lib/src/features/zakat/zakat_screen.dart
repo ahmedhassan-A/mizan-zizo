@@ -309,20 +309,31 @@ class _ZakatScreenState extends ConsumerState<ZakatScreen> {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: MizanSpacing.x1),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           Expanded(
-            child: TextField(
-              controller: _c(key),
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              textDirection: TextDirection.ltr,
-              textAlign: TextAlign.end,
-              decoration: InputDecoration(
-                // label (لا labelText) حتى يلتف «نقاء 925» وغيره عند تكبير الخط بدل الاقتطاع (كحقل المقارنة)
-                label: Text(label, style: TextStyle(color: p.muted)),
-                isDense: true,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(MizanRadii.sm)),
-              ),
-              onChanged: (_) => setState(() {}),
+            // تسمية خارجية ملتفة فوق الحقل (مراجعة 147): التسمية العائمة كانت تتداخل مع الحقل
+            // السابق والفاصل عند تركيز الحقل بنص مكبّر؛ هنا لها مساحتها المحجوزة دائمًا.
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ExcludeSemantics(child: Text(label, style: TextStyle(color: p.muted, fontSize: MizanType.s12))),
+                const SizedBox(height: 4),
+                Semantics(
+                  label: label,
+                  child: TextField(
+                    controller: _c(key),
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    textDirection: TextDirection.ltr,
+                    textAlign: TextAlign.end,
+                    decoration: InputDecoration(
+                      isDense: true,
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(MizanRadii.sm)),
+                    ),
+                    onChanged: (_) => setState(() {}),
+                  ),
+                ),
+              ],
             ),
           ),
           const SizedBox(width: MizanSpacing.x2),
@@ -350,20 +361,30 @@ class _ZakatScreenState extends ConsumerState<ZakatScreen> {
 
   Widget _cashField(MizanFormat format) {
     final p = context.palette;
+    final label = tr('النقد بالجنيه المصري', 'Cash in Egyptian pounds');
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: MizanSpacing.x1),
-      child: TextField(
-        controller: _c('cash'),
-        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        textDirection: TextDirection.ltr,
-        textAlign: TextAlign.end,
-        decoration: InputDecoration(
-          // label (لا labelText) حتى يلتف الاسم عند تكبير الخط بدل الاقتطاع (كحقل المقارنة)
-          label: Text(tr('النقد بالجنيه المصري', 'Cash in Egyptian pounds'), style: TextStyle(color: p.muted)),
-          isDense: true,
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(MizanRadii.sm)),
-        ),
-        onChanged: (_) => setState(() {}),
+      // تسمية خارجية ملتفة فوق الحقل (مراجعة 147): لا تداخل مع الحقول المجاورة عند التركيز.
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ExcludeSemantics(child: Text(label, style: TextStyle(color: p.muted, fontSize: MizanType.s12))),
+          const SizedBox(height: 4),
+          Semantics(
+            label: label,
+            child: TextField(
+              controller: _c('cash'),
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              textDirection: TextDirection.ltr,
+              textAlign: TextAlign.end,
+              decoration: InputDecoration(
+                isDense: true,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(MizanRadii.sm)),
+              ),
+              onChanged: (_) => setState(() {}),
+            ),
+          ),
+        ],
       ),
     );
   }
