@@ -1,4 +1,3 @@
-import 'flutter_test_config.dart' show kTestNow;
 import 'support/flutter_paths.dart';
 import 'dart:io';
 

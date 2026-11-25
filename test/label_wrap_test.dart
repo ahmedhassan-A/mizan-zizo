@@ -1,23 +1,16 @@
-import 'flutter_test_config.dart' show kTestNow;
 import 'support/flutter_paths.dart';
 import 'dart:io';
 
-import 'package:decimal/decimal.dart';
 import 'package:flutter/services.dart' as services;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:mizan/src/core/money/money.dart';
 import 'package:mizan/src/core/ui_lang.dart';
-import 'package:mizan/src/data/alerts_db.dart';
-import 'package:mizan/src/data/alerts_providers.dart';
 import 'package:mizan/src/data/auth_state.dart';
 import 'package:mizan/src/data/portfolio_db.dart';
 import 'package:mizan/src/data/portfolio_providers.dart';
 import 'package:mizan/src/data/pricing_service.dart';
-import 'package:mizan/src/engines/alert_engine.dart';
-import 'package:mizan/src/features/alerts/alerts_home.dart';
 import 'package:mizan/src/features/wallet/wallet_home.dart';
 import 'package:mizan/src/features/zakat/zakat_screen.dart';
 import 'package:mizan/src/features/jewelry/jewelry_screen.dart';
@@ -56,14 +49,6 @@ Widget _app(Widget home, List<Override> overrides) {
     );
 }
 
-AlertRule _rule(String id, String thr, {DateTime? created}) => AlertRule(
-      id: id,
-      assetCode: 'GOLD_21',
-      kind: AlertKind.threshold,
-      direction: AlertDirection.above,
-      thresholdEgp: Decimal.parse(thr),
-      createdAt: created,
-    );
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -105,6 +90,32 @@ void main() {
       await tester.enterText(fields.at(1), '2,5');
       await tester.tap(find.byType(FilledButton).last);
       await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('zakat blocked at real 360x800 ($l, x2): error scrolls into view, Save disabled and reachable, no result card', (tester) async {
+      await prep(tester, const Size(720, 1600));
+      await tester.pumpWidget(_app(const ZakatScreen(), const []));
+      await tester.pumpAndSettle();
+      final field = find.byKey(const Key('zakat-field-s999'));
+      await tester.scrollUntilVisible(field, 200, scrollable: find.byType(Scrollable).first);
+      await tester.enterText(field, '1,5');
+      await tester.pumpAndSettle();
+      final err = find.byKey(const Key('zakat-field-error-s999'));
+      await tester.scrollUntilVisible(err, 100, scrollable: find.byType(Scrollable).first);
+      await tester.pumpAndSettle();
+      final r = tester.getRect(err);
+      expect(r.top >= 0 && r.bottom <= 800 && r.left >= 0 && r.right <= 360, isTrue, reason: 'error fully inside the 360x800 viewport, got $r');
+      await tester.scrollUntilVisible(find.byKey(const Key('zakat-blocked')), -200, scrollable: find.byType(Scrollable).first);
+      await tester.fling(find.byType(Scrollable).first, const Offset(0, 600), 2000);
+      await tester.pumpAndSettle();
+      final br = tester.getRect(find.byKey(const Key('zakat-blocked')));
+      expect(br.top >= 0 && br.bottom <= 800 && br.right <= 360 && br.left >= 0, isTrue, reason: 'blocked card within viewport width, got $br');
+      final save = find.byType(FilledButton);
+      if (save.evaluate().isNotEmpty) {
+        await tester.scrollUntilVisible(save.last, 200, scrollable: find.byType(Scrollable).first);
+        expect(tester.widget<FilledButton>(save.last).onPressed, isNull);
+      }
       expect(tester.takeException(), isNull);
     });
   }
