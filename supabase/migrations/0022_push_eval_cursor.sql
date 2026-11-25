@@ -8,6 +8,7 @@ create table public.push_eval_cursor (
   id smallint primary key default 1 check (id = 1),
   owner_id uuid,
   rule_id text,
+  version bigint not null default 0,
   updated_at timestamptz not null default now()
 );
 insert into public.push_eval_cursor (id, owner_id, rule_id) values (1, null, null);
@@ -17,3 +18,7 @@ grant select, insert, update on public.push_eval_cursor to service_role;
 -- Fail closed for clients: RLS enabled with NO policies, so anon/authenticated get nothing;
 -- only service_role (which bypasses RLS) reads/writes the cursor.
 alter table public.push_eval_cursor enable row level security;
+-- Version-CAS: every write is WHERE id=1 AND version=<read version> with version+1, so the CAS
+-- predicate never transports a client-chosen id, concurrent runs are serialized numerically, and
+-- a poisoned (oversized/malicious) stored id cannot break the write path.
+-- NOTE: this file changed after an earlier review round; re-approve before applying.

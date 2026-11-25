@@ -318,8 +318,7 @@ function fakeClient(over: Partial<EvalClient> & { fetch: CursorFetch }): EvalCli
     recreateCursorRow: async () => { calls.push("recreate"); return over.recreateCursorRow?.() ?? true; },
     readTop: async () => { calls.push("readTop"); return over.readTop ? over.readTop() : ok; },
     readAfter: async (cur) => { calls.push("readAfter"); return over.readAfter ? over.readAfter(cur) : ok; },
-    writeCursorCas: async (prev, next) => { calls.push(`cas:${prev?.ruleId ?? "null"}->${next?.ruleId ?? "null"}`); return over.writeCursorCas?.(prev, next) ?? "written"; },
-    resetCursor: async (next) => { calls.push(`reset->${next?.ruleId ?? "null"}`); return over.resetCursor?.(next) ?? "written"; },
+    writeCursor: async (v, next) => { calls.push(`write:v${v}->${next?.ruleId ?? "null"}`); return over.writeCursor?.(v, next) ?? "written"; },
   };
 }
 
@@ -332,10 +331,13 @@ test("runner: cursor read error degrades to top read, no write allowed, state re
   assert.equal(await persistCursor(cl, sel, { ownerId: "o1", ruleId: "r1" }), "skipped");
 });
 
-test("runner: missing singleton is recreated; recreate failure disables the write", async () => {
+test("runner: missing singleton is recreated and re-read for its version; recreate failure disables the write", async () => {
   const cl = fakeClient({ fetch: { kind: "no-row" } });
+  let n = 0;
+  cl.fetchCursor = async () => { n++; cl.calls.push("fetch"); return n === 1 ? { kind: "no-row" } : { kind: "ok", cursor: null, version: 0 }; };
   const sel = await selectWindow(cl);
   assert.equal(sel.cursorRead, "no-row-recreated");
+  assert.equal(sel.prevVersion, 0);
   assert.equal(sel.writeAllowed, true);
   const cl2 = fakeClient({ fetch: { kind: "no-row" }, recreateCursorRow: async () => false });
   const sel2 = await selectWindow(cl2);
@@ -343,45 +345,52 @@ test("runner: missing singleton is recreated; recreate failure disables the writ
   assert.equal(await persistCursor(cl2, sel2, null), "skipped");
 });
 
-test("runner: empty resume window wraps to the top in the same run", async () => {
-  const cl = fakeClient({ fetch: { kind: "ok", cursor: { ownerId: "o9", ruleId: "r9" } },
+test("runner: empty resume window (tail deleted/deactivated) wraps BUT keeps the read version, so the CAS matches", async () => {
+  const cl = fakeClient({ fetch: { kind: "ok", cursor: { ownerId: "o9", ruleId: "r9" }, version: 41 },
     readAfter: async () => ({ rules: [], error: false, capped: false }) });
   const sel = await selectWindow(cl);
-  assert.equal(sel.prevCursor, null);
+  assert.equal(sel.prevVersion, 41, "version preserved across wrap");
+  assert.equal(sel.cursorRead, "ok-wrapped");
   assert.deepEqual(cl.calls, ["fetch", "readAfter", "readTop"]);
+  // Two consecutive post-delete runs: both writes match their read version, no cas-lost replay loop.
+  assert.equal(await persistCursor(cl, sel, null), "written");
+  assert.ok(cl.calls.includes("write:v41->null"));
 });
 
-test("runner: CAS outcomes are surfaced distinctly (written / cas-lost / write-error)", async () => {
-  const base = { fetch: { kind: "ok", cursor: null } as CursorFetch };
+test("runner: version-CAS outcomes surfaced distinctly; never an id in the write", async () => {
+  const base = { fetch: { kind: "ok", cursor: null, version: 7 } as CursorFetch };
   for (const [out, want] of [["written", "written"], ["cas-lost", "cas-lost"], ["write-error", "write-error"]] as const) {
-    const cl = fakeClient({ ...base, writeCursorCas: async () => out });
+    const cl = fakeClient({ ...base, writeCursor: async () => out });
     const sel = await selectWindow(cl);
     assert.equal(await persistCursor(cl, sel, { ownerId: "o1", ruleId: "r2" }), want);
   }
 });
 
-test("runner: hostile poisoned cursor — run 1 still evaluates from top, poison cleared by id-free reset, tail reached after", async () => {
+test("runner: hostile poisoned cursor — version-CAS clears it without transporting the id; tail reached after", async () => {
   const poison = { ownerId: "o1", ruleId: "x,".repeat(5000) };
   const table = Array.from({ length: 30 }, (_, i) => ({ owner_id: "o1", id: `r${String(i).padStart(3, "0")}` }) as any);
   let stored: { ownerId: string; ruleId: string } | null = poison;
+  let version = 100;
   const served = new Set<string>();
   const reports: string[] = [];
   for (let run = 0; run < 6 && served.size < 30; run++) {
-    const cur = stored;
+    const cur = stored, ver = version;
     const cl = fakeClient({
-      fetch: { kind: "ok", cursor: cur },
+      fetch: { kind: "ok", cursor: cur, version: ver },
       readAfter: async (c) => {
         if (c.ruleId.length > 100) return { rules: [], error: true, capped: false }; // transport fails on the poison
         const idx = table.findIndex((r) => r.owner_id === c.ownerId && r.id === c.ruleId);
         return { rules: table.slice(idx + 1), error: false, capped: false };
       },
       readTop: async () => ({ rules: table, error: false, capped: false }),
-      writeCursorCas: async (prev, next) => { if ((prev?.ruleId.length ?? 0) > 100) return "write-error"; stored = next; return "written"; },
-      resetCursor: async (next) => { stored = next; return "written"; },
+      writeCursor: async (v, next) => {
+        if (v !== version) return "cas-lost";
+        stored = next; version++;
+        return "written";
+      },
     });
     const sel = await selectWindow(cl);
     assert.equal(sel.read.error, false, `run ${run} must still evaluate`);
-    // bounded visit of 7 rules per run
     const windowRows = sel.read.rules.slice(0, 7);
     for (const r of windowRows) served.add(r.id);
     const last = windowRows[windowRows.length - 1];
@@ -390,18 +399,55 @@ test("runner: hostile poisoned cursor — run 1 still evaluates from top, poison
     reports.push(`${sel.cursorRead}/${write}`);
   }
   assert.equal(served.size, 30, "every rule served including the tail despite the poisoned cursor");
-  assert.ok(reports[0].startsWith("resume-read-failed/reset-written"), `poison cleared on run 1, got ${reports[0]}`);
-  assert.ok(!reports.slice(1).some((r) => r.includes("resume-read-failed") || r.includes("write-error")), "no re-poisoning after recovery");
+  assert.equal(reports[0], "resume-read-failed/written", `poison cleared via version-CAS on run 1, got ${reports[0]}`);
+  assert.ok(!reports.slice(1).some((r) => r.includes("resume-read-failed") || r.includes("error")), "no re-poisoning after recovery");
   assert.ok(stored === null || stored!.ruleId.length <= 100, "cursor no longer poisoned");
+});
+
+test("runner: oversized table row is skipped (labeled limitation), cursor advances past it, tail served", async () => {
+  const hugeId = "y".repeat(2000);
+  const table = [
+    { owner_id: "o1", id: "r001" },
+    { owner_id: "o1", id: hugeId },       // malicious client write: can never be a cursor target
+    { owner_id: "o1", id: "r099" },
+  ] as any[];
+  let stored: { ownerId: string; ruleId: string } | null = null;
+  let version = 0;
+  const served = new Set<string>();
+  let skipped = 0;
+  for (let run = 0; run < 4 && served.size < 2; run++) {
+    const cur = stored, ver = version;
+    const cl = fakeClient({
+      fetch: { kind: "ok", cursor: cur, version: ver },
+      readTop: async () => ({ rules: table, error: false, capped: false }),
+      readAfter: async (c) => {
+        const idx = table.findIndex((r) => r.owner_id === c.ownerId && r.id === c.ruleId);
+        return { rules: table.slice(idx + 1), error: false, capped: false };
+      },
+      writeCursor: async (v, next) => { if (v !== version) return "cas-lost"; stored = next; version++; return "written"; },
+    });
+    const sel = await selectWindow(cl);
+    // entrypoint behavior: untransportable rows are filtered out and counted
+    const servable = sel.read.rules.filter((r: any) => cursorTransportable({ ownerId: r.owner_id, ruleId: r.id }));
+    skipped += sel.read.rules.length - servable.length;
+    const windowRows = servable.slice(0, 1); // budget: one rule per run
+    for (const r of windowRows) served.add(r.id);
+    const last = windowRows[windowRows.length - 1];
+    const completed = windowRows.length === servable.length;
+    const w = await persistCursor(cl, sel, completed ? null : { ownerId: last.owner_id, ruleId: last.id });
+    assert.equal(w, "written");
+  }
+  assert.deepEqual([...served].sort(), ["r001", "r099"], "transportable rules around the oversized row are all served");
+  assert.equal(skipped >= 1, true, "oversized row reported as skipped, never blocking");
 });
 
 test("runner: oversized next cursor is never transported again (wrap written instead)", async () => {
   const huge = { ownerId: "o1", ruleId: "y".repeat(CURSOR_TRANSPORT_MAX) };
   assert.equal(cursorTransportable(huge), false);
   assert.equal(cursorTransportable({ ownerId: "o1", ruleId: "alert-1732435200123456" }), true);
-  const cl = fakeClient({ fetch: { kind: "ok", cursor: null } });
+  const cl = fakeClient({ fetch: { kind: "ok", cursor: null, version: 3 } });
   const sel = await selectWindow(cl);
   const out = await persistCursor(cl, sel, huge);
   assert.equal(out, "reset-oversize");
-  assert.deepEqual(cl.calls.filter((c) => c.startsWith("cas")), ["cas:null->null"], "wrap persisted, oversized id never sent");
+  assert.deepEqual(cl.calls.filter((c) => c.startsWith("write")), ["write:v3->null"], "wrap persisted, oversized id never sent");
 });
