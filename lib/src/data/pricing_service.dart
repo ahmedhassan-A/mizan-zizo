@@ -87,6 +87,11 @@ class CompareUnlockEndsAt extends Notifier<DateTime?> {
   static const prefsKey = 'compare_unlock_v2';
   final Map<String, DateTime> _mem = {};
   Future<void> _writeChain = Future<void>.value();
+  final Map<String, Future<void>> _loads = {};
+
+  /// ينتظر انتهاء قراءة المنح المحفوظ للنطاق الحالي (طلب الإعلان لا يبدأ قبلها،
+  /// فلا يُعرض إعلان على أداة مفتوحة أصلًا ولا يُمدَّد منح محفوظ لم يُحمَّل بعد).
+  Future<void> ensureLoaded() => _loads[scope] ?? Future<void>.value();
 
   /// النطاق الذي يُمنح له الآن، يُقرأ من حالة الحساب مباشرة (لا من نسخة مخزنة)،
   /// فلا يتأخر عن تغيّر الحساب حتى لو لم يكن أحد يراقب هذا المزوّد.
@@ -99,7 +104,7 @@ class CompareUnlockEndsAt extends Notifier<DateTime?> {
   DateTime? build() {
     final uid = ref.watch(authProvider.select((a) => a.userId));
     final s = uid == null ? 'guest' : 'user:$uid';
-    _load(s);
+    _loads[s] = _load(s);
     final m = _mem[s];
     return (m != null && m.isAfter(mizanNow())) ? m : null;
   }

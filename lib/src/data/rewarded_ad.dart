@@ -98,9 +98,10 @@ class RewardedCompareRequester {
 
   Future<RewardedAdOutcome?> request() async {
     if (_busy) return null;
-    if (_ref.read(compareUnlockProvider)) return null;
     _busy = true;
     try {
+      await _ref.read(compareUnlockEndsAtProvider.notifier).ensureLoaded();
+      if (_ref.read(compareUnlockProvider)) return null;
       final scope = _ref.read(compareUnlockEndsAtProvider.notifier).scope;
       final RewardedAdOutcome outcome;
       var credited = false;
