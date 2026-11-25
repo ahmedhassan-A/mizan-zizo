@@ -2,6 +2,7 @@ import 'package:decimal/decimal.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mizan/src/data/alerts_db.dart';
 import 'package:mizan/src/data/portfolio_db.dart';
+import 'package:mizan/src/core/ui_lang.dart';
 import 'package:mizan/src/data/sync_engine.dart';
 import 'package:mizan/src/data/sync_providers.dart';
 
@@ -284,5 +285,20 @@ void main() {
     expect(remote.data['bags']!['p1']!['weight_grams'].toString(), startsWith('10'), reason: 'تعديل الكيس لم يُرفع بدون بيعه');
     expect(remote.data['bags']!.containsKey('ok'), isTrue);
     expect(r.quarantined, hasLength(1));
+  });
+
+  test('خطأ رفع عام: لا نص استثناء خام للمستخدم بالعربي ولا بالإنجليزي، والتشخيص نوع فقط', () async {
+    db.upsert(bag('b1', '1'));
+    remote.throwOnPush = 1;
+    remote.throwMessage = 'SECRET-HOST-12345 stack trace';
+    UiLang.english = true;
+    addTearDown(() => UiLang.english = false);
+    final r = await engine().sync();
+    final all = r.failures.join(' ');
+    expect(all, isNot(contains('SECRET')));
+    expect(RegExp(r'[\u0600-\u06FF]').hasMatch(all), isFalse, reason: 'English UI must not show Arabic failure text');
+    expect(all, contains('upload did not finish'));
+    expect(r.diagnostics.join(' '), isNot(contains('SECRET')));
+    expect(r.diagnostics, isNotEmpty);
   });
 }

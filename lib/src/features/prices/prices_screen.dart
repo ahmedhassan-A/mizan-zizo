@@ -27,7 +27,6 @@ class _PricesScreenState extends ConsumerState<PricesScreen> {
   int _segment = 0; // ذهب / فضة / عملات
   String _query = '';
 
-  static const _segments = ['ذهب', 'فضة', 'عملات'];
 
   bool _inSegment(AssetDef a) => switch (_segment) {
         0 => a.kind == AssetKind.goldGram || a.kind == AssetKind.goldPiece,

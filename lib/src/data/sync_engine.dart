@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:decimal/decimal.dart';
 import 'package:sqlite3/sqlite3.dart';
 
+import '../core/ui_lang.dart';
+
 /// صف بعيد كما يرجعه الخادم، مع نسخته (rev) التي يحددها الخادم وحده.
 class RemoteRow {
   RemoteRow(this.rev, this.data);
@@ -180,6 +182,9 @@ class SyncReport {
   int conflicts = 0;
   final List<String> failures = [];
 
+  /// تشخيص داخلي فقط (نوع الاستثناء، بلا نص خام)؛ لا يُعرض للمستخدم.
+  final List<String> diagnostics = [];
+
   /// عناصر معزولة لتجاوزها حدود الحجم: لم تُرفع وبقيت على الجهاز كما هي (للعرض في شاشة الحساب).
   final List<String> quarantined = [];
   bool get ok => failures.isEmpty && quarantined.isEmpty;
@@ -222,12 +227,12 @@ String _unitLabel(String key) {
   final id = key.substring(i + 1);
   final short = id.length > 6 ? id.substring(0, 6) : id;
   final name = switch (kind) {
-    'bag' => 'قطعة ومبيعاتها',
-    'sales' => 'عملية بيع',
-    'bags' => 'قطعة',
-    'goals' => 'هدف',
-    'alerts' => 'تنبيه',
-    'zakat_records' => 'سجل زكاة',
+    'bag' => tr('قطعة ومبيعاتها', 'Piece and its sales'),
+    'sales' => tr('عملية بيع', 'Sale'),
+    'bags' => tr('قطعة', 'Piece'),
+    'goals' => tr('هدف', 'Goal'),
+    'alerts' => tr('تنبيه', 'Alert'),
+    'zakat_records' => tr('سجل زكاة', 'Zakat record'),
     _ => kind,
   };
   return '$name ($short…)';
@@ -710,7 +715,7 @@ class SyncEngine {
 
   bool _applyRemote(_Table t, String id, RemoteRow r, SyncReport rep) {
     if (!_writeLocal(t, id, _fromRemote(t, r.data))) {
-      rep.failures.add('${t.name}/$id: المعرف مستخدم عند مالك محلي آخر؛ لم يُسحب');
+      rep.failures.add(tr('${t.name}/$id: المعرف مستخدم عند مالك محلي آخر؛ لم يُسحب', '${t.name}/$id: the id belongs to another local owner; not pulled'));
       return false;
     }
     _link(t, id, _canonRemote(t, id, r), r.rev);
@@ -726,11 +731,12 @@ class SyncEngine {
       try {
         snap = await _remote.pull();
       } catch (e) {
-        rep.failures.add('تعذر الجلب: لم يتغير شيء محليًّا ($e)');
+        rep.diagnostics.add('pull: ${e.runtimeType}');
+        rep.failures.add(tr('تعذر الجلب: لم يتغير شيء محليًّا', 'Could not fetch from the server. Nothing changed on this device.'));
         return rep;
       }
       if (!snap.complete) {
-        rep.failures.add('لقطة الخادم ناقصة: لم يتغير شيء (الغياب ليس حذفًا)');
+        rep.failures.add(tr('لقطة الخادم ناقصة: لم يتغير شيء (الغياب ليس حذفًا)', 'The server snapshot was incomplete. Nothing changed (missing is not deleted).'));
         return rep;
       }
       final rc = _Reconciler(this, snap, rep);
@@ -746,7 +752,8 @@ class SyncEngine {
           rethrow;
         }
       } catch (e) {
-        rep.failures.add('تعذرت المطابقة المحلية: $e');
+        rep.diagnostics.add('local-apply: ${e.runtimeType}');
+        rep.failures.add(tr('تعذرت المطابقة المحلية. لم يتغير شيء على الجهاز.', 'Could not apply the changes locally. Nothing changed on this device.'));
         return rep;
       }
       if (rc.planned.isEmpty) return rep;
@@ -778,7 +785,7 @@ class SyncEngine {
       if (!conflicted) return rep;
       // تعارض: الخادم لم يطبق شيئًا؛ نجلب من جديد ونحسم ونعيد.
     }
-    rep.failures.add('تعارض متكرر مع الخادم؛ ستُعاد المحاولة في المزامنة التالية');
+    rep.failures.add(tr('تعارض متكرر مع الخادم؛ ستُعاد المحاولة في المزامنة التالية', 'Repeated conflict with the server; it will be retried on the next sync.'));
     return rep;
   }
 
@@ -796,7 +803,7 @@ class SyncEngine {
       // تغيير أيٍّ منها في الخادم يكسر هذا التصنيف؛ يغطيه test/sync_chunking_test.dart ومعاينة tool/f14_live.py.
       final syncCap = msg.contains('sync_cap_') || msg.contains('zakat_report_json_size');
       if (alertsCap) {
-        rep.failures.add('المزامنة اتوقفت لأن عدد التنبيهات عدّى الحد الأقصى (٢٠٠). امسح تنبيهات زيادة ثم حاول تاني.');
+        rep.failures.add(tr('المزامنة اتوقفت لأن عدد التنبيهات عدّى الحد الأقصى (٢٠٠). امسح تنبيهات زيادة ثم حاول تاني.', 'Sync stopped because the number of alerts passed the limit (200). Delete some alerts and try again.'));
         return _ChunkResult.fatal;
       }
       if (syncCap) {
@@ -815,7 +822,8 @@ class SyncEngine {
         if (!rep.quarantined.contains(l)) rep.quarantined.add(l);
         return _ChunkResult.ok;
       }
-      rep.failures.add('الرفع لم يكتمل (لم يُثبَّت هذا الجزء في الخادم أو لم نعرف). بياناتك المحلية سليمة وهنعيد المحاولة.');
+      rep.diagnostics.add('push: ${e.runtimeType}');
+      rep.failures.add(tr('الرفع لم يكتمل (لم يُثبَّت هذا الجزء في الخادم أو لم نعرف). بياناتك المحلية سليمة وهنعيد المحاولة.', 'The upload did not finish (we cannot tell whether this part was saved on the server). Your local data is safe and it will be retried.'));
       return _ChunkResult.fatal;
     }
     if (!res.ok) return _ChunkResult.conflict;
@@ -836,7 +844,7 @@ class SyncEngine {
         } else {
           final rev = res.revs['${t.name}/$id'];
           if (rev == null) {
-            rep.failures.add('${t.name}/$id: الخادم لم يُرجع رقم نسخة');
+            rep.failures.add(tr('${t.name}/$id: الخادم لم يُرجع رقم نسخة', '${t.name}/$id: the server did not return a version number'));
             continue;
           }
           _link(t, id, p.content!, rev);
@@ -846,7 +854,8 @@ class SyncEngine {
       _db.execute('COMMIT');
     } catch (e) {
       _db.execute('ROLLBACK');
-      rep.failures.add('تعذر تسجيل نتيجة الرفع: $e');
+      rep.diagnostics.add('commit-result: ${e.runtimeType}');
+      rep.failures.add(tr('تعذر تسجيل نتيجة الرفع. بياناتك المحلية سليمة وهنعيد المحاولة.', 'Could not record the upload result. Your local data is safe and it will be retried.'));
     }
   }
 

@@ -39,6 +39,6 @@ void main() {
     }
     // ignore: avoid_print
     print('REMAINING_ARABIC_LITERAL_LINES=$n');
-    expect(n, lessThan(262), reason: 'baseline at this commit; lower it as translation proceeds');
+    expect(n, lessThan(250), reason: 'baseline at this commit; lower it as translation proceeds');
   });
 }

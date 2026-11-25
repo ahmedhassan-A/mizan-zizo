@@ -162,8 +162,11 @@ class _ChartWithAxes extends StatelessWidget {
     final lo = vals.reduce((a, b) => a < b ? a : b);
     final small = TextStyle(color: p.muted, fontSize: MizanType.s12);
     return Semantics(
-      label: 'رسم سعر الجرام من ${pts.length} يوم متسجل على الجهاز، من ${format.dateLabel(pts.first.date)} إلى ${format.dateLabel(pts.last.date)}. '
+      label: tr(
+          'رسم سعر الجرام من ${pts.length} يوم متسجل على الجهاز، من ${format.dateLabel(pts.first.date)} إلى ${format.dateLabel(pts.last.date)}. '
           'أقل سعر ${format.egpExact(lo)} للجرام وأعلى سعر ${format.egpExact(hi)} للجرام',
+          'Price-per-gram chart over ${pts.length} days saved on this device, from ${format.dateLabel(pts.first.date)} to ${format.dateLabel(pts.last.date)}. '
+          'Lowest ${format.egpExact(lo)} per gram, highest ${format.egpExact(hi)} per gram'),
       excludeSemantics: true,
       child: Directionality(
         textDirection: TextDirection.ltr,

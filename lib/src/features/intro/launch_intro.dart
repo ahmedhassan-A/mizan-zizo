@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import '../../core/ui_lang.dart';
 import 'package:flutter/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -62,7 +63,7 @@ class _LaunchIntroState extends State<LaunchIntro> with SingleTickerProviderStat
     final p = context.palette;
     if (_finished) return const SizedBox.shrink();
     return Semantics(
-      label: 'افتتاحية ميزان، المس للتخطي',
+      label: tr('افتتاحية ميزان، المس للتخطي', 'Mizan intro, tap to skip'),
       button: true,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
