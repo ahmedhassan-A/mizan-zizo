@@ -375,6 +375,8 @@ class _SaleRow extends StatelessWidget {
     final p = context.palette;
     final asset = kAssetByCode[sale.assetCode];
     final profit = sale.realizedProfitEgp;
+    // اتجاه العرض عند دقّة الحقل (عرض فقط): ربح يُقرب إلى صفر يُعرض محايدًا.
+    final profitDs = MizanFormat.displaySign(profit, decimals: 0);
     final net = sale.grossEgp - sale.feesEgp;
     final d = sale.soldAt.toLocal();
     final date = '${d.year}/${d.month.toString().padLeft(2, '0')}/${d.day.toString().padLeft(2, '0')}';
@@ -400,10 +402,10 @@ class _SaleRow extends StatelessWidget {
                   textDirection: TextDirection.ltr,
                   style: TextStyle(color: p.muted, fontSize: MizanType.s12)),
               Text(
-                '${profit >= Decimal.zero ? '+' : '−'}${format.egp(profit.abs())}',
+                '${profitDs > 0 ? '+' : profitDs < 0 ? '−' : ''}${format.egp(profit.abs())}',
                 textDirection: TextDirection.ltr,
                 style: TextStyle(
-                  color: profit >= Decimal.zero ? p.up : p.down,
+                  color: profitDs > 0 ? p.up : profitDs < 0 ? p.down : p.faint,
                   fontSize: MizanType.s14,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),

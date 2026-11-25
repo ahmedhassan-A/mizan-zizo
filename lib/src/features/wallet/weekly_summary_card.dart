@@ -76,6 +76,9 @@ class _WeeklySummaryCardState extends ConsumerState<WeeklySummaryCard> {
     final pct = old.totalEgp == Decimal.zero || pricesStale
         ? null
         : (delta / old.totalEgp).toDecimal(scaleOnInfinitePrecision: 28) * Decimal.fromInt(100);
+    // اتجاه العرض عند دقّة الحقل (عرض فقط): ما يُقرب إلى صفر يُعرض محايدًا.
+    final deltaDs = MizanFormat.displaySign(delta, decimals: 0);
+    final pctDs = pct == null ? 0 : MizanFormat.displaySign(pct, decimals: 1);
 
     return Dismissible(
       key: const ValueKey('weekly-summary'),
@@ -98,9 +101,9 @@ class _WeeklySummaryCardState extends ConsumerState<WeeklySummaryCard> {
                   ),
                   if (pct != null)
                     Icon(
-                      delta >= Decimal.zero ? Icons.arrow_upward : Icons.arrow_downward,
+                      deltaDs > 0 ? Icons.arrow_upward : deltaDs < 0 ? Icons.arrow_downward : Icons.remove,
                       size: 18,
-                      color: delta >= Decimal.zero ? p.up : p.down,
+                      color: deltaDs > 0 ? p.up : deltaDs < 0 ? p.down : p.faint,
                     ),
                   IconButton(
                     tooltip: tr('اخفِ ملخص الأسبوع', 'Hide the weekly summary'),
@@ -117,12 +120,12 @@ class _WeeklySummaryCardState extends ConsumerState<WeeklySummaryCard> {
                           ? tr('قيمة محفظتك التقديرية النهارده ${format.egp(widget.currentTotal)}', 'Your estimated portfolio value today is ${format.egp(widget.currentTotal)}')
                           : tr(
                               'قيمة محفظتك التقديرية النهارده ${format.egp(widget.currentTotal)} — فرق عن لقطة قديمة '  // l10n-ok: inside a multi-line tr-call; English twin follows
-                              '${ltrIsolate('${delta >= Decimal.zero ? '+' : '−'}${format.egp(delta.abs())}')}'
-                              ' ${ltrIsolate('(${delta >= Decimal.zero ? '+' : '−'}${format.number(pct.abs(), decimals: 1)}%)')}'
+                              '${ltrIsolate('${deltaDs > 0 ? '+' : deltaDs < 0 ? '−' : ''}${format.egp(delta.abs())}')}'
+                              ' ${ltrIsolate('(${pctDs > 0 ? '+' : pctDs < 0 ? '−' : ''}${format.number(pct.abs(), decimals: 1)}%)')}'
                               ' — مش عائد: الإضافة والبيع بيأثروا',  // l10n-ok: inside a multi-line tr-call; English twin follows
                               'Your estimated portfolio value today is ${format.egp(widget.currentTotal)} - change from an old snapshot '
-                              '${ltrIsolate('${delta >= Decimal.zero ? '+' : '−'}${format.egp(delta.abs())}')}'
-                              ' ${ltrIsolate('(${delta >= Decimal.zero ? '+' : '−'}${format.number(pct.abs(), decimals: 1)}%)')}'
+                              '${ltrIsolate('${deltaDs > 0 ? '+' : deltaDs < 0 ? '−' : ''}${format.egp(delta.abs())}')}'
+                              ' ${ltrIsolate('(${pctDs > 0 ? '+' : pctDs < 0 ? '−' : ''}${format.number(pct.abs(), decimals: 1)}%)')}'
                               ' - not a return: additions and sales affect it',
                             ),
                       style: TextStyle(color: p.muted, fontSize: MizanType.s12, height: 1.5),

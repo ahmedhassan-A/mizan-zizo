@@ -10,7 +10,8 @@ import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
 
 /// شارة التغير: سهم دائمًا مع اللون (5.3: لا لون وحده يحمل معنى).
-/// ممنوع طباعة «0.00%» إلا إذا حُسبت فعلًا صفرًا من إغلاق حقيقي (9.8).
+/// ممنوع طباعة «0.00%» كاتجاه: ما يُقرب إلى صفر عند دقّة العرض (خانتان) يُعرض
+/// محايدًا — سهم مسطّح ولون باهت وبلا إشارة (9.8). عرض فقط؛ القيمة الخام لا تتغير.
 class ChangeBadge extends StatelessWidget {
   const ChangeBadge({super.key, required this.changePct, required this.format});
 
@@ -24,16 +25,17 @@ class ChangeBadge extends StatelessWidget {
       return Text('—', style: TextStyle(color: p.faint, fontSize: MizanType.s14));
     }
     final v = changePct!;
+    final ds = MizanFormat.displaySign(v, decimals: 2);
     final Color color;
     final IconData arrow;
-    if (v > Decimal.zero) {
+    if (ds > 0) {
       color = p.up;
       arrow = Icons.arrow_drop_up;
-    } else if (v < Decimal.zero) {
+    } else if (ds < 0) {
       color = p.down;
       arrow = Icons.arrow_drop_down;
     } else {
-      color = p.faint; // باهت للصفر الحقيقي
+      color = p.faint; // باهت للصفر المعروض (صفر حقيقي أو أدنى من دقّة العرض)
       arrow = Icons.remove;
     }
     return Row(
@@ -42,7 +44,7 @@ class ChangeBadge extends StatelessWidget {
       children: [
         Icon(arrow, color: color, size: 20),
         Text(
-          format.percent(v, alwaysSign: true),
+          ds == 0 ? format.percent(v.abs()) : format.percent(v, alwaysSign: true),
           style: TextStyle(
             color: color,
             fontSize: MizanType.s14,

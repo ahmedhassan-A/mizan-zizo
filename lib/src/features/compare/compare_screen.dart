@@ -309,12 +309,16 @@ class _ResultCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final color = result.rose ? p.up : p.down;
+    // اتجاه العرض عند دقّة الحقل (عرض فقط؛ القيم الخام لا تتغير): ما يُقرب
+    // إلى صفر يُعرض محايدًا بلا إشارة ولا لون اتجاه ولا سهم.
+    final diffDs = MizanFormat.displaySign(result.diffEgp, decimals: 0);
+    final color = diffDs > 0 ? p.up : diffDs < 0 ? p.down : p.faint;
     // كل مقطع موسوم داخل عازل LTR: الإشارة قبل الأرقام والنسبة بعدها دائمًا.
-    final diffSign = result.diffEgp >= Decimal.zero ? '+' : '−';
+    final diffSign = diffDs > 0 ? '+' : diffDs < 0 ? '−' : '';
     final diffSpan = ltrIsolate('$diffSign${format.egp(result.diffEgp.abs())}');
     final pct = result.changePct;
-    final pctSign = (pct == null || pct >= Decimal.zero) ? '+' : '−';
+    final pctDs = pct == null ? 0 : MizanFormat.displaySign(pct, decimals: 1);
+    final pctSign = pctDs > 0 ? '+' : pctDs < 0 ? '−' : '';
     final pctSpan = pct == null
         ? ''
         : ' ${ltrIsolate('($pctSign${format.number(pct.abs(), decimals: 1)}%)')}';
@@ -340,7 +344,7 @@ class _ResultCard extends StatelessWidget {
             const SizedBox(height: MizanSpacing.x3),
             Row(
               children: [
-                Icon(result.rose ? Icons.arrow_upward : Icons.arrow_downward, color: color, size: 20),
+                Icon(diffDs > 0 ? Icons.arrow_upward : diffDs < 0 ? Icons.arrow_downward : Icons.remove, color: color, size: 20),
                 const SizedBox(width: 6),
                 // Flexible: النص يتصغّر/يلتف بدل تجاوز يمين السطر عند الخط الكبير.
                 Flexible(
@@ -362,7 +366,7 @@ class _ResultCard extends StatelessWidget {
             if (result.weightEffectEgp != null) ...[
               const SizedBox(height: MizanSpacing.x2),
               Text(
-                tr('أثر الفرق على الوزن اللي دخلته: ${ltrIsolate('${result.weightEffectEgp! >= Decimal.zero ? '+' : ''}${format.egp(result.weightEffectEgp!)}')}', 'Effect of the difference on the weight you entered: ${ltrIsolate('${result.weightEffectEgp! >= Decimal.zero ? '+' : ''}${format.egp(result.weightEffectEgp!)}')}'),
+                tr('أثر الفرق على الوزن اللي دخلته: ${ltrIsolate('${MizanFormat.displaySign(result.weightEffectEgp!, decimals: 0) > 0 ? '+' : MizanFormat.displaySign(result.weightEffectEgp!, decimals: 0) < 0 ? '−' : ''}${format.egp(result.weightEffectEgp!.abs())}')}', 'Effect of the difference on the weight you entered: ${ltrIsolate('${MizanFormat.displaySign(result.weightEffectEgp!, decimals: 0) > 0 ? '+' : MizanFormat.displaySign(result.weightEffectEgp!, decimals: 0) < 0 ? '−' : ''}${format.egp(result.weightEffectEgp!.abs())}')}'),
                 style: TextStyle(color: p.muted, fontSize: MizanType.s12),
               ),
             ],

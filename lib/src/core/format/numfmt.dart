@@ -36,6 +36,17 @@ class MizanFormat {
     return out;
   }
 
+  /// اتجاه العرض عند دقّة خانات الحقل (9.5): ما يُقرب إلى صفر عند دقّة العرض
+  /// يُعرض محايدًا — لا إشارة ولا لون اتجاه ولا سهم. يستخدم تقريب number() نفسه
+  /// حتى تتفق الإشارة واللون مع المقدار المعروض دائمًا. عرض فقط: القيم الخام
+  /// والحسابات والتخزين لا تتغير.
+  static int displaySign(Decimal value, {required int decimals}) {
+    final r = value.round(scale: decimals);
+    if (r > Decimal.zero) return 1;
+    if (r < Decimal.zero) return -1;
+    return 0;
+  }
+
   /// مبلغ بالجنيه: «3,657 ج» — الأرقام تعزل LTR في الواجهة عبر الثيم.
   String egp(Decimal value, {int decimals = 0}) =>
       UiLang.english ? 'EGP ${number(value, decimals: decimals)}' : '${number(value, decimals: decimals)} ج';  // l10n-ok: Arabic half of the egp display branch (English twin on the same line)
