@@ -440,6 +440,19 @@ void main() {
       expect(tester.takeException(), isNull, reason: 'bottom frame must not overflow at 2x/320px');
       await expectLater(find.byType(MaterialApp),
           matchesGoldenFile('goldens/proof_zakat_screen_${en ? "en" : "ar"}_2x_320_bottom.png'));
+      // Reviewer 146: the wrapped label must not crowd out the input - focus the cash field
+      // and really enter values at 320px/2x, then capture the focused state.
+      final fields = find.byType(TextField);
+      await tester.enterText(fields.first, '100'); // karat 24 weight
+      await tester.enterText(fields.last, '50000'); // cash
+      await tester.tap(fields.last);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(tester.widget<TextField>(fields.first).controller!.text, '100');
+      expect(tester.widget<TextField>(fields.last).controller!.text, '50000');
+      expect(tester.takeException(), isNull,
+          reason: 'focused field with entered value must not overflow at 2x/320px');
+      await expectLater(find.byType(MaterialApp),
+          matchesGoldenFile('goldens/proof_zakat_screen_${en ? "en" : "ar"}_2x_320_input.png'));
     });
   }
 
