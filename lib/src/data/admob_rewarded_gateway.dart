@@ -45,22 +45,16 @@ class _Prepared implements PreparedRewardedAd {
   bool _shown = false;
 
   @override
-  Future<RewardedAdOutcome> show() {
+  Future<RewardedAdOutcome> show({required void Function() onEarned}) {
     final ad = _ad;
     if (ad == null) return Future.value(RewardedAdOutcome.failed);
     _shown = true;
-    final latch = RewardedShowLatch();
+    final latch = RewardedShowLatch(onEarned: onEarned, disposeAd: ad.dispose);
     ad.fullScreenContentCallback = FullScreenContentCallback(
-      onAdDismissedFullScreenContent: (a) {
-        a.dispose();
-        latch.onDismissed();
-      },
-      onAdFailedToShowFullScreenContent: (a, _) {
-        a.dispose();
-        latch.onFailedToShow();
-      },
+      onAdDismissedFullScreenContent: (_) => latch.onDismissed(),
+      onAdFailedToShowFullScreenContent: (_, _) => latch.onFailedToShow(),
     );
-    ad.show(onUserEarnedReward: (_, _) => latch.onEarned());
+    ad.show(onUserEarnedReward: (_, _) => latch.onUserEarned());
     return latch.outcome;
   }
 

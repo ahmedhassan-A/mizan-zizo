@@ -1,1 +1,4 @@
 #include "Generated.xcconfig"
+// Real AdMob app ID: define ADMOB_APP_ID in the untracked AdMobRelease.xcconfig.
+// Missing/sample/malformed => the Run Script phase fails the build (see Runner project).
+#include? "AdMobRelease.xcconfig"

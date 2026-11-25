@@ -1,1 +1,4 @@
 #include "Generated.xcconfig"
+// Google's official sample AdMob app ID (debug only). Release/Profile get the real ID from
+// the untracked AdMobRelease.xcconfig; the Run Script phase fails the build if it is missing.
+ADMOB_APP_ID=ca-app-pub-3940256099942544~3347511713

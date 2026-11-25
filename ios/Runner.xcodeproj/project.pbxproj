@@ -264,7 +264,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "/bin/sh \"$FLUTTER_ROOT/packages/flutter_tools/bin/xcode_backend.sh\" build";
+			shellScript = "if [ \"${CONFIGURATION#Debug}\" = \"$CONFIGURATION\" ]; then\n  if ! printf '%s' \"$ADMOB_APP_ID\" | grep -Eq '^ca-app-pub-[0-9]{16}~[0-9]{10}$' || [ \"$ADMOB_APP_ID\" = 'ca-app-pub-3940256099942544~3347511713' ]; then\n    echo 'error: ADMOB_APP_ID is missing, malformed or the sample ID. Release/Profile builds need the real AdMob app ID in ios/Flutter/AdMobRelease.xcconfig. Refusing to build an app that would crash at launch or ship test IDs.' >&2\n    exit 1\n  fi\nfi\n/bin/sh \"$FLUTTER_ROOT/packages/flutter_tools/bin/xcode_backend.sh\" build";
 		};
 /* End PBXShellScriptBuildPhase section */
 
