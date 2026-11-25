@@ -9,6 +9,9 @@ import '../../data/auth_state.dart';
 import '../../data/drive_backup.dart';
 import '../../data/gold_ohlc.dart';
 import '../../data/sync_providers.dart';
+import '../../data/alerts_providers.dart';
+import '../../data/portfolio_providers.dart';
+import '../../data/push_service.dart';
 import '../../data/pricing_service.dart';
 import '../../pricing/models.dart';
 import '../../theme/app_theme.dart';
@@ -121,6 +124,10 @@ class AdminStatusScreen extends ConsumerWidget {
         error: (_, _) => [row(tr('الأسعار', 'Prices'), tr('آخر جلب فشل', 'Last fetch failed'), color: p.down)],
       ),
     ];
+    String countOf(AsyncValue<List<Object?>> v) => v.when(
+        data: (l) => '${l.length}',
+        loading: () => tr('بيتحمّل...', 'Loading...'),
+        error: (_, _) => tr('القراءة فشلت', 'Read failed'));
     final conflicts = ref.watch(conflictsProvider);
     final syncCards = <Widget>[
       row(tr('الدخول', 'Sign-in'), auth.isGuest ? tr('ضيف', 'Guest') : tr('داخل', 'Signed in')),
@@ -158,6 +165,17 @@ class AdminStatusScreen extends ConsumerWidget {
         flag(tr('حذف الحساب', 'Account deletion'), ref.watch(accountDeletionEnabledProvider)),
         flag(tr('لوحة المالك', 'Owner panel'), ref.watch(adminAccessProvider)),
         flag(tr('الشموع اليومية', 'Daily candles'), hasSource),
+        flag(tr('إرسال الإشعارات', 'Push sending'), ref.watch(pushSenderLiveProvider)),
+      ]),
+      card(tr('البيانات على الجهاز', 'Data on this device'), Icons.storage_outlined, [
+        row(tr('الشنط', 'Bags'), countOf(ref.watch(bagsProvider))),
+        row(tr('المبيعات', 'Sales'), countOf(ref.watch(salesProvider))),
+        row(tr('الأهداف', 'Goals'), countOf(ref.watch(goalsProvider))),
+        row(tr('تنبيهات اتفعّلت', 'Fired alerts'), countOf(ref.watch(alertEventsProvider))),
+        row(tr('تنبيهات غير مقروءة', 'Unread alerts'), ref.watch(alertEventsProvider).when(
+            data: (l) => '${l.where((e) => !e.read).length}',
+            loading: () => tr('بيتحمّل...', 'Loading...'),
+            error: (_, _) => tr('القراءة فشلت', 'Read failed'))),
       ]),
       card(tr('النسخ الاحتياطي', 'Backup'), Icons.cloud_outlined, backupCards),
       card(tr('تحكم حساس (مقفول)', 'Sensitive controls (locked)'), Icons.lock_outline, [
