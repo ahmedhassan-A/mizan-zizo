@@ -6,6 +6,7 @@ import 'package:decimal/decimal.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mizan/l10n/strings_ext.dart';
 import 'package:mizan/src/core/format/numfmt.dart';
 import 'package:mizan/src/core/ui_lang.dart';
 import 'package:mizan/src/data/price_history.dart';
@@ -153,7 +154,7 @@ void main() {
         expect(find.byIcon(Icons.arrow_downward), findsNothing);
         expect(find.byIcon(Icons.arrow_upward), findsNothing);
         expect(find.byIcon(Icons.remove), findsWidgets);
-        await expectLater(find.byType(CompareScreen), matchesGoldenFile(english ? 'goldens/compare_neutral_en.png' : 'goldens/compare_neutral.png'));
+        if (!english) await expectLater(find.byType(CompareScreen), matchesGoldenFile('goldens/compare_neutral.png'));
       });
       testWidgets('$lang: صعود +0.4 → محايد (لا + ولا سهم صاعد)', (t) async {
         UiLang.english = english;
@@ -175,5 +176,37 @@ void main() {
         expect(find.byIcon(Icons.arrow_downward), findsOneWidget);
       });
     }
+
+    // مضيف إنجليزي حقيقي: نفس مندوبات التوطين الفعلية للتطبيق (AppStrings) ولغة en، بدل المضيف العربي الثابت أعلاه.
+    testWidgets('EN real localization host: neutral state composition', (t) async {
+      UiLang.english = true;
+      t.view.physicalSize = const Size(780, 1688);
+      t.view.devicePixelRatio = 2.0;
+      addTearDown(t.view.reset);
+      await t.pumpWidget(ProviderScope(
+        overrides: [
+          compareUnlockProvider.overrideWith((ref) => true),
+          priceHistoryProvider.overrideWithValue(_Hist('3000', '2999.6')),
+        ],
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: MizanTheme.dark(),
+          locale: const Locale('en'),
+          localizationsDelegates: [AppStrings.delegate, ...GlobalMaterialLocalizations.delegates],
+          supportedLocales: AppStrings.supportedLocales,
+          home: const CompareScreen(),
+        ),
+      ));
+      await t.pumpAndSettle();
+      final state = t.state(find.byType(CompareScreen)) as dynamic;
+      state.debugSetDates(DateTime.utc(2026, 11, 1), DateTime.utc(2026, 11, 20));
+      await t.pump();
+      await t.tap(find.text('Compare'));
+      await t.pumpAndSettle();
+      expect(find.textContaining('−'), findsNothing);
+      expect(find.byIcon(Icons.arrow_downward), findsNothing);
+      expect(find.byIcon(Icons.remove), findsWidgets);
+      await expectLater(find.byType(CompareScreen), matchesGoldenFile('goldens/compare_neutral_en_realhost.png'));
+    });
   });
 }
