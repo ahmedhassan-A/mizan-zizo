@@ -5,7 +5,6 @@ import 'package:flutter/services.dart' as services;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart' hide LockState;
 import 'package:mizan/src/app.dart';
 import 'package:mizan/src/nav/wave_nav.dart';
@@ -15,7 +14,6 @@ import 'package:mizan/src/data/lock_state.dart';
 import 'package:mizan/src/data/portfolio_db.dart';
 import 'package:mizan/src/data/portfolio_providers.dart';
 import 'package:mizan/src/data/pricing_service.dart';
-import 'package:mizan/src/features/widgets/mizan_widgets.dart' show kMaxContentWidth;
 import 'package:mizan/src/pricing/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
