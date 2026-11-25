@@ -243,9 +243,19 @@ void main() {
       expect(find.byIcon(Icons.remove), findsWidgets);
     }
 
+    // إثبات وصول فعلي لحقل الوزن: عودة للأعلى بسحب حقيقي ثم إدخال قيمة والتحقق منها.
+    Future<void> proveWeightInput(WidgetTester t) async {
+      await t.drag(find.byType(Scrollable).first, const Offset(0, 800));
+      await t.pumpAndSettle();
+      await t.enterText(find.byType(TextField), '21');
+      await t.pump();
+      expect(t.widget<TextField>(find.byType(TextField)).controller!.text, '21', reason: 'حقل الوزن متاح وقابل للتحرير');
+    }
+
     testWidgets('EN real host, narrow 320 logical: neutral state composition', (t) async {
       await pumpRealHost(t, const Size(640, 1688));
       await expectLater(find.byType(CompareScreen), matchesGoldenFile('goldens/compare_neutral_en_realhost_narrow.png'));
+      await proveWeightInput(t);
     });
 
     testWidgets('EN real host, 2x text scale: neutral state composition', (t) async {
@@ -255,6 +265,44 @@ void main() {
       await t.drag(find.byType(Scrollable).first, const Offset(0, -500));
       await t.pumpAndSettle();
       await expectLater(find.byType(CompareScreen), matchesGoldenFile('goldens/compare_neutral_en_realhost_2x_scrolled.png'));
+      await proveWeightInput(t);
+    });
+
+    // نفس الإثبات بالمضيف العربي: ضيق و2x مع سحب حقيقي.
+    Future<void> runCompareAr(WidgetTester t, Size physical, {double textScale = 1.0}) async {
+      UiLang.english = false;
+      t.view.physicalSize = physical;
+      t.view.devicePixelRatio = 2.0;
+      addTearDown(t.view.reset);
+      if (textScale != 1.0) {
+        t.platformDispatcher.textScaleFactorTestValue = textScale;
+        addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      }
+      await t.pumpWidget(host(const CompareScreen(), overrides: [
+        compareUnlockProvider.overrideWith((ref) => true),
+        priceHistoryProvider.overrideWithValue(_Hist('3000', '2999.6')),
+      ]));
+      await t.pumpAndSettle();
+      final state = t.state(find.byType(CompareScreen)) as dynamic;
+      state.debugSetDates(DateTime.utc(2026, 11, 1), DateTime.utc(2026, 11, 20));
+      await t.pump();
+      await t.tap(find.text('قارن'));
+      await t.pumpAndSettle();
+    }
+
+    testWidgets('AR host, narrow 320 logical: input and result reachable with real scroll', (t) async {
+      await runCompareAr(t, const Size(640, 1688));
+      await expectLater(find.byType(CompareScreen), matchesGoldenFile('goldens/compare_neutral_ar_narrow.png'));
+      await proveWeightInput(t);
+    });
+
+    testWidgets('AR host, 2x text scale: input and result reachable with real scroll', (t) async {
+      await runCompareAr(t, const Size(780, 1688), textScale: 2.0);
+      await expectLater(find.byType(CompareScreen), matchesGoldenFile('goldens/compare_neutral_ar_2x.png'));
+      await t.drag(find.byType(Scrollable).first, const Offset(0, -500));
+      await t.pumpAndSettle();
+      await expectLater(find.byType(CompareScreen), matchesGoldenFile('goldens/compare_neutral_ar_2x_scrolled.png'));
+      await proveWeightInput(t);
     });
   });
 }

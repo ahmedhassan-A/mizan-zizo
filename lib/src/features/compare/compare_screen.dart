@@ -247,7 +247,8 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
                         keyboardType: const TextInputType.numberWithOptions(decimal: true),
                         textDirection: TextDirection.ltr,
                         decoration: InputDecoration(
-                          labelText: tr('وزن اختياري بالجرامات', 'Optional weight in grams'),
+                          // label (لا labelText) حتى يلتف النص لسطرين عند تكبير الخط بدل أن يُقتطع «الجرامات»
+                          label: Text(tr('وزن اختياري بالجرامات', 'Optional weight in grams')),
                           hintText: '21',
                         ),
                       ),
