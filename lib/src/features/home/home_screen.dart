@@ -406,16 +406,31 @@ class HeroSparkline extends StatelessWidget {
           'Global 21K per-gram price from days saved on this device, ${days.length} saved ${days.length == 1 ? 'day' : 'days'}, ${up ? 'trending up' : 'trending down'}'),
       child: ExcludeSemantics(
         child: SizedBox(
-          height: 110,
+          height: 124,
           width: double.infinity,
           child: Directionality(
             textDirection: TextDirection.ltr,
-            child: CustomPaint(painter: _SparkPainter(days, p.gold, p.hairline, DefaultTextStyle.of(context).style.copyWith(color: p.faint, fontSize: 10, height: 1, fontWeight: FontWeight.w400))),
+            child: CustomPaint(painter: _SparkPainter(days, p.gold, p.hairline, DefaultTextStyle.of(context).style.copyWith(color: p.faint, fontSize: 11, height: 1, fontWeight: FontWeight.w400))),
           ),
         ),
       ),
     );
   }
+}
+
+/// تسميات المحور: القيم المسجّلة الفعلية فقط (أعلى/أدنى)، وقيمة واحدة إن كانت السلسلة ثابتة.
+List<String> heroAxisLabels(List<double> v) {
+  String num(double x) {
+    final t = x.round().toString();
+    final b = StringBuffer();
+    for (var k = 0; k < t.length; k++) {
+      if (k > 0 && (t.length - k) % 3 == 0) b.write(',');
+      b.write(t[k]);
+    }
+    return b.toString();
+  }
+  final lo = v.reduce((a, b) => a < b ? a : b), hi = v.reduce((a, b) => a > b ? a : b);
+  return hi - lo < 1e-9 ? [num(hi)] : [num(hi), num(lo)];
 }
 
 class _SparkPainter extends CustomPainter {
@@ -469,9 +484,12 @@ class _SparkPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final vals = [for (final d in days) d.$2];
-    var lo = vals.reduce((a, b) => a < b ? a : b), hi = vals.reduce((a, b) => a > b ? a : b);
-    if (hi - lo < 1e-9) { lo -= 1; hi += 1; }
-    const top = 8.0, bottom = 16.0, gutter = 36.0;
+    final realLo = vals.reduce((a, b) => a < b ? a : b), realHi = vals.reduce((a, b) => a > b ? a : b);
+    var lo = realLo, hi = realHi;
+    final flat = hi - lo < 1e-9;
+    // التمديد للتخطيط فقط؛ الأرقام المكتوبة دائمًا القيم المسجّلة الفعلية.
+    if (flat) { lo -= 1; hi += 1; }
+    const top = 20.0, bottom = 18.0, gutter = 46.0;
     final plotH = size.height - top - bottom;
     // خطوط شبكة خافتة (ثلاثة) كالمرجع؛ القيمتان الحدّيتان الفعليتان فقط تُكتبان.
     final grid = Paint()..color = base.withValues(alpha: 0.28)..strokeWidth = 0.6;
@@ -518,11 +536,18 @@ class _SparkPainter extends CustomPainter {
       }
       i = j + 1;
     }
-    _label(canvas, hi.round().toString(), Offset(0, top));
-    _label(canvas, lo.round().toString(), Offset(0, top + plotH));
-    String fmt(DateTime d) => '${d.month}/${d.day}';
-    _label(canvas, fmt(days.first.$1), Offset(gutter, size.height - 6));
-    _label(canvas, fmt(days.last.$1), Offset(size.width, size.height - 6), right: true);
+    _label(canvas, tr('ج/جم', 'EGP/g'), const Offset(0, 6));
+    if (flat) {
+      _label(canvas, heroAxisLabels(vals).first, Offset(0, top + plotH / 2 - 8));
+    } else {
+      _label(canvas, heroAxisLabels(vals).first, const Offset(0, top + 9));
+      _label(canvas, heroAxisLabels(vals).last, Offset(0, top + plotH - 9));
+    }
+    final y0 = days.first.$1, y1 = days.last.$1;
+    final withYear = y0.year != y1.year;
+    String fmt(DateTime d) => withYear ? '${d.year}/${d.month}/${d.day}' : '${d.month}/${d.day}';
+    _label(canvas, fmt(y0), Offset(gutter, size.height - 6));
+    _label(canvas, fmt(y1), Offset(size.width, size.height - 6), right: true);
   }
 
   @override
