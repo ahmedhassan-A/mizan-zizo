@@ -32,7 +32,7 @@ Future<String> readCappedText(Stream<List<int>> body, int maxBytes) async {
   await for (final chunk in body) {
     bytes.add(chunk);
     if (bytes.length > maxBytes) {
-      throw const SpotUnavailable('رد كبير بشكل غير طبيعي');
+      throw const SpotUnavailable('response too large');
     }
   }
   return utf8.decode(bytes.takeBytes());
@@ -58,25 +58,25 @@ Future<String> defaultHttpGetText(Uri uri) async {
         wait = Duration(seconds: (secs != null && secs > 0) ? secs : 120);
         if (wait < const Duration(seconds: 120)) wait = const Duration(seconds: 120);
       }
-      throw SpotUnavailable('HTTP ${res.statusCode} من ${uri.host}', retryAfter: wait);
+      throw SpotUnavailable('HTTP ${res.statusCode} from ${uri.host}', retryAfter: wait);
     }
     if (res.contentLength > kMaxPriceResponseBytes) {
-      throw SpotUnavailable('رد كبير بشكل غير طبيعي من ${uri.host}');
+      throw SpotUnavailable('response too large from ${uri.host}');
     }
     return await readCappedText(res, kMaxPriceResponseBytes).timeout(const Duration(seconds: 10));
   } on SpotUnavailable {
     rethrow;
   } catch (e) {
-    throw SpotUnavailable('تعذر الاتصال بـ ${uri.host}');
+    throw SpotUnavailable('connection failed: ${uri.host}');
   } finally {
     client.close(force: true);
   }
 }
 
 Decimal _positive(Object? v, String what) {
-  if (v is! num || !v.isFinite) throw SpotUnavailable('قيمة غير صالحة: $what');
+  if (v is! num || !v.isFinite) throw SpotUnavailable('invalid value: $what');
   final d = parsePositiveDecimal(v.toString());
-  if (d == null || d <= zero) throw SpotUnavailable('قيمة غير صالحة: $what');
+  if (d == null || d <= zero) throw SpotUnavailable('invalid value: $what');
   return d;
 }
 
@@ -103,7 +103,7 @@ class LiveSpotProvider implements SpotProvider {
   Future<String> _guarded(Uri uri) async {
     final until = _blockedUntil[uri.host];
     if (until != null && _now().isBefore(until)) {
-      throw SpotUnavailable('المصدر ${uri.host} طلب التمهل؛ لا طلبات حتى انتهاء المهلة');
+      throw SpotUnavailable('source ${uri.host} asked to slow down; no requests until cooldown ends');
     }
     try {
       return await _get(uri);
@@ -119,15 +119,15 @@ class LiveSpotProvider implements SpotProvider {
     try {
       j = jsonDecode(body);
     } catch (_) {
-      throw SpotUnavailable('رد غير مفهوم لسعر $symbol');
+      throw SpotUnavailable('unrecognized response for $symbol');
     }
     if (j is! Map || j['symbol'] != symbol || j['currency'] != 'USD') {
-      throw SpotUnavailable('رد غير متطابق لسعر $symbol');
+      throw SpotUnavailable('mismatched response for $symbol');
     }
     final price = _positive(j['price'], symbol);
     final ts = DateTime.tryParse('${j['updatedAt']}');
     if (ts == null || !ts.isUtc && !'${j['updatedAt']}'.endsWith('Z')) {
-      throw SpotUnavailable('طابع زمني غير صالح لـ $symbol');
+      throw SpotUnavailable('invalid timestamp for $symbol');
     }
     return (price, ts.toUtc());
   }
@@ -163,22 +163,22 @@ class LiveSpotProvider implements SpotProvider {
     try {
       fx = jsonDecode(results[2] as String);
     } catch (_) {
-      throw const SpotUnavailable('رد غير مفهوم لأسعار العملات');
+      throw const SpotUnavailable('unrecognized FX response');
     }
-    if (fx is! List) throw const SpotUnavailable('رد غير متطابق لأسعار العملات');
+    if (fx is! List) throw const SpotUnavailable('mismatched FX response');
     final perUsd = <String, Decimal>{};
     DateTime? fxAsOf;
     for (final e in fx) {
       if (e is Map && e['base'] == 'USD' && e['quote'] is String && _fxQuotes.contains(e['quote'])) {
         perUsd[e['quote'] as String] = _positive(e['rate'], 'USD/${e['quote']}');
         final d = DateTime.tryParse('${e['date']}');
-        if (d == null) throw SpotUnavailable('تاريخ غير صالح لسعر ${e['quote']}');
+        if (d == null) throw SpotUnavailable('invalid date for ${e['quote']}');
         final du = DateTime.utc(d.year, d.month, d.day);
         if (fxAsOf == null || du.isBefore(fxAsOf)) fxAsOf = du;
       }
     }
     for (final q in _fxQuotes) {
-      if (!perUsd.containsKey(q)) throw SpotUnavailable('ينقص سعر العملة $q');
+      if (!perUsd.containsKey(q)) throw SpotUnavailable('missing FX quote $q');
     }
     final usdEgp = perUsd['EGP']!;
     // العملة مقابل الجنيه = (جنيه لكل دولار) ÷ (عملة لكل دولار).
@@ -190,12 +190,12 @@ class LiveSpotProvider implements SpotProvider {
     final now = _now().toUtc();
     // أسعار العملات مرجعية يومية: نرفض ما هو أقدم من 5 أيام (عطلة نهاية الأسبوع والأعياد تُغطّى).
     if (fxAsOf == null || now.difference(fxAsOf) > const Duration(days: 5)) {
-      throw const SpotUnavailable('أسعار العملات قديمة جدًّا');
+      throw const SpotUnavailable('FX quotes too old');
     }
     var captured = xauTs.isBefore(xagTs) ? xauTs : xagTs;
     if (captured.isAfter(now)) captured = now; // ساعة الخادم أسبق من ساعة الجهاز: لا طابع من المستقبل.
     if (now.difference(captured) > maxMetalAge) {
-      throw const SpotUnavailable('أسعار المعادن قديمة جدًّا لتُعرض حية');
+      throw const SpotUnavailable('metal quotes too old to show live');
     }
     return SpotBundle(
       xauUsd: xau,
