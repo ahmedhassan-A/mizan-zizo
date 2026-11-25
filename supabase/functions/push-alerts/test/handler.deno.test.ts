@@ -1,9 +1,11 @@
 // Deno-only: drives the REAL index.ts request handler with a stubbed global fetch (no network, no real client calls).
+// All env values and payloads are synthetic test values (no real secrets); globals are restored in the last test.
 // Run: cd supabase/functions && deno test --lock=deno.lock --frozen --cached-only --allow-env --allow-read push-alerts/test/handler.deno.test.ts
 import assert from "node:assert/strict";
 
 // deno-lint-ignore no-explicit-any
 const g = globalThis as any;
+const realServe = g.Deno.serve;
 let handler: ((req: Request) => Promise<Response>) | undefined;
 g.Deno.serve = (h: (req: Request) => Promise<Response>) => { handler = h; return {}; };
 Deno.env.set("SUPABASE_URL", "https://proj.example.test");
@@ -54,4 +56,10 @@ for (const [name, xau, egp] of [["zero XAU", 0, 48.5], ["negative XAU", -4100, 4
     assert.deepEqual(sideEffectCalls(), []);
   });
 }
-Deno.test("restore fetch", () => { g.fetch = realFetch; });
+Deno.test("restore globals (fetch, Deno.serve) and synthetic env", () => {
+  g.fetch = realFetch;
+  g.Deno.serve = realServe;
+  for (const k of ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "FCM_SERVICE_ACCOUNT"]) Deno.env.delete(k);
+  assert.equal(globalThis.fetch, realFetch);
+  assert.equal(g.Deno.serve, realServe);
+});
