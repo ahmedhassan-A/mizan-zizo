@@ -107,8 +107,8 @@ String syncFailureMessage(SyncReport rep) {
     final n = rep.quarantined.length;
     final names = rep.quarantined.join(tr('، ', ', '));
     b.write(tr(
-      'المزامنة اترفع منها ${rep.pushed} بس: $n عنصر ما اترفعش لأن حجمه أكبر من حد المزامنة، وهو: $names. '  // l10n-ok: inside a multi-line tr() call (line above); English twin is the next argument
-          'ده مش هيتحل بإعادة المحاولة، والعنصر باقي على جهازك سليم ومش متزامن مع حسابك.',  // l10n-ok: continuation of the same tr() call
+      'المزامنة اترفع منها ${rep.pushed} بس: $n عنصر ما اترفعش لأن حجمه أكبر من حد المزامنة، وهو: $names. '  // l10n-ok: inside a multi-line tr-call (starts on the line above); English twin is the next argument
+          'ده مش هيتحل بإعادة المحاولة، والعنصر باقي على جهازك سليم ومش متزامن مع حسابك.',  // l10n-ok: continuation of the same multi-line tr-call
       'Sync uploaded only ${rep.pushed}: $n item(s) were not uploaded because they are over the sync size limit: $names. '
           'Retrying will not fix this. The item stays intact on your device and is not synced to your account.',
     ));
@@ -127,14 +127,14 @@ String syncFailureMessage(SyncReport rep) {
 String syncDoneMessage(SyncReport rep) {
   final pulled = rep.pulledNew + rep.pulledUpdated;
   final deleted = rep.deletedLocal + rep.deletedRemote;
-  final ar = StringBuffer('اتزامن: ${rep.pushed} اترفع، $pulled اتسحب');  // l10n-ok: Arabic buffer paired with en buffer; both passed to tr() at return
+  final ar = StringBuffer('اتزامن: ${rep.pushed} اترفع، $pulled اتسحب');  // l10n-ok: Arabic buffer paired with en buffer; both passed to tr at return
   final en = StringBuffer('Synced: ${rep.pushed} uploaded, $pulled downloaded');
   if (deleted > 0) {
-    ar.write('، $deleted حذف');  // l10n-ok: Arabic buffer paired with en buffer; both passed to tr() at return
+    ar.write('، $deleted حذف');  // l10n-ok: Arabic buffer paired with en buffer; both passed to tr at return
     en.write(', $deleted deleted');
   }
   if (rep.conflicts > 0) {
-    ar.write('، ${rep.conflicts} تعارض اتحسم لصالح نسخة السيرفر ونسختك محفوظة للمراجعة');  // l10n-ok: Arabic buffer paired with en buffer; both passed to tr() at return
+    ar.write('، ${rep.conflicts} تعارض اتحسم لصالح نسخة السيرفر ونسختك محفوظة للمراجعة');  // l10n-ok: Arabic buffer paired with en buffer; both passed to tr at return
     en.write(', ${rep.conflicts} conflict(s) resolved in favour of the server version; yours is saved for review');
   }
   return tr(ar.toString(), en.toString());

@@ -52,6 +52,32 @@ void main() {
     print('REMAINING_ARABIC_LITERAL_LINES=$n');
     // ignore: avoid_print
     print('EXEMPTED_DOCUMENTED_LINES=${exempt.length}');
-    expect(n, lessThan(160), reason: 'baseline at this commit; lower it as translation proceeds');
+    // Reviewable control (reviewer 122): an exemption only counts when its file's exempted-line
+    // count matches this reviewed manifest, so adding a marker silently fails the test. Update
+    // the manifest in the same reviewed change that adds or removes an exemption.
+    const manifest = <String, int>{
+      'lib/src/app.dart': 1,
+      'lib/src/core/assets/catalog.dart': 16,
+      'lib/src/core/format/numfmt.dart': 18,
+      'lib/src/core/money/money.dart': 2,
+      'lib/src/data/portfolio_db.dart': 2,
+      'lib/src/data/push_display.dart': 4,
+      'lib/src/data/sync_engine.dart': 1,
+      'lib/src/data/sync_providers.dart': 5,
+      'lib/src/features/converter/converter_screen.dart': 1,
+      'lib/src/features/intro/launch_intro.dart': 1,
+      'lib/src/features/more/backup_panel.dart': 1,
+      'lib/src/features/more/sync_conflicts_screen.dart': 28,
+      'lib/src/features/zakat/zakat_pdf.dart': 8,
+    };
+    final perFile = <String, int>{};
+    for (final e in exempt) {
+      final path = e.substring(0, e.indexOf(':'));
+      perFile[path] = (perFile[path] ?? 0) + 1;
+    }
+    expect(perFile, manifest, reason: 'exemption manifest drift: a marker was added or removed without review');
+    // Ratchet bound to the actual remaining baseline (reviewer 122): lower it as translation
+    // proceeds; any increase fails.
+    expect(n, lessThanOrEqualTo(33), reason: 'baseline at this commit; lower it as translation proceeds');
   });
 }
