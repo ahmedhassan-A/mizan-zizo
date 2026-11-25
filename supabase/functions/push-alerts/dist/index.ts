@@ -252,6 +252,95 @@ const alertMessage = (token: string, uid: string, ruleId: string, asset: string)
 const isUnregistered = (status: number, body: string) =>
   status === 404 || /UNREGISTERED|registration-token-not-registered/.test(body);
 
+// ---- eval_runner.ts
+// Cursor choreography for push-alerts evaluate: read-window selection with graceful degradation
+// and CAS persist, behind a minimal injectable client so node tests drive the REAL decision paths.
+// Query construction (A/B keyset) stays in the Deno entrypoint; everything about WHICH read runs,
+// what gets reported, and when the cursor may be written lives here.
+
+type CursorFetch =
+  | { kind: "error" }                       // table/migration absent or unreadable
+  | { kind: "no-row" }                      // singleton row missing
+  | { kind: "ok"; cursor: EvalCursor | null };
+
+interface EvalClient {
+  fetchCursor(): Promise<CursorFetch>;
+  recreateCursorRow(): Promise<boolean>;
+  readTop(): Promise<ReadResult>;
+  readAfter(cur: EvalCursor): Promise<ReadResult>;
+  writeCursorCas(prev: EvalCursor | null, next: EvalCursor | null): Promise<"written" | "cas-lost" | "write-error">;
+  /** Unconditional reset (no id in the filter): the only safe way past a poisoned cursor,
+   *  whose own value may be too large to transport inside a CAS predicate. */
+  resetCursor(next: EvalCursor | null): Promise<"written" | "write-error">;
+}
+
+/** Above this combined key length the value is not transported again (URL limits); the app only
+ *  ever generates ~22-char "alert-<microseconds>" ids, so this bounds transport, not user data. */
+const CURSOR_TRANSPORT_MAX = 512;
+function cursorTransportable(cur: EvalCursor | null): boolean {
+  return cur === null || cur.ownerId.length + cur.ruleId.length <= CURSOR_TRANSPORT_MAX;
+}
+
+interface WindowSelection {
+  read: ReadResult;
+  /** The cursor value this run started from (CAS precondition); null = fresh pass. */
+  prevCursor: EvalCursor | null;
+  /** Distinct states: ok | no-row-recreated | no-row-create-failed | read-error | resume-read-failed. */
+  cursorRead: string;
+  /** Whether a cursor write is allowed at the end of this run. */
+  writeAllowed: boolean;
+}
+
+/** Picks this run's rule window. Never hard-fails alerting on cursor problems:
+ *  unreadable/absent cursor or a failed resume read (e.g. oversized client id breaking the
+ *  transport) degrades to a from-the-top pass with the cursor left un-advanced rather than
+ *  a repeated 500 that denies every tenant their alerts. */
+async function selectWindow(client: EvalClient): Promise<WindowSelection> {
+  const cur = await client.fetchCursor();
+  if (cur.kind === "error") {
+    return { read: await client.readTop(), prevCursor: null, cursorRead: "read-error", writeAllowed: false };
+  }
+  if (cur.kind === "no-row") {
+    if (await client.recreateCursorRow()) {
+      return { read: await client.readTop(), prevCursor: null, cursorRead: "no-row-recreated", writeAllowed: true };
+    }
+    return { read: await client.readTop(), prevCursor: null, cursorRead: "no-row-create-failed", writeAllowed: false };
+  }
+  if (cur.cursor === null) {
+    return { read: await client.readTop(), prevCursor: null, cursorRead: "ok", writeAllowed: true };
+  }
+  const resumed = await client.readAfter(cur.cursor);
+  if (!resumed.error) {
+    // Cursor at/past the tail (or its rows went inactive): wrap to the top for this run.
+    if (resumed.rules.length === 0) {
+      return { read: await client.readTop(), prevCursor: null, cursorRead: "ok", writeAllowed: true };
+    }
+    return { read: resumed, prevCursor: cur.cursor, cursorRead: "ok", writeAllowed: true };
+  }
+  // Resume read failed (oversized id, transport limit, ...): serve from the top this run.
+  // The poison must then be CLEARED by persistCursor via resetCursor (no id in the request);
+  // a plain CAS would carry the same oversized value and fail again, re-poisoning every run.
+  return { read: await client.readTop(), prevCursor: cur.cursor, cursorRead: "resume-read-failed", writeAllowed: true };
+}
+
+/** Where the next cursor lands, with poisoning recovery and re-poison prevention.
+ *  Outcomes: written | reset-written | reset-oversize | cas-lost | write-error | skipped. */
+async function persistCursor(
+  client: EvalClient, sel: WindowSelection, next: EvalCursor | null,
+): Promise<string> {
+  if (!sel.writeAllowed) return "skipped";
+  // Never store a key we cannot transport next run.
+  if (!cursorTransportable(next)) {
+    const r = sel.cursorRead === "resume-read-failed" ? await client.resetCursor(null) : await client.writeCursorCas(sel.prevCursor, null);
+    return r === "written" ? "reset-oversize" : r;
+  }
+  if (sel.cursorRead === "resume-read-failed") {
+    return (await client.resetCursor(next)) === "written" ? "reset-written" : "write-error";
+  }
+  return await client.writeCursorCas(sel.prevCursor, next);
+}
+
+
 // ---- index.ts
 // Push sender (FCM HTTP v1). NOT DEPLOYED, NOT RUN: needs the FCM service identity (Supabase function secret FCM_SERVICE_ACCOUNT)
 // (function secret). Cron auth is a vault secret checked via public.push_cron_ok (no env secret). Secrets live only in Supabase function secrets, never in the app or repo.
@@ -353,47 +442,60 @@ async function evaluate() {
   // read fails; in that gap we still alert (from the top, like the pre-cursor version) but never write.
   // States are reported distinctly: read-error (migration/table absent), no-row-recreated (singleton
   // missing: recreated, races ignored), or ok.
-  const curRow = await c.from("push_eval_cursor").select("owner_id,rule_id").eq("id", 1).maybeSingle();
-  let cursorOk = !curRow.error;
-  let cursorRead = curRow.error ? "read-error" : curRow.data ? "ok" : "no-row-recreated";
-  if (!curRow.error && !curRow.data) {
-    const ins = await c.from("push_eval_cursor").upsert({ id: 1 }, { onConflict: "id", ignoreDuplicates: true });
-    if (ins.error) { cursorOk = false; cursorRead = "no-row-create-failed"; }
-  }
-  let cursor: EvalCursor | null = curRow.data?.owner_id ? { ownerId: String(curRow.data.owner_id), ruleId: String(curRow.data.rule_id) } : null;
+  // Cursor choreography (eval_runner.ts, node-tested): which window runs, what is reported,
+  // when the cursor may be written. Query construction stays here over the real client.
   // Resume after the cursor WITHOUT PostgREST or-grammar (alerts.id is client-chosen text; raw
   // interpolation can alter/break the shared query). Two parameterized queries instead:
   // A = same owner, id > cursor id (bounded by the 200-alerts-per-user server cap, one page);
   // B = owner_id > cursor owner (paged keyset via .gt with a parameterized value). Merged in memory.
   const COLS = "id,owner_id,asset_code,kind,direction,threshold_egp,basis,cooldown_min,active,last_triggered_at";
-  const readFrom = async (cur: EvalCursor | null) => {
-    if (!cur) {
-      return await readAllRules(async (from: number, to: number) => {
+  const readTop = () => readAllRules(async (from: number, to: number) => {
+    const pg = await c.from("alerts").select(COLS)
+      .eq("active", true).eq("kind", "threshold").order("owner_id").order("id").range(from, to);
+    return { rows: (pg.data as Rule[]) ?? [], error: !!pg.error };
+  });
+  const client: EvalClient = {
+    fetchCursor: async () => {
+      const r = await c.from("push_eval_cursor").select("owner_id,rule_id").eq("id", 1).maybeSingle();
+      if (r.error) return { kind: "error" };
+      if (!r.data) return { kind: "no-row" };
+      return { kind: "ok", cursor: r.data.owner_id ? { ownerId: String(r.data.owner_id), ruleId: String(r.data.rule_id) } : null };
+    },
+    recreateCursorRow: async () => {
+      const ins = await c.from("push_eval_cursor").upsert({ id: 1 }, { onConflict: "id", ignoreDuplicates: true });
+      return !ins.error;
+    },
+    readTop,
+    readAfter: async (cur: EvalCursor) => {
+      const a = await c.from("alerts").select(COLS)
+        .eq("active", true).eq("kind", "threshold").eq("owner_id", cur.ownerId).gt("id", cur.ruleId).order("id").limit(RULES_PAGE);
+      if (a.error) return { rules: [], error: true, capped: false };
+      const b = await readAllRules(async (from: number, to: number) => {
         const pg = await c.from("alerts").select(COLS)
-          .eq("active", true).eq("kind", "threshold").order("owner_id").order("id").range(from, to);
+          .eq("active", true).eq("kind", "threshold").gt("owner_id", cur.ownerId).order("owner_id").order("id").range(from, to);
         return { rows: (pg.data as Rule[]) ?? [], error: !!pg.error };
       });
-    }
-    const a = await c.from("alerts").select(COLS)
-      .eq("active", true).eq("kind", "threshold").eq("owner_id", cur.ownerId).gt("id", cur.ruleId).order("id").limit(RULES_PAGE);
-    if (a.error) return { rules: [], error: true, capped: false };
-    const b = await readAllRules(async (from: number, to: number) => {
-      const pg = await c.from("alerts").select(COLS)
-        .eq("active", true).eq("kind", "threshold").gt("owner_id", cur.ownerId).order("owner_id").order("id").range(from, to);
-      return { rows: (pg.data as Rule[]) ?? [], error: !!pg.error };
-    });
-    if (b.error) return { rules: [], error: true, capped: false };
-    return { rules: mergeByKey(a.data as Rule[], b.rules), error: false, capped: b.capped || (a.data as Rule[]).length >= RULES_PAGE };
+      if (b.error) return { rules: [], error: true, capped: false };
+      return { rules: mergeByKey(a.data as Rule[], b.rules), error: false, capped: b.capped || (a.data as Rule[]).length >= RULES_PAGE };
+    },
+    writeCursorCas: async (prev: EvalCursor | null, next: EvalCursor | null) => {
+      let wr = c.from("push_eval_cursor").update({
+        owner_id: next?.ownerId ?? null, rule_id: next?.ruleId ?? null, updated_at: new Date().toISOString(),
+      }).eq("id", 1).select("id");
+      wr = prev === null ? wr.is("owner_id", null) : wr.eq("owner_id", prev.ownerId).eq("rule_id", prev.ruleId);
+      const done = await wr;
+      return done.error ? "write-error" : (done.data?.length ?? 0) > 0 ? "written" : "cas-lost";
+    },
+    resetCursor: async (next: EvalCursor | null) => {
+      const done = await c.from("push_eval_cursor").update({
+        owner_id: next?.ownerId ?? null, rule_id: next?.ruleId ?? null, updated_at: new Date().toISOString(),
+      }).eq("id", 1).select("id");
+      return done.error ? "write-error" : "written";
+    },
   };
-  let read = await readFrom(cursor);
-  if (read.error) return json({ ok: false, error: "db_read" }, 500);
-  if (read.rules.length === 0 && cursor) {
-    // Cursor at/past the tail (or its rows went inactive): wrap to the top for this run.
-    cursor = null;
-    read = await readFrom(null);
-    if (read.error) return json({ ok: false, error: "db_read" }, 500);
-  }
-  const rules = { data: read.rules };
+  const sel = await selectWindow(client);
+  if (sel.read.error) return json({ ok: false, error: "db_read" }, 500);
+  const rules = { data: sel.read.rules };
   const now = Date.now();
   let fired = 0, sent = 0, dropped = 0, reverted = 0, noDevice = 0, claimLost = 0;
   const why: Record<string, number> = {};
@@ -422,22 +524,11 @@ async function evaluate() {
   // Persist where the next run resumes: the last rule actually EVALUATED (not merely read).
   // A pass counts complete only with no timeout and no read cap: under a cap, continuing past
   // the last evaluated rule is what serves rows beyond RULES_MAX instead of skipping them every run.
-  const lastEv = outcome.lastKey ?? cursor;
-  const nxt = nextCursor(lastEv, passCompleted(timedOut, read.capped));
-  // Write outcome distinguished: written, cas-lost (an overlapping run advanced further; keep theirs),
-  // write-error (reported, never silently resembles CAS loss), skipped (no readable cursor this run).
-  let cursorWrite = "skipped";
-  if (cursorOk) {
-    let wr = c.from("push_eval_cursor").update({
-      owner_id: nxt?.ownerId ?? null, rule_id: nxt?.ruleId ?? null, updated_at: new Date().toISOString(),
-    }).eq("id", 1).select("id");
-    // CAS: only overwrite the exact value this run started from.
-    wr = cursor === null ? wr.is("owner_id", null) : wr.eq("owner_id", cursor.ownerId).eq("rule_id", cursor.ruleId);
-    const done = await wr;
-    cursorWrite = done.error ? "write-error" : (done.data?.length ?? 0) > 0 ? "written" : "cas-lost";
-  }
+  const lastEv = outcome.lastKey ?? sel.prevCursor;
+  const nxt = nextCursor(lastEv, passCompleted(timedOut, sel.read.capped));
+  const cursorWrite = await persistCursor(client, sel, nxt);
   await c.rpc("device_purge_stale");
-  return json({ ok: true, rules: rules.data.length, evaluated: outcome.evaluated, capped: read.capped, fired, sent, dropped, reverted, noDevice, claimLost, why, timedOut, resumedFrom: cursor, nextCursor: cursorWrite === "written" ? nxt : "not-written", cursorRead, cursorWrite });
+  return json({ ok: true, rules: rules.data.length, evaluated: outcome.evaluated, capped: sel.read.capped, fired, sent, dropped, reverted, noDevice, claimLost, why, timedOut, resumedFrom: sel.prevCursor, nextCursor: (cursorWrite === "written" || cursorWrite === "reset-written") ? nxt : "not-written", cursorRead: sel.cursorRead, cursorWrite });
 }
 
 Deno.serve(async (req: Request) => {
