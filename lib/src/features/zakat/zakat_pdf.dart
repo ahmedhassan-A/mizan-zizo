@@ -33,6 +33,10 @@ String get kZakatUnderReview => tr(kZakatUnderReviewAr, kZakatUnderReviewEn);
 /// «دون النصاب» — تسوية زائفة لحكم ما زال معلَّقًا (مراجعة 126).
 bool isZakatUnderReviewText(String dueText) =>
     dueText == kZakatUnderReviewAr || dueText == kZakatUnderReviewEn;
+// توافقية دائمة (مراجعة 127): السجلات المحفوظة تحمل نص إحدى هاتين الثابتتين حرفيًّا
+// بلغة وقت الحفظ. تغيير أي من النصين يكسر تعرُّف السجل التاريخي على حالته المعلَّقة،
+// فعند أي إعادة صياغة مستقبلية يُضاف النص الجديد إلى المطابقة ويُبقى القديم، ولا
+// تُعدَّل الثابتتان ولا تُرحَّل النصوص المخزنة.
 
 /// الأساس الشرعي في التقرير: عربي أصلي، وفي الإنجليزية ترجمة مع تنبيه بأنها بانتظار مراجعة مؤهلة.
 String get kZakatReportBasis => UiLang.english
