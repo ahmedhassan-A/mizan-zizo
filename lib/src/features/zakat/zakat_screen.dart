@@ -317,8 +317,8 @@ class _ZakatScreenState extends ConsumerState<ZakatScreen> {
               textDirection: TextDirection.ltr,
               textAlign: TextAlign.end,
               decoration: InputDecoration(
-                labelText: label,
-                labelStyle: TextStyle(color: p.muted),
+                // label (لا labelText) حتى يلتف «نقاء 925» وغيره عند تكبير الخط بدل الاقتطاع (كحقل المقارنة)
+                label: Text(label, style: TextStyle(color: p.muted)),
                 isDense: true,
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(MizanRadii.sm)),
               ),
@@ -358,8 +358,8 @@ class _ZakatScreenState extends ConsumerState<ZakatScreen> {
         textDirection: TextDirection.ltr,
         textAlign: TextAlign.end,
         decoration: InputDecoration(
-          labelText: tr('النقد بالجنيه المصري', 'Cash in Egyptian pounds'),
-          labelStyle: TextStyle(color: p.muted),
+          // label (لا labelText) حتى يلتف الاسم عند تكبير الخط بدل الاقتطاع (كحقل المقارنة)
+          label: Text(tr('النقد بالجنيه المصري', 'Cash in Egyptian pounds'), style: TextStyle(color: p.muted)),
           isDense: true,
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(MizanRadii.sm)),
         ),

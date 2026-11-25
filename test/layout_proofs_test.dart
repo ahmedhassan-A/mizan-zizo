@@ -26,7 +26,11 @@ import 'package:mizan/src/engines/zakat_engine.dart';
 import 'package:mizan/src/features/auth/forgot_screen.dart';
 import 'package:mizan/src/features/auth/login_screen.dart';
 import 'package:mizan/src/features/auth/reset_password_screen.dart';
+import 'package:mizan/src/data/pricing_service.dart';
 import 'package:mizan/src/features/legal/legal_screen.dart';
+import 'package:mizan/src/features/zakat/zakat_screen.dart';
+import 'package:mizan/src/pricing/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mizan/src/features/zakat/zakat_pdf.dart';
 import 'package:mizan/src/features/zakat/zakat_pdf_sheet.dart';
 import 'package:mizan/src/pricing/models.dart';
@@ -396,6 +400,46 @@ void main() {
           reason: 'error state must not overflow at 2x/320px');
       await expectLater(find.byType(MaterialApp),
           matchesGoldenFile('goldens/proof_reset_${en ? "en" : "ar"}_2x_320_form_error.png'));
+    });
+  }
+
+  for (final en in [false, true]) {
+    testWidgets('zakat screen ${en ? "en" : "ar"} 2x 320px bounded composition top+bottom',
+        (tester) async {
+      UiLang.english = en;
+      addTearDown(() => UiLang.english = false);
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      tester.view.physicalSize = const Size(640, 1600);
+      tester.view.devicePixelRatio = 2.0; // 320x800 logical
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(ProviderScope(
+        overrides: [spotProviderProvider.overrideWithValue(MockProvider())],
+        child: _frame(
+            Directionality(
+                textDirection: en ? TextDirection.ltr : TextDirection.rtl,
+                child: const ZakatScreen()),
+            en: en),
+      ));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(tester.takeException(), isNull, reason: 'top frame must not overflow at 2x/320px');
+      await expectLater(find.byType(MaterialApp),
+          matchesGoldenFile('goldens/proof_zakat_screen_${en ? "en" : "ar"}_2x_320.png'));
+      final scrollable = tester.state<ScrollableState>(find.byType(Scrollable).first);
+      var drags = 0;
+      while (drags < 20) {
+        final before = scrollable.position.pixels;
+        await tester.drag(find.byType(Scrollable).first, const Offset(0, -500));
+        await tester.pump(const Duration(milliseconds: 300));
+        drags++;
+        if ((scrollable.position.pixels - before).abs() < 0.5) break;
+      }
+      expect(drags, greaterThan(0));
+      expect(scrollable.position.pixels, greaterThan(0),
+          reason: 'bottom frame must be a real scrolled position');
+      expect(tester.takeException(), isNull, reason: 'bottom frame must not overflow at 2x/320px');
+      await expectLater(find.byType(MaterialApp),
+          matchesGoldenFile('goldens/proof_zakat_screen_${en ? "en" : "ar"}_2x_320_bottom.png'));
     });
   }
 
