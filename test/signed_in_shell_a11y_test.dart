@@ -105,7 +105,7 @@ void main() {
           // القائمة المقصودة: أكبر ListView ارتفاعًا في الشاشة (حتمي)، ونقفز لنهايتها الفعلية.
           final lists = find.byType(ListView).evaluate().toList()
             ..sort((x, y) => (y.size?.height ?? 0).compareTo(x.size?.height ?? 0));
-          final mustHaveList = k == 0 || k == 1 || k == 4;
+          final mustHaveList = k == 0 || k == 1 || k == 2 || k == 4; // المحفظة مأهولة = ListView
           if (mustHaveList) expect(lists, isNotEmpty, reason: '${names[k]} has a ListView (en=$en x$sc)');
           if (lists.isNotEmpty) {
             final lv = lists.first;
@@ -148,16 +148,19 @@ void main() {
           var worst = 0.0;
           var checked = 0;
           final horizontal = <String>[];
+          final clipped = <String>[];
           for (final e in find.descendant(of: find.byType(Scaffold).first, matching: find.byType(Text)).evaluate()) {
             final box = e.renderObject as RenderBox?;
             if (box == null || !box.attached || !box.hasSize) continue;
             final r = box.localToGlobal(Offset.zero) & box.size;
-            if (r.top < 0 || r.bottom > viewH) continue; // خارج الشاشة
             if (e.findAncestorWidgetOfExactType<WaveNav>() != null) continue; // نص الشريط نفسه (بالنسب لا بالموضع)
+            if (r.top < viewH && r.bottom > viewH) clipped.add('${(e.widget as Text).data} bottom=${r.bottom.toStringAsFixed(1)}');
+            if (r.top < 0 || r.bottom > viewH) continue; // خارج الشاشة
             checked++;
             if (r.left < -0.5 || r.right > 360.5) horizontal.add('${(e.widget as Text).data ?? (e.widget as Text).textSpan?.toPlainText()} l=${r.left.toStringAsFixed(1)} r=${r.right.toStringAsFixed(1)}');
             if (r.bottom > worst) worst = r.bottom;
           }
+          expect(clipped, isEmpty, reason: '${names[k]}: text straddling the screen bottom after scroll to end (en=$en x$sc)');
           expect(horizontal, isEmpty, reason: '${names[k]}: text beyond the 360dp width (en=$en x$sc)');
           expect(checked > 0, isTrue, reason: '${names[k]}: no visible text measured (vacuous check)');
           expect(worst <= navTop + 0.5, isTrue, reason: '${names[k]}: lowest visible text bottom $worst must be above nav top $navTop (en=$en x$sc, checked $checked)');
