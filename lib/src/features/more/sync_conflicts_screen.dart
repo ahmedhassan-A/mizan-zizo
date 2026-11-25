@@ -87,6 +87,11 @@ String _show(String key, Object? v, Map<String, Bag> bags, MizanFormat fmt) {
   if (key == 'asset_code') return kAssetByCode['$v']?.label ?? '$v';
   if (key == 'bag_id') return bagLabel('$v', bags, fmt);
   if (key == 'metal') return switch ('$v') { 'gold' => tr('ذهب', 'Gold'), 'silver' => tr('فضة', 'Silver'), _ => '$v' };
+  // Enum codes stored in the snapshot (alerts_db persists enum .name): bilingual value labels
+  // grounded in the alerts UI vocabulary (alerts_home); unknown codes fall back raw.
+  if (key == 'kind') return switch ('$v') { 'threshold' => tr('حد السعر', 'Price limit'), 'changePct' => tr('نسبة التغير', 'Change %'), _ => '$v' };
+  if (key == 'direction') return switch ('$v') { 'above' => tr('يوصل فوق', 'Goes above'), 'below' => tr('ينزل تحت', 'Drops below'), _ => '$v' };
+  if (key == 'basis') return switch ('$v') { 'raw' => tr('خام', 'Raw'), 'buy' => tr('لو هتشتري', 'If you buy'), 'sell' => tr('لو هتبيع كسر', 'If you sell as scrap'), _ => '$v' };
   final t = '$v';
   final d = Decimal.tryParse(t);
   if (d != null && _gramFields.contains(key)) return tr('${fmt.number(d)} جم', '${fmt.number(d)} g');

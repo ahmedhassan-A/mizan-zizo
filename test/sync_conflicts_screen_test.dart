@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:decimal/decimal.dart';
@@ -116,6 +117,51 @@ void main() {
     db.close();
   });
 
+
+  Future<PortfolioDb> seededWithAlertConflict(WidgetTester t) async {
+    final db = await t.runAsync(seeded) as PortfolioDb;
+    db.connection.execute(
+      "INSERT INTO sync_conflicts (owner_id, tbl, row_id, kind, local_json, remote_json, at, seen) "
+      "VALUES (?, 'alerts', 'a1', 'both-edited', ?, ?, '2026-11-22T00:00:00.000Z', 0)",
+      [
+        owner,
+        jsonEncode({'id': 'a1', 'owner_id': owner, 'asset_code': 'GOLD_24', 'kind': 'threshold', 'direction': 'above', 'basis': 'buy', 'threshold_egp': '3000'}),
+        jsonEncode({'id': 'a1', 'owner_id': owner, 'asset_code': 'GOLD_24', 'kind': 'changePct', 'direction': 'below', 'basis': 'sell', 'change_pct': '5'}),
+      ],
+    );
+    return db;
+  }
+
+  Future<void> pumpTall(WidgetTester t, PortfolioDb db) async {
+    await pump(t, db);
+    // The extra card may sit below the fold: grow the viewport so lazy rows build.
+    t.view.physicalSize = const Size(780, 4200);
+    await t.pumpAndSettle();
+  }
+
+  testWidgets('enum codes in the conflict preview render as Arabic labels (kind/direction/basis)', (t) async {
+    final db = await seededWithAlertConflict(t);
+    await pumpTall(t, db);
+    for (final w in ['حد السعر', 'نسبة التغير', 'يوصل فوق', 'ينزل تحت', 'لو هتشتري', 'لو هتبيع كسر']) {
+      expect(find.textContaining(w), findsWidgets, reason: 'Arabic label missing: $w');
+    }
+    for (final raw in ['threshold', 'changePct', "'above'", "'buy'"]) {
+      expect(find.textContaining(raw), findsNothing, reason: 'raw enum code leaked: $raw');
+    }
+    db.close();
+  });
+
+  testWidgets('enum codes in the conflict preview render as English labels (kind/direction/basis)', (t) async {
+    UiLang.english = true;
+    addTearDown(() => UiLang.english = false);
+    final db = await seededWithAlertConflict(t);
+    await pumpTall(t, db);
+    for (final w in ['Price limit', 'Change %', 'Goes above', 'Drops below', 'If you buy', 'If you sell as scrap']) {
+      expect(find.textContaining(w), findsWidgets, reason: 'English label missing: $w');
+    }
+    expect(find.textContaining('يوصل فوق'), findsNothing);
+    db.close();
+  });
 
   testWidgets('English mode: conflict screen texts are English; user notes and the double-count warning keep their meaning', (t) async {
     UiLang.english = true;
