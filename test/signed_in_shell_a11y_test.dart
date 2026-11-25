@@ -2,7 +2,6 @@ import 'support/flutter_paths.dart';
 import 'dart:io';
 
 import 'package:decimal/decimal.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart' as services;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
