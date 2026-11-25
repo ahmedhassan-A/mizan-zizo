@@ -247,7 +247,10 @@ class _WaveTab extends StatelessWidget {
     return Semantics(
       selected: active,
       button: true,
-      label: label,
+      // العدد الفعلي لقارئ الشاشة حتى لو الشارة المرئية «99+».
+      label: badgeCount > 0
+          ? '$label، ${tr('$badgeCount غير مقروء', '$badgeCount unread')}'
+          : label,
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(MizanRadii.pill),
@@ -273,12 +276,19 @@ class _WaveTab extends StatelessWidget {
                   if (badgeCount > 0)
                     PositionedDirectional(
                       top: 0,
-                      start: -6,
+                      // الحبّة العريضة تمتد للخارج فلا تغطي الجرس كله.
+                      start: badgeCount > 99 ? -16 : (badgeCount > 9 ? -10 : -6),
                       child: Container(
                         padding: const EdgeInsets.all(3),
                         decoration: BoxDecoration(
                           color: const Color(0xFFF0CE7A),
-                          shape: BoxShape.circle,
+                          // دائرة للرقم الواحد، وحبّة للرقمين فأكثر فلا يفيض النص.
+                          shape: badgeCount > 9
+                              ? BoxShape.rectangle
+                              : BoxShape.circle,
+                          borderRadius: badgeCount > 9
+                              ? BorderRadius.circular(10)
+                              : null,
                           // حلقة داكنة تفصل الشارة عن الجرس الذهبي خلفها.
                           border: Border.all(color: const Color(0xFF101318), width: 1.5),
                         ),
@@ -287,7 +297,9 @@ class _WaveTab extends StatelessWidget {
                           minHeight: 16,
                         ),
                         child: Text(
-                          '$badgeCount',
+                          badgeCount > 99 ? '99+' : '$badgeCount',
+                          // اتجاه ثابت: لا يتحول «99+» إلى «+99» داخل سياق RTL.
+                          textDirection: TextDirection.ltr,
                           textScaler: TextScaler.noScaling,
                           textAlign: TextAlign.center,
                           style: const TextStyle(
