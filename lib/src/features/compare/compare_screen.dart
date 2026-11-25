@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/assets/catalog.dart';
 import '../../core/format/numfmt.dart';
 import '../../data/price_history.dart';
+import '../../data/rewarded_ad.dart';
 import '../../data/pricing_service.dart';
 import '../../data/settings.dart';
 import '../../engines/compare_engine.dart';
@@ -115,6 +116,35 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
     });
   }
 
+  Future<void> _watchAd() async {
+    final outcome = await ref.read(rewardedCompareRequesterProvider).request();
+    if (!mounted || outcome == null || outcome == RewardedAdOutcome.earned) return;
+    final (title, body) = switch (outcome) {
+      RewardedAdOutcome.dismissed => (
+          tr('الإعلان اتقفل قبل ما يخلص', 'The ad was closed early'),
+          tr('الأداة ما اتفتحتش لأن الإعلان ما خلصش. تقدر تجرب تاني.', 'The tool did not open because the ad did not finish. You can try again.'),
+        ),
+      RewardedAdOutcome.failed => (
+          tr('مقدرناش نعرض الإعلان', 'We could not show the ad'),
+          tr('حصلت مشكلة في تحميل الإعلان، والأداة ما اتفتحتش. جرّب بعد شوية.', 'Something went wrong loading the ad, and the tool did not open. Try again in a bit.'),
+        ),
+      _ => (
+          tr('الإعلانات لسه مش مربوطة', 'Ads are not connected yet'),
+          tr('فتح الأداة بالإعلانات هيشتغل لما منصة الإعلانات تتربط فعلًا. مش هنعمل مشاهدة شكلية تفتح الأداة من غير إعلان حقيقي.', 'Opening the tool with ads will work once the ad platform is actually connected. We will not fake a view to open the tool without a real ad.'),
+        ),
+    };
+    await showDialog<void>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(title),
+        content: Text(body),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(c).pop(), child: Text(tr('تمام', 'OK'))),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
@@ -178,18 +208,7 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
                         child: FilledButton.icon(
                           style: FilledButton.styleFrom(
                               backgroundColor: p.gold, foregroundColor: p.onGold),
-                          onPressed: () => showDialog<void>(
-                            context: context,
-                            builder: (c) => AlertDialog(
-                              title: Text(tr('الإعلانات لسه مش مربوطة', 'Ads are not connected yet')),
-                              content: Text(
-                                tr('فتح الأداة بالإعلانات هيشتغل لما منصة الإعلانات تتربط فعلًا. مش هنعمل مشاهدة شكلية تفتح الأداة من غير إعلان حقيقي.', 'Opening the tool with ads will work once the ad platform is actually connected. We will not fake a view to open the tool without a real ad.'),
-                              ),
-                              actions: [
-                                TextButton(onPressed: () => Navigator.of(c).pop(), child: Text(tr('تمام', 'OK'))),
-                              ],
-                            ),
-                          ),
+                          onPressed: _watchAd,
                           icon: const Icon(Icons.play_circle_outline),
                           label: Text(tr('افتحها بمشاهدة إعلان', 'Open it by watching an ad')),
                         ),
