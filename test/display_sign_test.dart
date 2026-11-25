@@ -1,3 +1,5 @@
+import 'dart:io';
+import 'package:flutter/services.dart' as services;
 import 'package:flutter/widgets.dart' show Size, Locale;
 import 'package:riverpod/misc.dart' show Override;
 import 'package:decimal/decimal.dart';
@@ -13,6 +15,18 @@ import 'package:mizan/src/features/widgets/mizan_widgets.dart';
 import 'package:mizan/src/pricing/models.dart';
 import 'package:mizan/src/theme/app_theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/flutter_paths.dart';
+
+Future<void> _fonts() async {
+  final loader = services.FontLoader('IBMPlexSansArabic');
+  for (final f in ['assets/fonts/IBMPlexSansArabic-Regular.ttf', 'assets/fonts/IBMPlexSansArabic-Medium.ttf', 'assets/fonts/IBMPlexSansArabic-SemiBold.ttf']) {
+    loader.addFont(File(f).readAsBytes().then((b) => b.buffer.asByteData()));
+  }
+  await loader.load();
+  final icons = services.FontLoader('MaterialIcons')..addFont(File(materialIconsPath()).readAsBytes().then((b) => b.buffer.asByteData()));
+  await icons.load();
+}
 
 class _Hist implements PriceHistorySource {
   _Hist(String a, String b)
@@ -33,6 +47,7 @@ class _Hist implements PriceHistorySource {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   SharedPreferences.setMockInitialValues(<String, Object>{});
+  setUp(() async => _fonts());
   tearDown(() => UiLang.english = false);
 
   group('displaySign: اتجاه العرض عند دقّة الحقل', () {
@@ -138,6 +153,7 @@ void main() {
         expect(find.byIcon(Icons.arrow_downward), findsNothing);
         expect(find.byIcon(Icons.arrow_upward), findsNothing);
         expect(find.byIcon(Icons.remove), findsWidgets);
+        await expectLater(find.byType(CompareScreen), matchesGoldenFile(english ? 'goldens/compare_neutral_en.png' : 'goldens/compare_neutral.png'));
       });
       testWidgets('$lang: صعود +0.4 → محايد (لا + ولا سهم صاعد)', (t) async {
         UiLang.english = english;
