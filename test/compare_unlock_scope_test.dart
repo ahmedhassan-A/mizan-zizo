@@ -8,6 +8,19 @@ import 'package:mizan/src/data/auth_state.dart';
 import 'package:mizan/src/data/pricing_service.dart';
 import 'package:mizan/src/data/rewarded_ad.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
+
+import 'support/fake_rewarded_gateway.dart';
+
+class _ThrowingStore extends InMemorySharedPreferencesStore {
+  _ThrowingStore() : super.empty();
+  static int attempts = 0;
+  @override
+  Future<bool> setValue(String valueType, String key, Object value) async {
+    attempts++;
+    throw StateError('disk full');
+  }
+}
 
 class _Gw implements AuthGateway {
   final _c = StreamController<AuthIdentity?>.broadcast();
@@ -36,13 +49,6 @@ class _Gw implements AuthGateway {
   Future<AuthIdentity> updatePassword(String p) => throw UnimplementedError();
 }
 
-class _G implements RewardedAdGateway {
-  _G(this.run);
-  Future<RewardedAdOutcome> Function() run;
-  @override
-  Future<RewardedAdOutcome> showRewarded() => run();
-}
-
 void main() {
   final t0 = DateTime(2026, 11, 25, 12, 0);
   setUp(() {
@@ -54,15 +60,12 @@ void main() {
   Future<ProviderContainer> boot(
     _Gw gw,
     RewardedAdGateway g, {
-    Duration? timeout,
     bool watch = true,
   }) async {
     final c = ProviderContainer(
       overrides: [
         authGatewayProvider.overrideWithValue(gw),
         rewardedAdGatewayProvider.overrideWithValue(g),
-        if (timeout != null)
-          rewardedAdTimeoutProvider.overrideWithValue(timeout),
       ],
     );
     addTearDown(c.dispose);
@@ -82,13 +85,13 @@ void main() {
 
   test('grant survives a restart for the same account', () async {
     final gw = _Gw()..as('A');
-    var c = await boot(gw, _G(() async => RewardedAdOutcome.earned));
+    var c = await boot(gw, outcomeGateway(RewardedAdOutcome.earned));
     await c.read(rewardedCompareRequesterProvider).request();
     await settle();
     expect(c.read(compareUnlockProvider), isTrue);
     c.dispose();
     mizanClock = () => t0.add(const Duration(hours: 3));
-    c = await boot(gw, _G(() async => RewardedAdOutcome.unavailable));
+    c = await boot(gw, outcomeGateway(RewardedAdOutcome.dismissed));
     await settle();
     c.read(freshnessClockProvider.notifier).touch();
     expect(c.read(compareUnlockProvider), isTrue);
@@ -100,12 +103,12 @@ void main() {
 
   test('grant after 12h is gone after a restart', () async {
     final gw = _Gw()..as('A');
-    var c = await boot(gw, _G(() async => RewardedAdOutcome.earned));
+    var c = await boot(gw, outcomeGateway(RewardedAdOutcome.earned));
     await c.read(rewardedCompareRequesterProvider).request();
     await settle();
     c.dispose();
     mizanClock = () => t0.add(const Duration(hours: 12));
-    c = await boot(gw, _G(() async => RewardedAdOutcome.unavailable));
+    c = await boot(gw, outcomeGateway(RewardedAdOutcome.dismissed));
     await settle();
     expect(c.read(compareUnlockEndsAtProvider), isNull);
   });
@@ -114,7 +117,7 @@ void main() {
     'A to B in the same process and after a restart: B never gets As grant',
     () async {
       final gw = _Gw()..as('A');
-      var c = await boot(gw, _G(() async => RewardedAdOutcome.earned));
+      var c = await boot(gw, outcomeGateway(RewardedAdOutcome.earned));
       await c.read(rewardedCompareRequesterProvider).request();
       await settle();
       expect(c.read(compareUnlockProvider), isTrue);
@@ -131,7 +134,7 @@ void main() {
       );
       c.dispose();
       final gw2 = _Gw()..as('B');
-      c = await boot(gw2, _G(() async => RewardedAdOutcome.unavailable));
+      c = await boot(gw2, outcomeGateway(RewardedAdOutcome.dismissed));
       await settle();
       expect(c.read(compareUnlockEndsAtProvider), isNull);
     },
@@ -141,7 +144,7 @@ void main() {
     'guest grant does not carry to a signed-in user and vice versa',
     () async {
       final gw = _Gw();
-      final c = await boot(gw, _G(() async => RewardedAdOutcome.earned));
+      final c = await boot(gw, outcomeGateway(RewardedAdOutcome.earned));
       await c.read(rewardedCompareRequesterProvider).request();
       await settle();
       expect(c.read(compareUnlockProvider), isTrue);
@@ -156,7 +159,7 @@ void main() {
     () async {
       final gw = _Gw()..as('A');
       final hold = Completer<RewardedAdOutcome>();
-      final c = await boot(gw, _G(() => hold.future));
+      final c = await boot(gw, FakeRewardedGateway(() => hold.future));
       final f = c.read(rewardedCompareRequesterProvider).request();
       await settle();
       gw.as('B');
@@ -177,7 +180,11 @@ void main() {
   test('account changes during the ad with NO listener on the unlock provider: still not credited', () async {
     final gw = _Gw()..as('A');
     final hold = Completer<RewardedAdOutcome>();
-    final c = await boot(gw, _G(() => hold.future), watch: false);
+    final c = await boot(
+      gw,
+      FakeRewardedGateway(() => hold.future),
+      watch: false,
+    );
     final f = c.read(rewardedCompareRequesterProvider).request();
     await settle();
     gw.as('B');
@@ -187,39 +194,12 @@ void main() {
     expect(c.read(compareUnlockEndsAtProvider), isNull);
   });
 
-  test('hung gateway times out as failed, button usable again, late earned ignored', () async {
-    final gw = _Gw()..as('A');
-    final hold = Completer<RewardedAdOutcome>();
-    var calls = 0;
-    final c = await boot(
-      gw,
-      _G(() {
-        calls++;
-        return calls == 1
-            ? hold.future
-            : Future.value(RewardedAdOutcome.dismissed);
-      }),
-      timeout: const Duration(milliseconds: 50),
-    );
-    final r = c.read(rewardedCompareRequesterProvider);
-    expect(await r.request(), RewardedAdOutcome.failed);
-    hold.complete(RewardedAdOutcome.earned); // late callback
-    await settle();
-    expect(c.read(compareUnlockProvider), isFalse);
-    expect(
-      await r.request(),
-      RewardedAdOutcome.dismissed,
-      reason: 'not stuck busy',
-    );
-    expect(calls, 2);
-  });
-
   test('persisted record far in the future (clock set back) is capped at 12h from now', () async {
     SharedPreferences.setMockInitialValues(<String, Object>{
       CompareUnlockEndsAt.prefsKey:
-          'guest|${t0.add(const Duration(days: 30)).millisecondsSinceEpoch}',
+          '{"guest":${t0.add(const Duration(days: 30)).millisecondsSinceEpoch}}',
     });
-    final c = await boot(_Gw(), _G(() async => RewardedAdOutcome.unavailable));
+    final c = await boot(_Gw(), outcomeGateway(RewardedAdOutcome.dismissed));
     await settle();
     expect(
       c.read(compareUnlockEndsAtProvider),
@@ -231,18 +211,131 @@ void main() {
     for (final raw in [
       '',
       'garbage',
-      'guest|notanumber',
-      'user:Z|${t0.add(const Duration(hours: 1)).millisecondsSinceEpoch}',
+      '{"guest":"notanumber"}',
+      '[1,2]',
+      '{"user:Z":${t0.add(const Duration(hours: 1)).millisecondsSinceEpoch}}',
     ]) {
       SharedPreferences.setMockInitialValues(<String, Object>{
         CompareUnlockEndsAt.prefsKey: raw,
       });
-      final c = await boot(
-        _Gw(),
-        _G(() async => RewardedAdOutcome.unavailable),
-      );
+      final c = await boot(_Gw(), outcomeGateway(RewardedAdOutcome.dismissed));
       await settle();
       expect(c.read(compareUnlockEndsAtProvider), isNull, reason: raw);
     }
+  });
+
+  test(
+    'B earning keeps As granted 12h (per-scope map, both survive a restart)',
+    () async {
+      final gw = _Gw()..as('A');
+      var c = await boot(gw, outcomeGateway(RewardedAdOutcome.earned));
+      await c.read(rewardedCompareRequesterProvider).request();
+      await settle();
+      final aEnds = c.read(compareUnlockEndsAtProvider)!;
+      gw.as('B');
+      await settle();
+      expect(c.read(compareUnlockProvider), isFalse);
+      mizanClock = () => t0.add(const Duration(hours: 1));
+      c.read(freshnessClockProvider.notifier).touch();
+      await c.read(rewardedCompareRequesterProvider).request();
+      await settle();
+      expect(c.read(compareUnlockProvider), isTrue);
+      c.dispose();
+      // restart as A: A's original end time is intact
+      final c2 = await boot(
+        _Gw()..as('A'),
+        outcomeGateway(RewardedAdOutcome.dismissed),
+      );
+      await settle();
+      expect(c2.read(compareUnlockEndsAtProvider), aEnds);
+      // restart as B: B has its own
+      final c3 = await boot(
+        _Gw()..as('B'),
+        outcomeGateway(RewardedAdOutcome.dismissed),
+      );
+      await settle();
+      expect(
+        c3.read(compareUnlockEndsAtProvider),
+        t0.add(const Duration(hours: 13)),
+      );
+    },
+  );
+
+  test('old async load vs a new grant: the new grant wins', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      CompareUnlockEndsAt.prefsKey:
+          '{"guest":${t0.add(const Duration(hours: 2)).millisecondsSinceEpoch}}',
+    });
+    final c = ProviderContainer(
+      overrides: [
+        rewardedAdGatewayProvider.overrideWithValue(
+          outcomeGateway(RewardedAdOutcome.earned),
+        ),
+      ],
+    );
+    addTearDown(c.dispose);
+    c.listen(compareUnlockEndsAtProvider, (_, _) {});
+    c.read(freshnessClockProvider.notifier).touch();
+    // grant synchronously before the async load resolves
+    c
+        .read(compareUnlockEndsAtProvider.notifier)
+        .grantUntil(t0.add(const Duration(hours: 12)));
+    await settle();
+    expect(
+      c.read(compareUnlockEndsAtProvider),
+      t0.add(const Duration(hours: 12)),
+    );
+  });
+
+  test('persist-write failure: grant stays in memory (and across A-B-A), no crash', () async {
+    final gw = _Gw()..as('A');
+    final c = await boot(gw, outcomeGateway(RewardedAdOutcome.earned));
+    SharedPreferences.resetStatic();
+    SharedPreferencesStorePlatform.instance = _ThrowingStore();
+    c.read(compareUnlockEndsAtProvider.notifier).grantUntil(t0.add(const Duration(hours: 12)));
+    await settle();
+    expect(_ThrowingStore.attempts, greaterThan(0), reason: 'the write was really attempted and failed');
+    expect(c.read(compareUnlockProvider), isTrue);
+    gw.as('B');
+    await settle();
+    expect(c.read(compareUnlockProvider), isFalse);
+    gw.as('A');
+    await settle();
+    expect(c.read(compareUnlockProvider), isTrue, reason: 'in-memory copy survives scope flip');
+  });
+
+  test('scope changes while the old scope load is pending: load does not leak into the new scope', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      CompareUnlockEndsAt.prefsKey:
+          '{"guest":${t0.add(const Duration(hours: 2)).millisecondsSinceEpoch}}',
+    });
+    final gw = _Gw();
+    final c = await boot(gw, outcomeGateway(RewardedAdOutcome.dismissed));
+    gw.as('B'); // before the guest load had a chance to apply
+    await settle();
+    expect(c.read(compareUnlockProvider), isFalse);
+    gw.as(null);
+    await settle();
+    expect(
+      c.read(compareUnlockProvider),
+      isTrue,
+      reason: 'guest grant returns to guest only',
+    );
+  });
+
+  test('startup: guest request finishing after auth resolves to a user credits nobody', () async {
+    final gw = _Gw();
+    final hold = Completer<RewardedAdOutcome>();
+    final c = await boot(gw, FakeRewardedGateway(() => hold.future));
+    final f = c.read(rewardedCompareRequesterProvider).request();
+    await settle();
+    gw.as('A');
+    await settle();
+    hold.complete(RewardedAdOutcome.earned);
+    expect(await f, RewardedAdOutcome.accountChanged);
+    expect(c.read(compareUnlockProvider), isFalse);
+    gw.as(null);
+    await settle();
+    expect(c.read(compareUnlockProvider), isFalse);
   });
 }

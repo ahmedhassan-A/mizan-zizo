@@ -7,18 +7,7 @@ import 'package:mizan/src/data/interstitial_policy.dart';
 import 'package:mizan/src/data/pricing_service.dart';
 import 'package:mizan/src/data/rewarded_ad.dart';
 
-class _Fake implements RewardedAdGateway {
-  _Fake(this.next);
-  RewardedAdOutcome Function() next;
-  int calls = 0;
-  Completer<RewardedAdOutcome>? hold;
-  @override
-  Future<RewardedAdOutcome> showRewarded() {
-    calls++;
-    if (hold != null) return hold!.future;
-    return Future.value(next());
-  }
-}
+import 'support/fake_rewarded_gateway.dart';
 
 void main() {
   final t0 = DateTime(2026, 11, 25, 12, 0);
@@ -47,7 +36,7 @@ void main() {
     });
 
     test('earned: unlocks for exactly 12 hours', () async {
-      final c = make(_Fake(() => RewardedAdOutcome.earned));
+      final c = make(outcomeGateway(RewardedAdOutcome.earned));
       expect(
         await c.read(rewardedCompareRequesterProvider).request(),
         RewardedAdOutcome.earned,
@@ -59,21 +48,17 @@ void main() {
       expect(c.read(compareUnlockProvider), isTrue);
     });
 
-    for (final o in [
-      RewardedAdOutcome.dismissed,
-      RewardedAdOutcome.unavailable,
-      RewardedAdOutcome.failed,
-    ]) {
+    for (final o in [RewardedAdOutcome.dismissed, RewardedAdOutcome.failed]) {
       test('$o: no unlock', () async {
-        final c = make(_Fake(() => o));
+        final c = make(outcomeGateway(o));
         expect(await c.read(rewardedCompareRequesterProvider).request(), o);
         expect(c.read(compareUnlockEndsAtProvider), isNull);
         expect(c.read(compareUnlockProvider), isFalse);
       });
     }
 
-    test('gateway throws: failed, no unlock', () async {
-      final c = make(_Fake(() => throw StateError('sdk')));
+    test('show throws: failed, no unlock', () async {
+      final c = make(FakeRewardedGateway(() => throw StateError('sdk')));
       expect(
         await c.read(rewardedCompareRequesterProvider).request(),
         RewardedAdOutcome.failed,
@@ -81,14 +66,28 @@ void main() {
       expect(c.read(compareUnlockProvider), isFalse);
     });
 
+    test('load throws: failed, no unlock, nothing shown', () async {
+      final g = FakeRewardedGateway(
+        () async => RewardedAdOutcome.earned,
+        loadRun: () => throw StateError('load'),
+      );
+      final c = make(g);
+      expect(
+        await c.read(rewardedCompareRequesterProvider).request(),
+        RewardedAdOutcome.failed,
+      );
+      expect(g.shows, 0);
+      expect(c.read(compareUnlockProvider), isFalse);
+    });
+
     test('already open: no ad shown, no extension', () async {
-      final g = _Fake(() => RewardedAdOutcome.earned);
+      final g = outcomeGateway(RewardedAdOutcome.earned);
       final c = make(g);
       await c.read(rewardedCompareRequesterProvider).request();
       mizanClock = () => t0.add(const Duration(hours: 1));
       c.read(freshnessClockProvider.notifier).touch();
       expect(await c.read(rewardedCompareRequesterProvider).request(), isNull);
-      expect(g.calls, 1);
+      expect(g.prepares, 1);
       expect(
         c.read(compareUnlockEndsAtProvider),
         t0.add(const Duration(hours: 12)),
@@ -96,18 +95,21 @@ void main() {
     });
 
     test('double tap while an ad is showing: one ad, one grant', () async {
-      final g = _Fake(() => RewardedAdOutcome.earned)..hold = Completer();
+      final hold = Completer<RewardedAdOutcome>();
+      final g = FakeRewardedGateway(() => hold.future);
       final c = make(g);
       final r = c.read(rewardedCompareRequesterProvider);
       final first = r.request();
+      await Future<void>.delayed(Duration.zero);
       expect(await r.request(), isNull);
-      g.hold!.complete(RewardedAdOutcome.earned);
+      hold.complete(RewardedAdOutcome.earned);
       expect(await first, RewardedAdOutcome.earned);
-      expect(g.calls, 1);
+      expect(g.prepares, 1);
+      expect(g.shows, 1);
     });
 
     test('after expiry it locks again and can be requested again', () async {
-      final g = _Fake(() => RewardedAdOutcome.earned);
+      final g = outcomeGateway(RewardedAdOutcome.earned);
       final c = make(g);
       await c.read(rewardedCompareRequesterProvider).request();
       mizanClock = () => t0.add(const Duration(hours: 12));
@@ -117,7 +119,88 @@ void main() {
         await c.read(rewardedCompareRequesterProvider).request(),
         RewardedAdOutcome.earned,
       );
-      expect(g.calls, 2);
+      expect(g.prepares, 2);
+    });
+  });
+
+  group('phase-split timeouts', () {
+    ProviderContainer makeT(
+      RewardedAdGateway g, {
+      Duration load = const Duration(milliseconds: 50),
+      Duration cap = const Duration(milliseconds: 400),
+    }) {
+      final c = ProviderContainer(
+        overrides: [
+          rewardedAdGatewayProvider.overrideWithValue(g),
+          rewardedAdLoadTimeoutProvider.overrideWithValue(load),
+          rewardedAdShowCapProvider.overrideWithValue(cap),
+        ],
+      );
+      addTearDown(c.dispose);
+      c.read(freshnessClockProvider.notifier).touch();
+      return c;
+    }
+
+    test(
+      'load hangs: failed, then a late-arriving ad is disposed, never shown',
+      () async {
+        final late = Completer<void>();
+        final g = FakeRewardedGateway(
+          () async => RewardedAdOutcome.earned,
+          loadRun: () => late.future,
+        );
+        final c = makeT(g);
+        final r = c.read(rewardedCompareRequesterProvider);
+        expect(await r.request(), RewardedAdOutcome.failed);
+        late.complete();
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        expect(g.shows, 0);
+        expect(g.disposed, 1);
+        expect(c.read(compareUnlockProvider), isFalse);
+        // The button is usable again.
+        g.loadRun = null;
+        expect(await r.request(), RewardedAdOutcome.earned);
+      },
+    );
+
+    test('a slow load inside the load timeout still works', () async {
+      final g = FakeRewardedGateway(
+        () async => RewardedAdOutcome.earned,
+        loadRun: () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      final c = makeT(g);
+      expect(
+        await c.read(rewardedCompareRequesterProvider).request(),
+        RewardedAdOutcome.earned,
+      );
+    });
+
+    test('a long legitimate ad (much longer than the load timeout) that earns is credited', () async {
+      final g = FakeRewardedGateway(() async {
+        await Future<void>.delayed(
+          const Duration(milliseconds: 200),
+        ); // 4x the 50 ms load timeout
+        return RewardedAdOutcome.earned;
+      });
+      final c = makeT(g);
+      expect(
+        await c.read(rewardedCompareRequesterProvider).request(),
+        RewardedAdOutcome.earned,
+      );
+      expect(c.read(compareUnlockProvider), isTrue);
+    });
+
+    test('show never reports anything: safety cap frees the button; late earned is not credited', () async {
+      final hold = Completer<RewardedAdOutcome>();
+      final g = FakeRewardedGateway(() => hold.future);
+      final c = makeT(g, cap: const Duration(milliseconds: 80));
+      final r = c.read(rewardedCompareRequesterProvider);
+      expect(await r.request(), RewardedAdOutcome.failed);
+      hold.complete(RewardedAdOutcome.earned);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(c.read(compareUnlockProvider), isFalse);
+      g.showRun = () async => RewardedAdOutcome.dismissed;
+      expect(await r.request(), RewardedAdOutcome.dismissed);
     });
   });
 

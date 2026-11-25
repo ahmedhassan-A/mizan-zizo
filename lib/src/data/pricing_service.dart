@@ -1,6 +1,7 @@
 import 'package:decimal/decimal.dart';
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -20,9 +21,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// «عالمي مشتق» بصدق). ممنوع عرض «سوق عالمي» كاذب أو «محلي» غير مرخص (R4).
 final spotProviderProvider = Provider<SpotProvider>((ref) => MockProvider());
 
-final pricingConfigProvider = Provider<PricingConfig>(
-  (ref) => PricingConfig.defaults,
-);
+final pricingConfigProvider = Provider<PricingConfig>((ref) => PricingConfig.defaults);
 
 /// لوحة الأسعار الحية (أو التجريبية الموسومة).
 final priceBoardProvider = FutureProvider<PriceBoard>((ref) async {
@@ -63,9 +62,7 @@ class FreshnessClock extends Notifier<DateTime> {
   }
 }
 
-final freshnessClockProvider = NotifierProvider<FreshnessClock, DateTime>(
-  FreshnessClock.new,
-);
+final freshnessClockProvider = NotifierProvider<FreshnessClock, DateTime>(FreshnessClock.new);
 
 /// مدة فتح «قارن» بالمكافأة الإعلانية المعتمدة: 12 ساعة بالضبط (19.10أ، اعتماد
 /// المالك 22 نوفمبر 01:13). المنح محلي (انظر CompareUnlockEndsAt)؛ لا سلطة خادمية.
@@ -73,16 +70,19 @@ const kCompareUnlockWindow = Duration(hours: 12);
 
 /// لحظة انتهاء فتح «قارن» الحالية للنطاق الحالي (ضيف، أو user:ID).
 /// هذا منح محلي على الجهاز، مش استحقاقًا خادميًّا: لا يوجد جدول RewardUnlock ولا تحقق
-/// من الخادم. يُحفظ في SharedPreferences مع نطاق صاحبه، فيرجع بعد إعادة التشغيل لنفس
-/// النطاق فقط (ضيف لا يمنح مستخدمًا، ومستخدم لا يمنح آخر). عند تغيّر الحساب يُصفَّر ثم
-/// يُحمَّل منح النطاق الجديد إن وُجد.
+/// من الخادم. يُحفظ في SharedPreferences كخريطة {نطاق: لحظة انتهاء}، فاكتساب B لا يمحو
+/// منح A ولا العكس، ويرجع كل منح لنطاقه فقط بعد إعادة التشغيل (ضيف لا يمنح مستخدمًا).
+/// نسخة في الذاكرة للمنح الحالية تحمي من فشل الحفظ: تبديل الحساب ذهابًا وإيابًا
+/// في نفس العملية لا يفقد المنح.
 /// حدود معروفة: (1) المستخدم يقدر يعدّل ساعة الجهاز أو يمسح بيانات التطبيق؛ عند التحميل
-/// نقصّ الباقي على 12 ساعة من «الآن» فقط، فتقديم الساعة لا يمدّ النافذة بعد إعادة التشغيل،
-/// لكن تأخيرها قبل التحميل يعيد فتحًا لمدة 12 ساعة. (2) المنح لا يتزامن بين الأجهزة.
-/// (3) لا مسار إنتاجي يكتبه إلا RewardedCompareRequester بعد ردّ «اكتسب» حقيقي.
+/// نقصّ الباقي على 12 ساعة من «الآن»، فتأخير الساعة قبل التحميل يعيد فتحًا حتى 12 ساعة.
+/// (2) المنح لا يتزامن بين الأجهزة. (3) فشل الحفظ + إعادة تشغيل = فقدان المنح (الأداة
+/// ترجع مقفولة، لا مفتوحة). (4) لا مسار إنتاجي يكتبه إلا RewardedCompareRequester بعد
+/// ردّ «اكتسب» حقيقي.
 class CompareUnlockEndsAt extends Notifier<DateTime?> {
-  static const prefsKey = 'compare_unlock_v1';
-  String _scope = 'guest';
+  static const prefsKey = 'compare_unlock_v2';
+  final Map<String, DateTime> _mem = {};
+  Future<void> _writeChain = Future<void>.value();
 
   /// النطاق الذي يُمنح له الآن، يُقرأ من حالة الحساب مباشرة (لا من نسخة مخزنة)،
   /// فلا يتأخر عن تغيّر الحساب حتى لو لم يكن أحد يراقب هذا المزوّد.
@@ -94,45 +94,63 @@ class CompareUnlockEndsAt extends Notifier<DateTime?> {
   @override
   DateTime? build() {
     final uid = ref.watch(authProvider.select((a) => a.userId));
-    _scope = uid == null ? 'guest' : 'user:$uid';
-    _load(_scope);
-    return null;
+    final s = uid == null ? 'guest' : 'user:$uid';
+    _load(s);
+    final m = _mem[s];
+    return (m != null && m.isAfter(mizanNow())) ? m : null;
   }
 
   Future<void> _load(String scope) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString(prefsKey);
-      if (raw == null) return;
-      final i = raw.lastIndexOf('|');
-      if (i <= 0) return;
-      if (raw.substring(0, i) != scope) return;
-      final ms = int.tryParse(raw.substring(i + 1));
-      if (ms == null) return;
+      final ends = _parse(prefs.getString(prefsKey))[scope];
+      if (ends == null) return;
       final now = mizanNow();
-      var ends = DateTime.fromMillisecondsSinceEpoch(ms);
       final cap = now.add(kCompareUnlockWindow);
-      if (ends.isAfter(cap)) ends = cap;
-      if (!ends.isAfter(now)) return;
-      if (_scope != scope || state != null) return;
-      state = ends;
+      final capped = ends.isAfter(cap) ? cap : ends;
+      if (!capped.isAfter(now)) return;
+      // لا نكتب فوق منح أحدث، ولا نطبّق منح نطاق قديم بعد تبديل الحساب.
+      if (this.scope != scope || state != null) return;
+      _mem[scope] = capped;
+      state = capped;
     } catch (_) {
       // فشل القراءة = مقفل (الأمان قبل الراحة).
     }
   }
 
-  /// لا يستدعيها إلا مسار الاستحقاق الحقيقي (والاختبارات).
-  void grantUntil(DateTime endsAt) {
-    state = endsAt;
-    _persist(scope, endsAt);
+  static Map<String, DateTime> _parse(String? raw) {
+    final out = <String, DateTime>{};
+    if (raw == null) return out;
+    try {
+      final j = jsonDecode(raw);
+      if (j is Map) {
+        j.forEach((k, v) {
+          if (k is String && v is int) out[k] = DateTime.fromMillisecondsSinceEpoch(v);
+        });
+      }
+    } catch (_) {}
+    return out;
   }
 
+  /// لا يستدعيها إلا مسار الاستحقاق الحقيقي (والاختبارات).
+  void grantUntil(DateTime endsAt) {
+    final s = scope;
+    _mem[s] = endsAt;
+    state = endsAt;
+    _writeChain = _writeChain.then((_) => _persist(s, endsAt));
+  }
+
+  /// قراءة-تعديل-كتابة متسلسلة: كل كتابة تدمج منح النطاقات الأخرى الحية ولا تمحوها.
   Future<void> _persist(String scope, DateTime endsAt) async {
     try {
       final prefs = await SharedPreferences.getInstance();
+      final map = _parse(prefs.getString(prefsKey));
+      final now = mizanNow();
+      map.removeWhere((_, v) => !v.isAfter(now));
+      map[scope] = endsAt;
       await prefs.setString(
         prefsKey,
-        '$scope|${endsAt.millisecondsSinceEpoch}',
+        jsonEncode({for (final e in map.entries) e.key: e.value.millisecondsSinceEpoch}),
       );
     } catch (_) {
       // المنح يبقى في الذاكرة؛ فشل الحفظ يعني فقط فقدانه عند إعادة التشغيل.

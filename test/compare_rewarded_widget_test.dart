@@ -9,6 +9,8 @@ import 'package:mizan/src/features/compare/compare_screen.dart';
 import 'package:mizan/src/theme/app_theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/fake_rewarded_gateway.dart';
+
 class _Empty implements PriceHistorySource {
   @override
   Future<List<DatedPrice>> series(String assetCode) async => const [];
@@ -18,20 +20,17 @@ class _Empty implements PriceHistorySource {
   Future<(DateTime, DateTime)?> trustedRange(String assetCode) async => null;
 }
 
-class _G implements RewardedAdGateway {
-  _G(this.o);
-  final RewardedAdOutcome o;
-  @override
-  Future<RewardedAdOutcome> showRewarded() async => o;
-}
-
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   SharedPreferences.setMockInitialValues(<String, Object>{});
 
   Widget wrap(RewardedAdOutcome o) => ProviderScope(
     overrides: [
-      rewardedAdGatewayProvider.overrideWithValue(_G(o)),
+      rewardedAdGatewayProvider.overrideWithValue(
+        o == RewardedAdOutcome.unavailable
+            ? const UnavailableRewardedAdGateway()
+            : outcomeGateway(o),
+      ),
       priceHistoryProvider.overrideWithValue(_Empty()),
     ],
     child: MaterialApp(
