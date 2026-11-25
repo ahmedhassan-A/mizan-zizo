@@ -15,11 +15,21 @@ library;
 
 import 'dart:async';
 
+/// تحليل مقطع الرابط بأمان: ترميز مشوّه (مثل % ناقصة) يعني رابطًا غير موثوق، لا استثناءً خارج SDK.
+Map<String, String> _safeFragmentParams(Uri uri) {
+  if (!uri.hasFragment) return const <String, String>{};
+  try {
+    return Uri.splitQueryString(uri.fragment);
+  } on FormatException {
+    return const <String, String>{'__malformed__': '1'};
+  }
+}
+
 bool isSafeAuthCallbackUri(Uri uri) {
   if (uri.scheme != 'app.mizan.mizan' || uri.host != 'reset-callback') return false;
   final qAll = uri.queryParametersAll;
-  final frag = uri.hasFragment ? Uri.splitQueryString(uri.fragment) : const <String, String>{};
-  const banned = ['access_token', 'refresh_token'];
+  final frag = _safeFragmentParams(uri);
+  const banned = ['access_token', 'refresh_token', '__malformed__'];
   for (final b in banned) {
     if (qAll.containsKey(b) || frag.containsKey(b)) return false;
   }
@@ -38,8 +48,8 @@ enum AuthCallbackKind { notOurs, safeCode, errorLink, unsafe }
 AuthCallbackKind classifyAuthCallbackUri(Uri uri) {
   if (uri.scheme != 'app.mizan.mizan' || uri.host != 'reset-callback') return AuthCallbackKind.notOurs;
   final qAll = uri.queryParametersAll;
-  final frag = uri.hasFragment ? Uri.splitQueryString(uri.fragment) : const <String, String>{};
-  const banned = ['access_token', 'refresh_token'];
+  final frag = _safeFragmentParams(uri);
+  const banned = ['access_token', 'refresh_token', '__malformed__'];
   for (final b in banned) {
     if (qAll.containsKey(b) || frag.containsKey(b)) return AuthCallbackKind.unsafe;
   }
@@ -56,14 +66,26 @@ AuthCallbackKind classifyAuthCallbackUri(Uri uri) {
 }
 
 /// أحداث روابط الاسترجاع الفاشلة (منتهية/مستعملة) ليعرضها التطبيق للمستخدم.
-final StreamController<void> recoveryLinkErrorEvents = StreamController<void>.broadcast();
+/// حدث وصل قبل أن يبدأ مستمع الواجهة (تشغيل بارد عبر الرابط) يُحفظ ويُسلَّم لأول مستمع.
+bool _pendingRecoveryLinkError = false;
+final StreamController<void> _recoveryLinkErrorSink = StreamController<void>.broadcast();
+Stream<void> get recoveryLinkErrorEvents => Stream.multi((c) {
+      if (_pendingRecoveryLinkError) {
+        _pendingRecoveryLinkError = false;
+        c.add(null);
+      }
+      final sub = _recoveryLinkErrorSink.stream.listen(c.add);
+      c.onCancel = sub.cancel;
+    });
 
 /// النسخة المسلّكة من فحص الرابط: نفس قرار القبول الأمني، وتُبلّغ عن روابط الخطأ.
 /// تُمرَّر إلى detectSessionInUriPredicate فترى كل رابط وارد، فلا نحتاج مستمع روابط إضافيًّا.
 bool guardedAuthCallbackPredicate(Uri uri) {
   final kind = classifyAuthCallbackUri(uri);
-  if (kind == AuthCallbackKind.errorLink && !recoveryLinkErrorEvents.isClosed) {
-    recoveryLinkErrorEvents.add(null);
+  if (kind == AuthCallbackKind.errorLink && !_recoveryLinkErrorSink.isClosed) {
+    // يُحفظ الحدث فقط إن لم يوجد مستمع حي يسلَّم إليه الآن (تشغيل بارد عبر الرابط).
+    if (!_recoveryLinkErrorSink.hasListener) _pendingRecoveryLinkError = true;
+    _recoveryLinkErrorSink.add(null);
   }
   return kind == AuthCallbackKind.safeCode;
 }

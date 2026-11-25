@@ -92,13 +92,13 @@ void main() {
       expect(classifyAuthCallbackUri(u('app.mizan.mizan://other-path?x=1')), AuthCallbackKind.notOurs);
     });
     test('guarded predicate emits exactly one error event for an error link', () async {
-      final events = recoveryLinkErrorEvents.stream.first;
+      final events = recoveryLinkErrorEvents.first;
       expect(guardedAuthCallbackPredicate(u('app.mizan.mizan://reset-callback?error_code=otp_expired')), isFalse);
       await events;
     });
     test('guarded predicate stays silent for unsafe and safe links', () async {
       var fired = 0;
-      final sub = recoveryLinkErrorEvents.stream.listen((_) => fired++);
+      final sub = recoveryLinkErrorEvents.listen((_) => fired++);
       addTearDown(sub.cancel);
       guardedAuthCallbackPredicate(u('app.mizan.mizan://reset-callback#access_token=a&refresh_token=b'));
       guardedAuthCallbackPredicate(u('app.mizan.mizan://reset-callback?code=abc'));
@@ -115,4 +115,18 @@ void main() {
       expect(src, contains('/forgot-password'));
     });
   });
+
+    test('malformed percent-encoded fragment parses as unsafe, never throws', () {
+      final uri = u('app.mizan.mizan://reset-callback#code=abc%E0%A4%A');
+      expect(() => classifyAuthCallbackUri(uri), returnsNormally);
+      expect(classifyAuthCallbackUri(uri), AuthCallbackKind.unsafe);
+      expect(guardedAuthCallbackPredicate(uri), isFalse);
+    });
+    test('error event before any listener is buffered and delivered to the first listener (cold start)', () async {
+      guardedAuthCallbackPredicate(u('app.mizan.mizan://reset-callback?error_code=otp_expired'));
+      // لم يوجد مستمع وقت الحدث؛ أول مشترك يستلمه رغم ذلك.
+      await recoveryLinkErrorEvents.first;
+    });
 }
+
+// ملاحق مراجعة 114: متانة التحليل وبقاء حدث التشغيل البارد.

@@ -152,6 +152,43 @@ function budgetExhausted(t0Ms: number, nowMs: number): boolean {
   return nowMs - t0Ms > EVAL_BUDGET_MS;
 }
 
+// ---- Cross-run fairness cursor (F8): the tail is served eventually, not starved by every run restarting at the top.
+interface EvalCursor { ownerId: string; ruleId: string }
+
+/** PostgREST or-filter selecting rules strictly AFTER the cursor in (owner_id, id) order; null cursor = from the top. */
+function cursorFilter(cur: EvalCursor | null): string | null {
+  if (!cur) return null;
+  return `owner_id.gt.${cur.ownerId},and(owner_id.eq.${cur.ownerId},id.gt.${cur.ruleId})`;
+}
+
+/** Where the NEXT run resumes: null after a completed full pass (wrap to top), else the last evaluated rule's key. */
+function nextCursor(lastEvaluated: EvalCursor | null, completedPass: boolean): EvalCursor | null {
+  return completedPass ? null : lastEvaluated;
+}
+
+/** One run over the given ordered rules: evaluates in order until the budget is exhausted.
+ *  Returns how many were actually evaluated and the last evaluated key, so the caller can persist
+ *  a resume cursor. The caller decides rule order and which rules are in the window. */
+interface RunOutcome { evaluated: number; timedOut: boolean; lastKey: EvalCursor | null }
+async function runWindow(
+  rules: Rule[], t0Ms: number, nowMs: () => number,
+  visit: (r: Rule, now: number) => Promise<void>,
+): Promise<RunOutcome> {
+  let evaluated = 0, lastKey: EvalCursor | null = null;
+  for (const r of rules) {
+    if (budgetExhausted(t0Ms, nowMs())) return { evaluated, timedOut: true, lastKey };
+    await visit(r, nowMs());
+    evaluated++;
+    lastKey = { ownerId: r.owner_id, ruleId: r.id };
+  }
+  return { evaluated, timedOut: false, lastKey };
+}
+
+/** A pass is complete only when nothing stopped it early: no budget exhaustion AND no read cap. */
+function passCompleted(timedOut: boolean, capped: boolean): boolean {
+  return !timedOut && !capped;
+}
+
 // ---- recipients.ts
 interface DeviceRow { token: string; user_id: string; confirmed_at: string | null; last_seen_at: string }
 const FRESH_MS = 24 * 3600 * 1000;
@@ -266,21 +303,35 @@ async function evaluate() {
   const c = sb();
   const spot = await getSpot();
   if (!spot) return json({ ok: true, skipped: "no_fresh_spot" });
-  // Paged read in a stable order (owner_id, id) so no rule is skipped by a fixed window; hard caps bound one run (server also caps 200 alerts per user).
+  // Paged read in a stable order (owner_id, id); a persisted cursor resumes where the last run stopped,
+  // so repeated budgeted runs serve the tail eventually instead of starving it (F8).
   const t0 = Date.now();
-  const read = await readAllRules(async (from, to) => {
-    const pg = await c.from("alerts").select("id,owner_id,asset_code,kind,direction,threshold_egp,basis,cooldown_min,active,last_triggered_at")
-      .eq("active", true).eq("kind", "threshold").order("owner_id").order("id").range(from, to);
-    return { rows: (pg.data as Rule[]) ?? [], error: !!pg.error };
-  });
+  const curRow = await c.from("push_eval_cursor").select("owner_id,rule_id").eq("id", 1).single();
+  if (curRow.error) return json({ ok: false, error: "cursor_read" }, 500);
+  let cursor: EvalCursor | null = curRow.data?.owner_id ? { ownerId: String(curRow.data.owner_id), ruleId: String(curRow.data.rule_id) } : null;
+  const readFrom = async (cur: EvalCursor | null) => {
+    const filter = cursorFilter(cur);
+    return await readAllRules(async (from, to) => {
+      let q = c.from("alerts").select("id,owner_id,asset_code,kind,direction,threshold_egp,basis,cooldown_min,active,last_triggered_at")
+        .eq("active", true).eq("kind", "threshold").order("owner_id").order("id");
+      if (filter) q = q.or(filter);
+      const pg = await q.range(from, to);
+      return { rows: (pg.data as Rule[]) ?? [], error: !!pg.error };
+    });
+  };
+  let read = await readFrom(cursor);
   if (read.error) return json({ ok: false, error: "db_read" }, 500);
+  if (read.rules.length === 0 && cursor) {
+    // Cursor at/past the tail (or its rows went inactive): wrap to the top for this run.
+    cursor = null;
+    read = await readFrom(null);
+    if (read.error) return json({ ok: false, error: "db_read" }, 500);
+  }
   const rules = { data: read.rules };
-  let timedOut = false;
   const now = Date.now();
   let fired = 0, sent = 0, dropped = 0, reverted = 0, noDevice = 0, claimLost = 0;
   const why: Record<string, number> = {};
-  for (const r of rules.data as Rule[]) {
-    if (budgetExhausted(t0, Date.now())) { timedOut = true; break; }
+  const outcome = await runWindow(rules.data as Rule[], t0, () => Date.now(), async (r, now) => {
     const thr = r.threshold_egp === null ? null : parse(String(r.threshold_egp));
     const v = evaluateRule(r, spot, now, thr);
     if (!v.fire) { why[v.reason ?? "?"] = (why[v.reason ?? "?"] ?? 0) + 1; continue; }
@@ -308,9 +359,19 @@ async function evaluate() {
         .eq("id", r.id).eq("owner_id", r.owner_id).eq("last_triggered_at", new Date(now).toISOString());
       reverted += back.error ? 0 : 1;
     }
-  }
+  });
+  const timedOut = outcome.timedOut;
+  // Persist where the next run resumes: the last rule actually EVALUATED (not merely read).
+  // A pass counts complete only with no timeout and no read cap: under a cap, continuing past
+  // the last evaluated rule is what serves rows beyond RULES_MAX instead of skipping them every run.
+  const lastEv = outcome.lastKey ?? cursor;
+  const nxt = nextCursor(lastEv, passCompleted(timedOut, read.capped));
+  const wr = await c.from("push_eval_cursor").update({
+    owner_id: nxt?.ownerId ?? null, rule_id: nxt?.ruleId ?? null, updated_at: new Date().toISOString(),
+  }).eq("id", 1);
+  if (wr.error) return json({ ok: false, error: "cursor_write" }, 500);
   await c.rpc("device_purge_stale");
-  return json({ ok: true, rules: rules.data.length, fired, sent, dropped, reverted, noDevice, claimLost, why, timedOut });
+  return json({ ok: true, rules: rules.data.length, evaluated: outcome.evaluated, capped: read.capped, fired, sent, dropped, reverted, noDevice, claimLost, why, timedOut, resumedFrom: cursor, nextCursor: nxt });
 }
 
 Deno.serve(async (req) => {

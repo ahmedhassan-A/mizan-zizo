@@ -137,4 +137,4 @@ final passwordRecoveryProvider = StreamProvider<void>((ref) {
 });
 
 /// يطلق عند فتح رابط استرجاع فاشل (منتهي/مستعمل) ليعرض التطبيق رسالة بدل التجاهل الصامت.
-final recoveryLinkErrorProvider = StreamProvider<void>((ref) => recoveryLinkErrorEvents.stream);
+final recoveryLinkErrorProvider = StreamProvider<void>((ref) => recoveryLinkErrorEvents);

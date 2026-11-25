@@ -99,8 +99,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(kTestNow.year, 2026);
     expect(find.text('2026/11/07'), findsWidgets); // آخر تاريخ مسجل ظاهر
-    expect(find.text('3,090 ج للجرام'), findsWidgets);
-    expect(find.text('3,100 ج للجرام'), findsWidgets); // أعلى سعر على المحور وفي القائمة
+    expect(find.text('\u20663,090 ج\u2069 للجرام'), findsWidgets); // القيمة معزولة LTR بعلامات U+2066..2069
+    expect(find.text('\u20663,100 ج\u2069 للجرام'), findsWidgets); // أعلى سعر على المحور وفي القائمة
     expect(find.text('2026/11/04'), findsNothing); // يوم لم يُسجَّل لا يظهر
     await expectLater(find.byType(HistoryChart), matchesGoldenFile('goldens/history_chart_gap.png'));
   });
@@ -115,6 +115,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/history_chips_x2.png'));
+    // سحب حقيقي لإظهار صفوف الأيام المسجلة ثم التقاطها (لا ensureVisible).
+    await tester.drag(find.byType(SingleChildScrollView), const Offset(0, -260));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('للجرام'), findsWidgets);
+    expect(tester.takeException(), isNull);
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/history_chips_x2_rows.png'));
   });
 
   testWidgets('empty and single-point states are honest, no chart painted', (tester) async {

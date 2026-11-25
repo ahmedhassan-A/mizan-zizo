@@ -171,14 +171,14 @@ class _ChartWithAxes extends StatelessWidget {
       child: Directionality(
         textDirection: TextDirection.ltr,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Align(alignment: Alignment.centerLeft, child: _rtl(Text('${format.egpExact(hi)} ${tr('للجرام', '/g')}', style: small))),
+          Align(alignment: Alignment.centerLeft, child: _rtl(Text('${ltrIsolate(format.egpExact(hi))} ${tr('للجرام', '/g')}', style: small))),
           const SizedBox(height: 4),
           SizedBox(
             height: 140,
             child: CustomPaint(painter: _SeriesPainter(pts, p.gold, p.hairline, p.muted)),
           ),
           const SizedBox(height: 4),
-          Align(alignment: Alignment.centerLeft, child: _rtl(Text('${format.egpExact(lo)} ${tr('للجرام', '/g')}', style: small))),
+          Align(alignment: Alignment.centerLeft, child: _rtl(Text('${ltrIsolate(format.egpExact(lo))} ${tr('للجرام', '/g')}', style: small))),
           const SizedBox(height: 2),
           Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
             Text(format.dateLabel(pts.first.date), style: small),
@@ -201,7 +201,7 @@ class _PointsList extends StatelessWidget {
     final p = context.palette;
     final shown = pts.reversed.take(14).toList();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text(tr('الأيام المتسجلة (سعر الجرام)', 'Recorded days (price per gram)'), style: TextStyle(color: p.text, fontSize: MizanType.s14, fontWeight: FontWeight.w600)),
+      FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: Text(tr('الأيام المتسجلة (سعر الجرام)', 'Recorded days (price per gram)'), style: TextStyle(color: p.text, fontSize: MizanType.s14, fontWeight: FontWeight.w600))),
       for (var i = 0; i < shown.length; i++)
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 3),
@@ -211,12 +211,12 @@ class _PointsList extends StatelessWidget {
                     fit: BoxFit.scaleDown,
                     alignment: AlignmentDirectional.centerStart,
                     child: Text(format.dateLabel(shown[i].date), style: TextStyle(color: p.muted, fontSize: MizanType.s14)))),
-            const SizedBox(width: MizanSpacing.x2),
+            const SizedBox(width: MizanSpacing.x3),
             Flexible(
                 child: FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: AlignmentDirectional.centerEnd,
-                    child: Text('${format.egpExact(shown[i].priceEgpPerGram)} ${tr('للجرام', '/g')}',
+                    child: Text('${ltrIsolate(format.egpExact(shown[i].priceEgpPerGram))} ${tr('للجرام', '/g')}',
                         style: TextStyle(color: p.text, fontSize: MizanType.s14)))),
           ]),
         ),

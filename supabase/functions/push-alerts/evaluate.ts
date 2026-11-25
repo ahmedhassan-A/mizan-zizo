@@ -53,3 +53,40 @@ export async function readAllRules(fetchPage: (from: number, to: number) => Prom
 export function budgetExhausted(t0Ms: number, nowMs: number): boolean {
   return nowMs - t0Ms > EVAL_BUDGET_MS;
 }
+
+// ---- Cross-run fairness cursor (F8): the tail is served eventually, not starved by every run restarting at the top.
+export interface EvalCursor { ownerId: string; ruleId: string }
+
+/** PostgREST or-filter selecting rules strictly AFTER the cursor in (owner_id, id) order; null cursor = from the top. */
+export function cursorFilter(cur: EvalCursor | null): string | null {
+  if (!cur) return null;
+  return `owner_id.gt.${cur.ownerId},and(owner_id.eq.${cur.ownerId},id.gt.${cur.ruleId})`;
+}
+
+/** Where the NEXT run resumes: null after a completed full pass (wrap to top), else the last evaluated rule's key. */
+export function nextCursor(lastEvaluated: EvalCursor | null, completedPass: boolean): EvalCursor | null {
+  return completedPass ? null : lastEvaluated;
+}
+
+/** One run over the given ordered rules: evaluates in order until the budget is exhausted.
+ *  Returns how many were actually evaluated and the last evaluated key, so the caller can persist
+ *  a resume cursor. The caller decides rule order and which rules are in the window. */
+export interface RunOutcome { evaluated: number; timedOut: boolean; lastKey: EvalCursor | null }
+export async function runWindow(
+  rules: Rule[], t0Ms: number, nowMs: () => number,
+  visit: (r: Rule, now: number) => Promise<void>,
+): Promise<RunOutcome> {
+  let evaluated = 0, lastKey: EvalCursor | null = null;
+  for (const r of rules) {
+    if (budgetExhausted(t0Ms, nowMs())) return { evaluated, timedOut: true, lastKey };
+    await visit(r, nowMs());
+    evaluated++;
+    lastKey = { ownerId: r.owner_id, ruleId: r.id };
+  }
+  return { evaluated, timedOut: false, lastKey };
+}
+
+/** A pass is complete only when nothing stopped it early: no budget exhaustion AND no read cap. */
+export function passCompleted(timedOut: boolean, capped: boolean): boolean {
+  return !timedOut && !capped;
+}

@@ -145,3 +145,59 @@ test("budget: exhausted only strictly after EVAL_BUDGET_MS", () => {
   assert.equal(EVAL_BUDGET_MS, 40000);
   assert.equal(RULES_MAX, 10000);
 });
+
+import { runWindow, passCompleted, cursorFilter, nextCursor } from "../evaluate.ts";
+import type { EvalCursor } from "../evaluate.ts";
+
+// In-memory mirror of the production query semantics: rows sorted by (owner_id, id), keyset filter strictly after cursor.
+async function simulate(totalRules: number, visitsPerRun: number) {
+  const rules = Array.from({ length: totalRules }, (_, i) => ({
+    owner_id: `owner-${String(Math.floor(i / 10)).padStart(4, "0")}`, id: `rule-${String(i).padStart(5, "0")}`,
+  })) as any[];
+  rules.sort((a, b) => a.owner_id === b.owner_id ? (a.id < b.id ? -1 : 1) : (a.owner_id < b.owner_id ? -1 : 1));
+  let cursor: EvalCursor | null = null;
+  const visited = new Set<string>();
+  const budget = { ms: 0 };
+  const runs: { evaluated: number; timedOut: boolean; capped: boolean }[] = [];
+  const MAX_RUNS = Math.ceil(totalRules / visitsPerRun) + 3;
+  for (let run = 0; run < MAX_RUNS && (run === 0 || cursor !== null || visited.size < totalRules); run++) {
+    let windowRows = rules.filter((r) => !cursor || r.owner_id > cursor.ownerId || (r.owner_id === cursor.ownerId && r.id > cursor.ruleId));
+    let capped = false;
+    if (windowRows.length > RULES_MAX) { windowRows = windowRows.slice(0, RULES_MAX); capped = true; }
+    if (windowRows.length === 0 && cursor) { cursor = null; windowRows = rules; } // wrap
+    budget.ms = 0;
+    const t0 = 0;
+    const outcome = await runWindow(windowRows, t0, () => budget.ms, async (r) => {
+      budget.ms += Math.ceil(EVAL_BUDGET_MS / visitsPerRun);
+      visited.add(`${r.owner_id}/${r.id}`);
+    });
+    runs.push({ evaluated: outcome.evaluated, timedOut: outcome.timedOut, capped });
+    cursor = nextCursor(outcome.lastKey ?? cursor, passCompleted(outcome.timedOut, capped));
+  }
+  return { visited, runs, rules };
+}
+
+test("F8 fairness: constrained budget — every rule is eventually served across runs, including the tail", async () => {
+  const { visited, runs, rules } = await simulate(2500, 800);
+  assert.equal(visited.size, 2500, "every rule evaluated across repeated budgeted runs");
+  assert.ok(runs.some((r) => r.timedOut), "at least one run hit the budget");
+  const tail = rules[rules.length - 1];
+  assert.ok(visited.has(`${tail.owner_id}/${tail.id}`), "tail rule served");
+  assert.ok(runs.length <= Math.ceil(2500 / 800) + 1, "converges without idle runs");
+});
+
+test("F8 fairness: table beyond the 10000 read cap is still fully served across runs", async () => {
+  const { visited, runs } = await simulate(12000, 3000);
+  assert.equal(visited.size, 12000);
+  assert.ok(runs.some((r) => r.capped), "cap actually hit in this scenario");
+});
+
+test("cursorFilter: keyset or-clause strictly after the cursor; null cursor reads from the top", () => {
+  assert.equal(cursorFilter(null), null);
+  assert.equal(cursorFilter({ ownerId: "o1", ruleId: "r9" }), "owner_id.gt.o1,and(owner_id.eq.o1,id.gt.r9)");
+  assert.equal(nextCursor({ ownerId: "o1", ruleId: "r9" }, true), null, "completed pass wraps to the top");
+  assert.equal(nextCursor({ ownerId: "o1", ruleId: "r9" }, false)?.ruleId, "r9", "incomplete pass resumes after the last evaluated rule");
+  assert.equal(passCompleted(false, true), false, "a capped read is never a completed pass");
+  assert.equal(passCompleted(true, false), false);
+  assert.equal(passCompleted(false, false), true);
+});
