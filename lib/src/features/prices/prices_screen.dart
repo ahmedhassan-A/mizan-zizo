@@ -86,7 +86,7 @@ class _PricesScreenState extends ConsumerState<PricesScreen> {
               _PricesHero(quote: hero, format: format),
             ],
             const SizedBox(height: MizanSpacing.x3),
-            Card(
+            MizanCard(
               child: Column(
                 children: [
                   for (var i = 0; i < assets.length; i++) ...[
@@ -97,7 +97,7 @@ class _PricesScreenState extends ConsumerState<PricesScreen> {
               ),
             ),
             const SizedBox(height: MizanSpacing.x3),
-            Card(
+            MizanCard(
               child: ListTile(
                 leading: Icon(Icons.calculate_outlined, color: p.gold),
                 title: Text(context.t.jewelryCalc, style: TextStyle(color: p.text)),
@@ -121,7 +121,7 @@ class _PricesHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    return Card(
+    return MizanCard(
       child: Padding(
         padding: const EdgeInsets.all(MizanSpacing.x4),
         child: Column(

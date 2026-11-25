@@ -244,7 +244,7 @@ class _Skeleton extends StatelessWidget {
       children: [
         // هياكل بأشكال التركيب الحقيقي: بطل ثم بطاقة قائمة الأصول الواحدة.
         for (final h in [180.0, 320.0])
-          Card(
+          MizanCard(
             child: Container(
               height: h,
               margin: const EdgeInsets.all(MizanSpacing.x4),
@@ -340,7 +340,7 @@ class _UnreadAlertsRow extends ConsumerWidget {
     final p = context.palette;
     return Padding(
       padding: const EdgeInsets.only(top: MizanSpacing.x2, bottom: MizanSpacing.x2),
-      child: Card(
+      child: MizanCard(
         child: InkWell(
           borderRadius: BorderRadius.circular(MizanRadii.lg),
           onTap: () => context.go('/alerts?tab=fired'),

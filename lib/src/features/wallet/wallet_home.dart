@@ -199,7 +199,7 @@ class _WalletBodyState extends ConsumerState<_WalletBody> {
         const UnresolvedSalesBanner(),
         WeeklySummaryCard(currentTotal: total, forceShow: widget.fromWeekly),
         // hero بارتفاع ثابت وأرقام جدولية (7.4 تشريح)
-        Card(
+        MizanCard(
           child: Container(
             constraints: const BoxConstraints(minHeight: 120),
             padding: const EdgeInsets.all(MizanSpacing.x4),
@@ -250,7 +250,7 @@ class _WalletBodyState extends ConsumerState<_WalletBody> {
         ),
         if (anyCost) ...[
           const SizedBox(height: MizanSpacing.x3),
-          Card(
+          MizanCard(
             child: Padding(
               padding: const EdgeInsets.all(MizanSpacing.x4),
               child: Builder(builder: (context) {
@@ -326,7 +326,7 @@ class _WalletBodyState extends ConsumerState<_WalletBody> {
         const SizedBox(height: MizanSpacing.x2),
         GoalsSection(bags: bags),
         const SizedBox(height: MizanSpacing.x2),
-        Card(
+        MizanCard(
           child: Column(
             children: [
               for (var i = 0; i < sorted.length; i++) ...[

@@ -1,3 +1,4 @@
+import '../widgets/mizan_widgets.dart';
 import 'package:decimal/decimal.dart';
 import '../../core/ui_lang.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -99,7 +100,7 @@ class _GoalCard extends ConsumerWidget {
                 ? tr('هدف دهب', 'Gold goal')
                 : tr('هدف فضة', 'Silver goal');
 
-    return Card(
+    return MizanCard(
       child: InkWell(
         onTap: () => showGoalSheet(context, existing: goal),
         child: Padding(
@@ -336,7 +337,7 @@ class SalesSection extends ConsumerWidget {
     final unresolved = ref.watch(unresolvedSaleConflictsProvider);
     if (sales.isEmpty) return const SizedBox.shrink();
 
-    return Card(
+    return MizanCard(
       clipBehavior: Clip.antiAlias,
       child: ExpansionTile(
         initiallyExpanded: false,

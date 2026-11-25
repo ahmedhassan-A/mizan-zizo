@@ -1,3 +1,4 @@
+import '../widgets/mizan_widgets.dart';
 import 'package:decimal/decimal.dart';
 import '../../core/format/numfmt.dart';
 import '../../core/ui_lang.dart';
@@ -84,7 +85,7 @@ class _WeeklySummaryCardState extends ConsumerState<WeeklySummaryCard> {
       key: const ValueKey('weekly-summary'),
       direction: DismissDirection.horizontal,
       onDismissed: (_) => _dismiss(),
-      child: Card(
+      child: MizanCard(
         child: Padding(
           padding: const EdgeInsets.all(MizanSpacing.x4),
           child: Column(
