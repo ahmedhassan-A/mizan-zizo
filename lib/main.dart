@@ -9,6 +9,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import 'src/app.dart';
+import 'src/data/auth_callback.dart';
 import 'src/data/gold_ohlc.dart';
 import 'src/data/auth_gateway.dart';
 import 'src/data/auth_state.dart';
@@ -35,6 +36,8 @@ Future<void> main() async {
         localStorage: SecureSessionStorage(
           persistSessionKey: supabaseSessionKey(kSupabaseUrl),
         ),
+        // لا قبول لأي رابط إلا رابط الاستعادة بنمط PKCE (code فقط): رفض التوكنات الخام يمنع تثبيت جلسة مهاجم.
+        detectSessionInUriPredicate: isSafeAuthCallbackUri,
       ),
     );
     gateway = SupabaseAuthGateway(Supabase.instance.client);
