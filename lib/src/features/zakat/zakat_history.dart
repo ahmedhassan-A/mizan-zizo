@@ -69,7 +69,7 @@ class _Row extends ConsumerWidget {
       title: Text(_day(rec.savedAt.toLocal()), style: TextStyle(color: p.text)),
       subtitle: Text(
           [
-            rec.dueText == kZakatUnderReview
+            isZakatUnderReviewText(rec.dueText)
                 ? rec.dueText
                 : (rec.reached ? tr('الزكاة المستحقة: ${rec.dueText}', 'Zakat due: ${rec.dueText}') : tr('دون النصاب', 'Below nisab')),
             if ((ZakatReportData.methodVersionOf(rec.reportJson) ?? ZakatEngine.methodVersion) < ZakatEngine.methodVersion)

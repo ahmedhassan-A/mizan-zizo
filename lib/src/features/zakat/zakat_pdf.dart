@@ -24,7 +24,15 @@ const kZakatHawlNoteAr = 'الحاسبة لا تتحقق من مرور سنة ه
 String get kZakatHawlNote => tr('الحاسبة لا تتحقق من مرور سنة هجرية كاملة (الحول) على المال. الزكاة تجب بعد تمام الحول، فتأكد منه بنفسك.', 'The calculator does not check that a full lunar year (hawl) has passed on the wealth. Zakat is due after the hawl is complete, so check it yourself.');
 
 /// بدل رقم الزكاة حين يكون الحساب جزئيًّا بقاعدة قيد المراجعة.
-String get kZakatUnderReview => tr('قيد المراجعة — الحساب غير نهائي', 'Under review - the calculation is not final');
+const kZakatUnderReviewAr = 'قيد المراجعة — الحساب غير نهائي';  // l10n-ok: canonical Arabic half of the under-review constant, paired with kZakatUnderReviewEn for the cross-locale history matcher
+const kZakatUnderReviewEn = 'Under review - the calculation is not final';
+String get kZakatUnderReview => tr(kZakatUnderReviewAr, kZakatUnderReviewEn);
+
+/// هل النص المحفوظ هو «قيد المراجعة» بأي من اللغتين؟ النص يُخزَّن بلغة وقت الحفظ،
+/// ومطابقته بلغة العرض الحالية وحدها كانت تُسقط السجل المعروض بلغة أخرى في فرع
+/// «دون النصاب» — تسوية زائفة لحكم ما زال معلَّقًا (مراجعة 126).
+bool isZakatUnderReviewText(String dueText) =>
+    dueText == kZakatUnderReviewAr || dueText == kZakatUnderReviewEn;
 
 /// الأساس الشرعي في التقرير: عربي أصلي، وفي الإنجليزية ترجمة مع تنبيه بأنها بانتظار مراجعة مؤهلة.
 String get kZakatReportBasis => UiLang.english

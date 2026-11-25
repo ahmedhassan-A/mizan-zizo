@@ -73,7 +73,7 @@ void main() {
       'lib/src/features/more/sync_conflicts_screen.dart': 28,
       'lib/src/features/prices/history_chart.dart': 2,
       'lib/src/features/wallet/weekly_summary_card.dart': 2,
-      'lib/src/features/zakat/zakat_pdf.dart': 8,
+      'lib/src/features/zakat/zakat_pdf.dart': 9,
     };
     final perFile = <String, int>{};
     for (final e in exempt) {
