@@ -9,6 +9,10 @@ import 'package:mizan/src/data/gold_ohlc.dart';
 import 'package:mizan/src/features/admin/admin_status_screen.dart';
 import 'package:mizan/src/theme/app_theme.dart';
 
+import 'package:mizan/src/data/alerts_providers.dart';
+import 'package:mizan/src/data/portfolio_providers.dart';
+
+import 'support/admin_data.dart';
 import 'support/flutter_paths.dart';
 
 class _Src implements GoldOhlcSource {
@@ -46,8 +50,14 @@ void main() {
         t.view.physicalSize = const Size(780, 1688);
         t.view.devicePixelRatio = 2.0;
         addTearDown(t.view.reset);
+        final db = seedDb(bags: 3, sales: 2, goals: 1);
+        addTearDown(db.close);
         await t.pumpWidget(ProviderScope(
-          overrides: [goldOhlcSourceProvider.overrideWithValue(_Src())],
+          overrides: [
+            goldOhlcSourceProvider.overrideWithValue(_Src()),
+            portfolioDbProvider.overrideWith((ref) async => db),
+            alertEventsProvider.overrideWith((ref) async => seedEvents(fired: 5, unread: 4)),
+          ],
           child: MaterialApp(
             debugShowCheckedModeBanner: false,
             builder: (c, w) => MediaQuery(data: MediaQuery.of(c).copyWith(textScaler: TextScaler.linear(s)), child: w!),
@@ -60,9 +70,11 @@ void main() {
         if (bottom) {
           await t.drag(find.byType(ListView).first, const Offset(0, -9000));
           await t.pumpAndSettle();
+          expect(valueOfRow(t, 'الشنط'), '3');
+          expect(valueOfRow(t, 'تنبيهات غير مقروءة'), '4');
         } else {
           expect(find.text('عدد الأيام المسجلة', skipOffstage: false), findsOneWidget);
-          expect(find.text('3', skipOffstage: false), findsOneWidget);
+          expect(valueOfRow(t, 'عدد الأيام المسجلة'), '3');
           expect(find.text('2026-11-23', skipOffstage: false), findsOneWidget);
         }
         await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/admin_v2_${tag}_${bottom ? 'bottom' : 'top'}.png'));

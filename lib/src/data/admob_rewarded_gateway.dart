@@ -14,6 +14,9 @@ const _releaseUnit = String.fromEnvironment('ADMOB_REWARDED_UNIT_ID');
 
 String get _unitId => kDebugMode ? _testRewardedUnit : _releaseUnit;
 
+/// هل يوجد معرّف وحدة (تجريبي في debug، أو من --dart-define في release).
+bool get admobRewardedUnitConfigured => _unitId.isNotEmpty;
+
 /// بوابة AdMob الحقيقية. لا تُهيّئ SDK عند الإقلاع: التهيئة كسولة عند أول طلب مكافأة.
 /// لا تُفعَّل في البناءات الإنتاجية بلا معرّفات حقيقية (تبقى «غير متاح»).
 class AdMobRewardedGateway implements RewardedAdGateway {
