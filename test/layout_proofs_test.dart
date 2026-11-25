@@ -289,13 +289,31 @@ void main() {
       tester.view.physicalSize = const Size(640, 1000);
       tester.view.devicePixelRatio = 2.0; // 320x500 logical
       addTearDown(tester.view.reset);
+      final router = GoRouter(routes: [
+        GoRoute(
+            path: '/',
+            builder: (c, s) => Directionality(
+                textDirection: en ? TextDirection.ltr : TextDirection.rtl,
+                child: const ForgotPasswordScreen())),
+        GoRoute(
+            path: '/login',
+            builder: (c, s) => Directionality(
+                textDirection: en ? TextDirection.ltr : TextDirection.rtl,
+                child: const LoginScreen())),
+      ]);
       await tester.pumpWidget(ProviderScope(
         overrides: [authGatewayProvider.overrideWithValue(_Gw())],
-        child: _frame(
-            Directionality(
-                textDirection: en ? TextDirection.ltr : TextDirection.rtl,
-                child: const ForgotPasswordScreen()),
-            en: en),
+        child: MaterialApp.router(
+          debugShowCheckedModeBanner: false,
+          theme: MizanTheme.dark(),
+          locale: Locale(en ? 'en' : 'ar'),
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          supportedLocales: const [Locale('en'), Locale('ar')],
+          builder: (c, child) => MediaQuery(
+              data: MediaQuery.of(c).copyWith(textScaler: const TextScaler.linear(2.0)),
+              child: child!),
+          routerConfig: router,
+        ),
       ));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull, reason: 'initial composition must not overflow');
@@ -314,6 +332,35 @@ void main() {
           reason: 'long success message must not overflow at 2x/320px');
       await expectLater(find.byType(MaterialApp),
           matchesGoldenFile('goldens/proof_forgot_${en ? "en" : "ar"}_2x_320_sent.png'));
+      // Reviewer 144: the sent frame alone does not prove the back-to-login link is
+      // reachable. Drag the (post-fix scrollable) body to the bottom, assert the link is
+      // inside the viewport, capture the decisive bottom frame, and really tap it.
+      final backLink = find.widgetWithText(TextButton, en ? 'Back to sign in' : 'ارجع لتسجيل الدخول');
+      expect(backLink, findsOneWidget);
+      final bodyScroll = find.byType(Scrollable).first;
+      final scrollable = tester.state<ScrollableState>(bodyScroll);
+      var drags = 0;
+      while (drags < 20 &&
+          (tester.getRect(backLink).center.dy > 480 ||
+              tester.getRect(backLink).center.dy < 0)) {
+        final before = scrollable.position.pixels;
+        await tester.drag(bodyScroll, const Offset(0, -250));
+        await tester.pumpAndSettle();
+        drags++;
+        if ((scrollable.position.pixels - before).abs() < 0.5 &&
+            tester.getRect(backLink).center.dy > 480) break;
+      }
+      expect(tester.getRect(backLink).center.dy, inInclusiveRange(0, 480),
+          reason: 'back-to-login link must be reachable by real drags after the fix');
+      await expectLater(find.byType(MaterialApp),
+          matchesGoldenFile('goldens/proof_forgot_${en ? "en" : "ar"}_2x_320_sent_bottom.png'));
+      await tester.tap(backLink);
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+      expect(find.byType(LoginScreen), findsOneWidget,
+          reason: 'real tap on back-to-login must navigate to the login screen');
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('reset password ${en ? "en" : "ar"} 2x 320px: no-session and signed-in branches',
