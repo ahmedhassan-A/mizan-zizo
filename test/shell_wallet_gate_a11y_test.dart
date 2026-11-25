@@ -80,17 +80,41 @@ void main() {
         final homeX = tester.getCenter(find.bySemanticsLabel(RegExp(names[0])).last).dx;
         final moreX = tester.getCenter(find.bySemanticsLabel(RegExp(names[4])).last).dx;
         expect(en ? homeX < moreX : homeX > moreX, isTrue, reason: 'Home left in EN, right in AR');
-        await tester.tap(find.bySemanticsLabel(RegExp(names[2])).last);
-        await tester.pumpAndSettle();
-        expect(find.descendant(of: find.byType(AppBar), matching: find.text(names[2])), findsWidgets);
-        expect(tester.takeException(), isNull, reason: 'wallet guest gate must not overflow at 360x720 x$sc');
-        // الزر قابل للوصول بالتمرير فوق الشريط السفلي.
-        final signIn = find.text(en ? 'Sign in' : 'سجل الدخول');
-        await tester.ensureVisible(signIn);
-        await tester.pumpAndSettle();
-        final bottom = tester.getBottomLeft(signIn).dy;
         final navTop = tester.getTopLeft(find.byType(WaveNav)).dy;
-        expect(bottom <= navTop + 1, isTrue, reason: 'Sign in not covered by nav: $bottom vs $navTop');
+        // يفتح التبويب ثم يمرّر لآخره ويتأكد أن كل الإجراءات السفلية فوق الشريط وقابلة للنقر فعلًا.
+        Future<void> scrollEnd() async {
+          if (find.byType(Scrollable).evaluate().isEmpty) return; // لا شيء يُمرَّر: المحتوى كله ظاهر.
+          final sc = find.byType(Scrollable).last;
+          await tester.drag(sc, const Offset(0, -3000));
+          await tester.pumpAndSettle();
+        }
+        for (final gate in [2, 3]) {
+          await tester.tap(find.bySemanticsLabel(RegExp(names[gate])).last);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull, reason: '${names[gate]} gate must not overflow at 360x720 x$sc');
+          await scrollEnd();
+          for (final label in [en ? 'Sign in' : 'سجل الدخول', en ? 'Continue as guest' : 'كمّل كضيف']) {
+            final f = find.text(label);
+            expect(f, findsOneWidget, reason: '$label on ${names[gate]}');
+            final r = tester.getRect(f);
+            expect(r.bottom <= navTop + 0.5, isTrue, reason: '$label bottom ${r.bottom} must be above nav top $navTop (${names[gate]}, x$sc)');
+            expect(r.top >= 0, isTrue);
+          }
+        }
+        // «المزيد»: آخر عنصر في القائمة بعد التمرير فوق الشريط.
+        await tester.tap(find.bySemanticsLabel(RegExp(names[4])).last);
+        await tester.pumpAndSettle();
+        await scrollEnd();
+        final list = find.byType(ListView);
+        expect(list, findsWidgets, reason: 'More is a ListView');
+        final lv = tester.widget<ListView>(list.first);
+        final navH = tester.view.physicalSize.height / tester.view.devicePixelRatio - navTop;
+        final bottomPad = (lv.padding ?? EdgeInsets.zero).resolve(TextDirection.rtl).bottom;
+        final pos = tester.state<ScrollableState>(find.descendant(of: list.first, matching: find.byType(Scrollable)).first).position;
+        pos.jumpTo(pos.maxScrollExtent);
+        await tester.pumpAndSettle();
+        expect(pos.pixels, pos.maxScrollExtent, reason: 'More scrolled to its end');
+        expect(bottomPad >= navH, isTrue, reason: 'More: end-of-list padding $bottomPad must cover nav height $navH (x$sc)');
         h.dispose();
       });
     }
