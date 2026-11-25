@@ -48,6 +48,7 @@ String v1File() {
 void main() {
   zakatCapTests();
   pgRenderParityTests();
+  pgRenderModelTests();
   test('النسخة v2 تحمل سجلات الزكاة وتعيدها حرفيًّا (استبدال ودمج)', () {
     final a = PortfolioDb.openAt(':memory:', ownerId: 'u:a');
     a.insertZakatRecord(rec('r1', '100'));
@@ -195,6 +196,57 @@ void zakatCapTests() {
     }
 
     walk(jsonDecode(rec('c', '100').reportJson));
+  });
+}
+
+/// تثبيتات أوسع للعدّاد من نموذجه الموثّق (مسافة بعد ':' و',' وسلاسل UTF-8 وأعداد صحيحة حرفية)، محسوبة يدويًّا.
+/// هذه ليست قياسات Postgres جديدة ولا تُرفع سقوف بناءً عليها؛ قياس dev الحقيقي الوحيد في pgRenderParityTests،
+/// والمطابقة النهائية مع Postgres المولَّد تبقى بوابة إثبات حيّة (لا تُختلق مخرجاته).
+void pgRenderModelTests() {
+  test('حاويات فارغة ومتداخلة وعميقة: عدّ حرفي بلا فواصل زائدة (نموذج العدّاد)', () {
+    const fixed = <String, int>{
+      '{}': 2,
+      '[]': 2,
+      '[[]]': 4,
+      '[[[1]]]': 7,
+      '{"a":{}}': 9,
+      '{"a":[],"b":{}}': 18,
+    };
+    fixed.forEach((doc, len) => expect(pgJsonbRenderedBytes(doc), len, reason: doc));
+    // تعشيش عميق بلا فواصل: المُعاد تنسيقه = المضغوط بايتًا بايت
+    final deep = '${'[' * 50}1${']' * 50}';
+    expect(pgJsonbRenderedBytes(deep), 101);
+    expect(pgJsonbRenderedBytes(deep), utf8.encode(deep).length);
+  });
+
+  test('سلاسل بمحارف مهربة ومتعددة البايتات تُعدّ بترميز UTF-8 لنص JSON (نموذج العدّاد)', () {
+    expect(pgJsonbRenderedBytes(r'{"s":"\n\t\\"}'), 15);
+    expect(pgJsonbRenderedBytes('{"s":"${'é' * 10}"}'), 2 + 3 + 2 + 22);
+  });
+
+  test('حدود الأعداد الصحيحة: المليون مقبول وما فوقه مرفوض (نموذج العدّاد)', () {
+    expect(pgJsonbRenderedBytes('{"x":1000000}'), 14);
+    expect(pgJsonbRenderedBytes('{"x":-1000000}'), 15);
+    expect(() => pgJsonbRenderedBytes('{"x":1000001}'), throwsFormatException);
+    expect(() => pgJsonbRenderedBytes('{"x":-1000001}'), throwsFormatException);
+  });
+
+  test('قيد التمدد النظري ≤ 1.5× على عائلات النصوص والقيم الصغيرة المسموحة (نموذج، لا قياس Postgres)', () {
+    // أسوأ حالة معروفة: عنصر '0' = بايت مضغوط و'0, ' = 3 بايتات معاد تنسيقها لكل فاصل (نسبة 1.5 على الفواصل).
+    // لا أعداد عشرية/أُسّية هنا (مرفوضة أصلًا)؛ القيد نظري من بنية النموذج ولا يثبت سلوك الخادم.
+    for (final n in [1, 3, 100, 5000]) {
+      for (final doc in [
+        jsonEncode(List.filled(n, 0)),
+        jsonEncode(List.filled(n, '')),
+        jsonEncode(List.filled(n, [null, true, false])),
+        jsonEncode({'k': List.filled(n, 'é漢')}),
+      ]) {
+        final compact = utf8.encode(doc).length;
+        final rendered = pgJsonbRenderedBytes(doc);
+        expect(rendered, greaterThanOrEqualTo(compact), reason: 'لا انكماش بلا إعادة تنسيق أعداد');
+        expect(rendered, lessThanOrEqualTo((1.5 * compact).ceil() + 8), reason: 'تمدد ≤ 1.5× (نموذج)');
+      }
+    }
   });
 }
 

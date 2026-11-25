@@ -117,6 +117,9 @@ void main() {
     final all = remote.pushLog.expand((c) => c).toList();
     expect(all.any((o) => o.id == 'b1'), isFalse);
     expect(all.any((o) => o.table == 'sales'), isFalse);
+    // العزل لا يحذف محليًّا: القطعة بتعديلها وكل مبيعاتها تبقى محلية ومعلّقة
+    expect(db.connection.select("SELECT weight_grams FROM bags WHERE id='b1'").first['weight_grams'].toString(), startsWith('400'));
+    expect(db.connection.select('SELECT COUNT(*) AS n FROM sales').first['n'], 501);
     // الوحدة المعزولة تبقى معلّقة وتُذكر من جديد، ولا تلوّث ما بعدها
     final r2 = await engine().sync();
     expect(r2.quarantined, ['قطعة ومبيعاتها (b1…)']);
@@ -209,6 +212,7 @@ void main() {
     expect(m, isNot(contains('sync_cap_')));
     expect(m, isNot(contains('التنبيهات')));
     expect(m, contains('مش هيتحل بإعادة المحاولة'));
+    expect(db.connection.select("SELECT 1 FROM bags WHERE id='b1'"), isNotEmpty, reason: 'local data intact');
   });
 
   test('bare 54000 without the alerts text is not mapped to the alerts guidance', () async {
@@ -217,6 +221,7 @@ void main() {
     remote.throwMessage = 'PostgrestException code 54000 program limit';
     final r = await engine().sync();
     expect(r.failures.join(' '), isNot(contains('التنبيهات')));
+    expect(db.connection.select("SELECT 1 FROM bags WHERE id='b1'"), isNotEmpty, reason: 'fatal path keeps local data');
   });
 
   test('real alerts cap text still maps to the alerts guidance', () async {
@@ -225,6 +230,7 @@ void main() {
     remote.throwMessage = 'too many alerts';
     final r = await engine().sync();
     expect(r.failures.join(' '), contains('التنبيهات'));
+    expect(db.connection.select("SELECT 1 FROM bags WHERE id='b1'"), isNotEmpty, reason: 'fatal path keeps local data');
   });
 
   test('الإبلاغ عن العنصر المعزول مرة واحدة حتى لو أُعيد التخطيط بعد تعارض، بلا طلب حذف', () async {
@@ -244,6 +250,7 @@ void main() {
     expect(r.quarantined, hasLength(1));
     expect(r.failures.where((f) => f.contains('huge')), isEmpty, reason: 'بنية منفصلة لا نص عربي');
     expect(r.ok, isFalse);
+    expect(db.connection.select("SELECT 1 FROM bags WHERE id='huge'"), isNotEmpty, reason: 'المعزول باقٍ محليًّا');
   });
 
   test('خطأ قيد حجم تقرير الزكاة من الخادم (23514) يُعرض كمشكلة حجم لا كخطأ عام', () async {
@@ -253,6 +260,7 @@ void main() {
     final r = await engine().sync();
     expect(r.quarantined, hasLength(1));
     expect(syncFailureMessage(r), isNot(contains('zakat_report_json_size')));
+    expect(db.connection.select("SELECT 1 FROM bags WHERE id='b1'"), isNotEmpty, reason: 'المرفوض يبقى محليًّا');
   });
 
   test('الخادم يرفض حجم وحدة داخل جزء: تُقسَّم الوحدات وتُرفع الصالحة وتُعزل المرفوضة فقط، بلا نص خام', () async {
@@ -285,6 +293,9 @@ void main() {
     expect(remote.data['bags']!['p1']!['weight_grams'].toString(), startsWith('10'), reason: 'تعديل الكيس لم يُرفع بدون بيعه');
     expect(remote.data['bags']!.containsKey('ok'), isTrue);
     expect(r.quarantined, hasLength(1));
+    // المعزول يبقى محليًّا كاملًا: البيع وتعديل الكيس المرتبط به لا يُفقدان
+    expect(db.connection.select("SELECT 1 FROM sales WHERE id='s1'"), isNotEmpty, reason: 'البيع المعزول باقٍ محليًّا');
+    expect(db.connection.select("SELECT weight_grams FROM bags WHERE id='p1'").first['weight_grams'].toString(), startsWith('4'), reason: 'تعديل الكيس باقٍ محليًّا');
   });
 
   test('خطأ رفع عام: لا نص استثناء خام للمستخدم بالعربي ولا بالإنجليزي، والتشخيص نوع فقط', () async {
@@ -300,5 +311,6 @@ void main() {
     expect(all, contains('upload did not finish'));
     expect(r.diagnostics.join(' '), isNot(contains('SECRET')));
     expect(r.diagnostics, isNotEmpty);
+    expect(db.connection.select("SELECT 1 FROM bags WHERE id='b1'"), isNotEmpty, reason: 'fatal path keeps local data');
   });
 }

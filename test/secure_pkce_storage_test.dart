@@ -56,12 +56,30 @@ void main() {
     expect(f.m[k], 'V');
   });
 
-  test('legacy SharedPreferences verifier is used once then removed there', () async {
+  test('legacy SharedPreferences verifier migrates to secure storage and survives a failed exchange', () async {
     SharedPreferences.setMockInitialValues({k: 'LEGACY/passwordRecovery'});
-    final s = SecurePkceStorage(secure: _Fake());
+    final f = _Fake();
+    final s = SecurePkceStorage(secure: f);
     expect(await s.getItem(key: k), 'LEGACY/passwordRecovery');
+    expect(f.m[k], 'LEGACY/passwordRecovery', reason: 'مُهاجر إلى التخزين الآمن قبل حذف النص');
     expect((await SharedPreferences.getInstance()).containsKey(k), isFalse);
+    // تبديل فاشل مؤقتًا (لا removeItem): المحاولة التالية تجد المُثبِّت ولا تضطر المستخدم لطلب رابط جديد
+    expect(await s.getItem(key: k), 'LEGACY/passwordRecovery', reason: 'إعادة المحاولة بعد فشل مؤقت');
+    await s.removeItem(key: k); // gotrue يحذف بعد التبديل الناجح
     expect(await s.getItem(key: k), isNull);
+    expect(f.m.containsKey(k), isFalse);
+  });
+
+  test('secure-write failure during migration fails closed and keeps the legacy plaintext for a later retry', () async {
+    SharedPreferences.setMockInitialValues({k: 'LEGACY'});
+    final s = SecurePkceStorage(secure: _Fake(failWrite: true));
+    expect(await s.getItem(key: k), isNull, reason: 'فشل مغلق: لا مُثبِّت لهذه المحاولة');
+    expect((await SharedPreferences.getInstance()).getString(k), 'LEGACY', reason: 'النص القديم باقٍ لمحاولة تالية');
+    // محاولة لاحقة بتخزين آمن يعمل تهاجر بنجاح
+    final f2 = _Fake();
+    expect(await SecurePkceStorage(secure: f2).getItem(key: k), 'LEGACY');
+    expect(f2.m[k], 'LEGACY');
+    expect((await SharedPreferences.getInstance()).containsKey(k), isFalse);
   });
 
   test('secure value wins over legacy and a new write clears the legacy copy', () async {

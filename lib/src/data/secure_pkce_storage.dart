@@ -7,7 +7,10 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 /// يضعف هذا الربط. هذا الصنف يغلق هذا البند بالمصدر فقط؛ سلوكه على جهاز حقيقي غير مُتحقَّق منه.
 /// - فشل الكتابة يُرمى (لا يُرسل طلب بتحدٍّ لا يمكن إكماله لاحقًا): فشل مغلق مع خطأ عام للمستخدم.
 /// - فشل القراءة = لا مُثبِّت (تفشل عملية التبديل ويعيد المستخدم الطلب): فشل مغلق، لا انهيار.
-/// - مُثبِّت قديم في SharedPreferences (من نسخة سابقة وفي رابط لم يُستهلك) يُقرأ مرة ويُحذف من هناك.
+/// - مُثبِّت قديم في SharedPreferences (من نسخة سابقة وفي رابط لم يُستهلك) يُهاجر إلى التخزين الآمن عند أول قراءة
+///   قبل حذف النص القديم، فيبقى متاحًا لإعادة المحاولة لو فشل التبديل مؤقتًا، حتى ينجح التبديل (removeItem).
+///   فشل كتابة الهجرة يفشل مغلقًا (لا مُثبِّت لهذه المحاولة) مع بقاء النص القديم لمحاولة هجرة تالية،
+///   ولا تُنشأ أي نسخة نصية جديدة. هذا حافة ترقية/رابط معلّق فقط، لا كسر لكل المستخدمين.
 /// - فشل الحذف لا يرمي (يُكرَّر الحذف عند الكتابة التالية)، والنسخة القديمة في SharedPreferences تُحذف دائمًا.
 class SecurePkceStorage extends GotrueAsyncStorage {
   SecurePkceStorage({FlutterSecureStorage? secure}) : _secure = secure ?? const FlutterSecureStorage();
@@ -25,7 +28,16 @@ class SecurePkceStorage extends GotrueAsyncStorage {
     try {
       final prefs = await SharedPreferences.getInstance();
       final legacy = prefs.getString(key);
-      if (legacy != null) await prefs.remove(key); // استعمال واحد ثم حذف من SharedPreferences
+      if (legacy == null) return null;
+      // الهجرة قبل حذف النص: الكتابة الآمنة أولًا ثم حذف النسخة القديمة، فلا يضيع المُثبِّت مع تبادل فاشل مؤقتًا.
+      try {
+        await _secure.write(key: key, value: legacy);
+      } catch (_) {
+        return null; // فشل مغلق: النص القديم يبقى لمحاولة الهجرة التالية ولا نسخة نصية جديدة
+      }
+      try {
+        await prefs.remove(key);
+      } catch (_) {} // يُعاد الحذف عند الكتابة/الحذف التالي؛ النسخة الآمنة موجودة
       return legacy;
     } catch (_) {
       return null;
