@@ -274,7 +274,7 @@ class _WalletBodyState extends ConsumerState<_WalletBody> {
                         FittedBox(
                           fit: BoxFit.scaleDown,
                           child: Text(
-                            '${pnl >= Decimal.zero ? '+' : ''}${format.egp(pnl)}',
+                            '${ltrIsolate('${pnl >= Decimal.zero ? '+' : ''}${format.egp(pnl)}')}',
                             textDirection: TextDirection.ltr,
                             style: TextStyle(
                               color: pnl >= Decimal.zero ? p.up : p.down,
@@ -298,7 +298,7 @@ class _WalletBodyState extends ConsumerState<_WalletBody> {
             Padding(
               padding: const EdgeInsets.only(top: MizanSpacing.x2, right: MizanSpacing.x2),
               child: Text(
-                tr('ربح محقق من مبيعات: ${realized >= Decimal.zero ? '+' : ''}${format.egp(realized)} — غير الربح الورقي فوق', 'Realised profit from sales: ${realized >= Decimal.zero ? '+' : ''}${format.egp(realized)}, separate from the paper profit above') +
+                tr('ربح محقق من مبيعات: ${ltrIsolate('${realized >= Decimal.zero ? '+' : ''}${format.egp(realized)}')} — غير الربح الورقي فوق', 'Realised profit from sales: ${ltrIsolate('${realized >= Decimal.zero ? '+' : ''}${format.egp(realized)}')}, separate from the paper profit above') +
                 '${unresolvedN > 0 ? tr('. مش شامل $unresolvedN ${unresolvedN == 1 ? 'بيع' : 'مبيعات'} اتشالت من الدفتر لحد ما تتحسم.', '. Excludes $unresolvedN ${unresolvedN == 1 ? 'sale' : 'sales'} removed from the ledger until resolved.') : ''}',
                 style: TextStyle(color: p.muted, fontSize: MizanType.s12),
               ),
@@ -388,7 +388,7 @@ class _HoldingRow extends ConsumerWidget {
               ),
               if (pnl != null)
                 Text(
-                  tr('ربح/خسارة تقديرية: ${pnl >= Decimal.zero ? '+' : ''}${format.egp(pnl)}', 'Estimated profit/loss: ${pnl >= Decimal.zero ? '+' : ''}${format.egp(pnl)}'),
+                  tr('ربح/خسارة تقديرية: ${ltrIsolate('${pnl >= Decimal.zero ? '+' : ''}${format.egp(pnl)}')}', 'Estimated profit/loss: ${ltrIsolate('${pnl >= Decimal.zero ? '+' : ''}${format.egp(pnl)}')}'),
                   style: TextStyle(color: pnl >= Decimal.zero ? p.up : p.down, fontSize: MizanType.s12),
                 ),
             ],
@@ -452,7 +452,7 @@ class _HoldingRow extends ConsumerWidget {
               _detailRow(p, tr('التكلفة', 'Cost'), format.egp(cost)),
               _detailRow(p, tr('القيمة التقديرية دلوقتي', 'Estimated value now'), est == null ? '—' : format.egp(est)),
               if (pnl != null)
-                _detailRow(p, tr('الربح/الخسارة', 'Profit / loss'), '${pnl >= Decimal.zero ? '+' : ''}${format.egp(pnl)}',
+                _detailRow(p, tr('الربح/الخسارة', 'Profit / loss'), '${ltrIsolate('${pnl >= Decimal.zero ? '+' : ''}${format.egp(pnl)}')}',
                     color: pnl >= Decimal.zero ? p.up : p.down),
               if (bag.note.isNotEmpty) _detailRow(p, tr('ملاحظة', 'Note'), bag.note),
               const SizedBox(height: MizanSpacing.x3),

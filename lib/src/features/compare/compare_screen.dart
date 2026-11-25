@@ -364,7 +364,7 @@ class _ResultCard extends StatelessWidget {
             if (result.weightEffectEgp != null) ...[
               const SizedBox(height: MizanSpacing.x2),
               Text(
-                tr('أثر الفرق على الوزن اللي دخلته: ${result.weightEffectEgp! >= Decimal.zero ? '+' : ''}${format.egp(result.weightEffectEgp!)}', 'Effect of the difference on the weight you entered: ${result.weightEffectEgp! >= Decimal.zero ? '+' : ''}${format.egp(result.weightEffectEgp!)}'),
+                tr('أثر الفرق على الوزن اللي دخلته: ${ltrIsolate('${result.weightEffectEgp! >= Decimal.zero ? '+' : ''}${format.egp(result.weightEffectEgp!)}')}', 'Effect of the difference on the weight you entered: ${ltrIsolate('${result.weightEffectEgp! >= Decimal.zero ? '+' : ''}${format.egp(result.weightEffectEgp!)}')}'),
                 style: TextStyle(color: p.muted, fontSize: MizanType.s12),
               ),
             ],

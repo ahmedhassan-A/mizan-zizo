@@ -1,4 +1,5 @@
 import 'package:decimal/decimal.dart';
+import '../../core/format/numfmt.dart';
 import '../../core/ui_lang.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -116,12 +117,12 @@ class _WeeklySummaryCardState extends ConsumerState<WeeklySummaryCard> {
                           ? tr('قيمة محفظتك التقديرية النهارده ${format.egp(widget.currentTotal)}', 'Your estimated portfolio value today is ${format.egp(widget.currentTotal)}')
                           : tr(
                               'قيمة محفظتك التقديرية النهارده ${format.egp(widget.currentTotal)} — فرق عن لقطة قديمة '
-                              '${delta >= Decimal.zero ? '+' : '−'}${format.egp(delta.abs())}'
-                              ' (${delta >= Decimal.zero ? '+' : '−'}${format.number(pct.abs(), decimals: 1)}%)'
+                              '${ltrIsolate('${delta >= Decimal.zero ? '+' : '−'}${format.egp(delta.abs())}')}'
+                              ' ${ltrIsolate('(${delta >= Decimal.zero ? '+' : '−'}${format.number(pct.abs(), decimals: 1)}%)')}'
                               ' — مش عائد: الإضافة والبيع بيأثروا',
                               'Your estimated portfolio value today is ${format.egp(widget.currentTotal)} - change from an old snapshot '
-                              '${delta >= Decimal.zero ? '+' : '−'}${format.egp(delta.abs())}'
-                              ' (${delta >= Decimal.zero ? '+' : '−'}${format.number(pct.abs(), decimals: 1)}%)'
+                              '${ltrIsolate('${delta >= Decimal.zero ? '+' : '−'}${format.egp(delta.abs())}')}'
+                              ' ${ltrIsolate('(${delta >= Decimal.zero ? '+' : '−'}${format.number(pct.abs(), decimals: 1)}%)')}'
                               ' - not a return: additions and sales affect it',
                             ),
                       style: TextStyle(color: p.muted, fontSize: MizanType.s12, height: 1.5),
