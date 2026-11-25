@@ -79,7 +79,9 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     final p = context.palette;
     return Scaffold(
       appBar: AppBar(title: Text(tr('استرجاع كلمة السر', 'Recover password'))),
-      body: Padding(
+      // عمود ثابت كان يفيض أسفل الشاشة عند تكبير الخط على عرض ضيق (8px عربي، 152px
+      // إنجليزي مع رسالة النجاح الطويلة) — تمرير عمودي كشاشة الدخول (مراجعة إثباتات 144).
+      body: SingleChildScrollView(
         padding: const EdgeInsets.all(MizanSpacing.x4),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

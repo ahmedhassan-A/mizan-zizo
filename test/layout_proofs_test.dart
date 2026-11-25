@@ -25,6 +25,7 @@ import 'package:mizan/src/data/auth_state.dart';
 import 'package:mizan/src/engines/zakat_engine.dart';
 import 'package:mizan/src/features/auth/forgot_screen.dart';
 import 'package:mizan/src/features/auth/login_screen.dart';
+import 'package:mizan/src/features/auth/reset_password_screen.dart';
 import 'package:mizan/src/features/legal/legal_screen.dart';
 import 'package:mizan/src/features/zakat/zakat_pdf.dart';
 import 'package:mizan/src/features/zakat/zakat_pdf_sheet.dart';
@@ -34,8 +35,10 @@ import 'package:mizan/src/theme/app_theme.dart';
 import 'support/flutter_paths.dart';
 
 class _Gw implements AuthGateway {
+  _Gw({this.cur});
+  final AuthIdentity? cur;
   @override
-  AuthIdentity? get current => null;
+  AuthIdentity? get current => cur;
   @override
   Stream<AuthIdentity?> get changes => const Stream.empty();
   @override
@@ -204,6 +207,150 @@ void main() {
     await expectLater(find.byType(MaterialApp),
         matchesGoldenFile('goldens/proof_zakat_preview_en_underreview_row_2x_320.png'));
   });
+
+  testWidgets('login EN 2x real Locale host: bottom actions drag+tap reachable', (tester) async {
+    UiLang.english = true;
+    addTearDown(() => UiLang.english = false);
+    tester.view.physicalSize = const Size(720, 1000);
+    tester.view.devicePixelRatio = 2.0; // 360x500 logical: bottom actions start below the fold
+    addTearDown(tester.view.reset);
+    final router = GoRouter(routes: [
+      GoRoute(
+          path: '/',
+          builder: (c, s) => const LoginScreen(),
+          routes: [
+            GoRoute(
+                path: 'forgot-password',
+                builder: (c, s) => const ForgotPasswordScreen()),
+          ]),
+    ]);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [authGatewayProvider.overrideWithValue(_Gw())],
+      child: MaterialApp.router(
+        debugShowCheckedModeBanner: false,
+        theme: MizanTheme.dark(),
+        locale: const Locale('en'),
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        supportedLocales: const [Locale('en'), Locale('ar')],
+        builder: (c, child) => MediaQuery(
+            data: MediaQuery.of(c).copyWith(textScaler: const TextScaler.linear(2.0)),
+            child: child!),
+        routerConfig: router,
+      ),
+    ));
+    await tester.pump(const Duration(milliseconds: 400));
+    await expectLater(find.byType(Scaffold).first,
+        matchesGoldenFile('goldens/proof_login_en_2x_initial.png'));
+
+    final forgot = find.widgetWithText(TextButton, 'Forgot your password?');
+    final toggle = find.widgetWithText(TextButton, 'New here? Create an account');
+    expect(forgot, findsOneWidget);
+    expect(toggle, findsOneWidget);
+    expect(find.text('Create account'), findsNothing,
+        reason: 'register-only submit label must be absent before the tap');
+
+    final scroll = find.byType(SingleChildScrollView);
+    var drags = 0;
+    while (tester.getRect(toggle).center.dy > 460 && drags < 12) {
+      await tester.drag(scroll, const Offset(0, -250));
+      await tester.pump(const Duration(milliseconds: 300));
+      drags++;
+    }
+    expect(drags, greaterThan(0), reason: 'short viewport must force real scrolling');
+    expect(tester.getRect(toggle).center.dy, lessThan(460));
+    await expectLater(find.byType(Scaffold).first,
+        matchesGoldenFile('goldens/proof_login_en_2x_scrolled.png'));
+
+    await tester.tap(toggle);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Create account'), findsOneWidget);
+    expect(forgot, findsNothing);
+    await expectLater(find.byType(Scaffold).first,
+        matchesGoldenFile('goldens/proof_login_en_2x_register.png'));
+
+    await tester.tap(find.widgetWithText(TextButton, 'Have an account? Sign in'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(forgot, findsOneWidget);
+    await tester.tap(forgot);
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    expect(find.byType(ForgotPasswordScreen), findsOneWidget);
+    await expectLater(find.byType(Scaffold).first,
+        matchesGoldenFile('goldens/proof_login_en_2x_recovery_route.png'));
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final en in [false, true]) {
+    testWidgets('forgot password ${en ? "en" : "ar"} 2x 320px bounded incl. long success message',
+        (tester) async {
+      UiLang.english = en;
+      addTearDown(() => UiLang.english = false);
+      tester.view.physicalSize = const Size(640, 1000);
+      tester.view.devicePixelRatio = 2.0; // 320x500 logical
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(ProviderScope(
+        overrides: [authGatewayProvider.overrideWithValue(_Gw())],
+        child: _frame(
+            Directionality(
+                textDirection: en ? TextDirection.ltr : TextDirection.rtl,
+                child: const ForgotPasswordScreen()),
+            en: en),
+      ));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: 'initial composition must not overflow');
+      await expectLater(find.byType(MaterialApp),
+          matchesGoldenFile('goldens/proof_forgot_${en ? "en" : "ar"}_2x_320.png'));
+      // Longest content path: the post-send guidance message.
+      await tester.enterText(find.byType(TextField), 'someone@example.invalid');
+      await tester.tap(find.byType(FilledButton));
+      await tester.pumpAndSettle();
+      expect(
+          find.text(en
+              ? 'If this email is registered with us, a recovery link will be sent to it. Check your inbox and spam, and open the link on this phone.'
+              : 'لو الإيميل ده مسجل عندنا، هيوصله رابط استرجاع. بص في الوارد والسبام وافتح الرابط من الموبايل ده.'),
+          findsOneWidget);
+      expect(tester.takeException(), isNull,
+          reason: 'long success message must not overflow at 2x/320px');
+      await expectLater(find.byType(MaterialApp),
+          matchesGoldenFile('goldens/proof_forgot_${en ? "en" : "ar"}_2x_320_sent.png'));
+    });
+
+    testWidgets('reset password ${en ? "en" : "ar"} 2x 320px: no-session and signed-in branches',
+        (tester) async {
+      UiLang.english = en;
+      addTearDown(() => UiLang.english = false);
+      tester.view.physicalSize = const Size(640, 1000);
+      tester.view.devicePixelRatio = 2.0; // 320x500 logical
+      addTearDown(tester.view.reset);
+      Widget host(AuthGateway gw) => ProviderScope(
+            overrides: [authGatewayProvider.overrideWithValue(gw)],
+            child: _frame(
+                Directionality(
+                    textDirection: en ? TextDirection.ltr : TextDirection.rtl,
+                    child: const ResetPasswordScreen()),
+                en: en),
+          );
+      // No-session branch: guidance message + request-new-link button.
+      await tester.pumpWidget(host(_Gw()));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('reset-request-new-link')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await expectLater(find.byType(MaterialApp),
+          matchesGoldenFile('goldens/proof_reset_${en ? "en" : "ar"}_2x_320_nosession.png'));
+      // Signed-in branch: the form, with field-level errors after an invalid save attempt.
+      await tester.pumpWidget(host(_Gw(cur: const AuthIdentity(userId: 'u1', email: 'a@b.c'))));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('reset-save')), findsOneWidget);
+      await tester.enterText(find.byKey(const Key('reset-new-password')), 'short');
+      await tester.tap(find.byKey(const Key('reset-save')));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull,
+          reason: 'error state must not overflow at 2x/320px');
+      await expectLater(find.byType(MaterialApp),
+          matchesGoldenFile('goldens/proof_reset_${en ? "en" : "ar"}_2x_320_form_error.png'));
+    });
+  }
 
   for (final (kind, name) in [(LegalKind.terms, 'terms'), (LegalKind.privacy, 'privacy')]) {
     for (final en in [false, true]) {
