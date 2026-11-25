@@ -60,14 +60,18 @@ void main() {
       'lib/src/core/assets/catalog.dart': 16,
       'lib/src/core/format/numfmt.dart': 18,
       'lib/src/core/money/money.dart': 2,
+      'lib/src/data/lock_state.dart': 2,
       'lib/src/data/portfolio_db.dart': 2,
       'lib/src/data/push_display.dart': 4,
       'lib/src/data/sync_engine.dart': 1,
       'lib/src/data/sync_providers.dart': 5,
       'lib/src/features/converter/converter_screen.dart': 1,
       'lib/src/features/intro/launch_intro.dart': 1,
-      'lib/src/features/more/backup_panel.dart': 1,
+      'lib/src/features/legal/legal_screen.dart': 2,
+      'lib/src/features/more/backup_panel.dart': 6,
       'lib/src/features/more/sync_conflicts_screen.dart': 28,
+      'lib/src/features/prices/history_chart.dart': 2,
+      'lib/src/features/wallet/weekly_summary_card.dart': 2,
       'lib/src/features/zakat/zakat_pdf.dart': 8,
     };
     final perFile = <String, int>{};
@@ -78,6 +82,6 @@ void main() {
     expect(perFile, manifest, reason: 'exemption manifest drift: a marker was added or removed without review');
     // Ratchet bound to the actual remaining baseline (reviewer 122): lower it as translation
     // proceeds; any increase fails.
-    expect(n, lessThanOrEqualTo(33), reason: 'baseline at this commit; lower it as translation proceeds');
+    expect(n, lessThanOrEqualTo(20), reason: 'baseline at this commit; lower it as translation proceeds');
   });
 }

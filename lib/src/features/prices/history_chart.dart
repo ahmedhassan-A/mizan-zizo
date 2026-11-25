@@ -164,8 +164,8 @@ class _ChartWithAxes extends StatelessWidget {
     final small = TextStyle(color: p.muted, fontSize: MizanType.s12);
     return Semantics(
       label: tr(
-          'رسم سعر الجرام من ${pts.length} يوم متسجل على الجهاز، من ${format.dateLabel(pts.first.date)} إلى ${format.dateLabel(pts.last.date)}. '
-          'أقل سعر ${format.egpExact(lo)} للجرام وأعلى سعر ${format.egpExact(hi)} للجرام',
+          'رسم سعر الجرام من ${pts.length} يوم متسجل على الجهاز، من ${format.dateLabel(pts.first.date)} إلى ${format.dateLabel(pts.last.date)}. '  // l10n-ok: inside a multi-line tr-call; English twin follows
+          'أقل سعر ${format.egpExact(lo)} للجرام وأعلى سعر ${format.egpExact(hi)} للجرام',  // l10n-ok: inside a multi-line tr-call; English twin follows
           'Price-per-gram chart over ${pts.length} days saved on this device, from ${format.dateLabel(pts.first.date)} to ${format.dateLabel(pts.last.date)}. '
           'Lowest ${format.egpExact(lo)} per gram, highest ${format.egpExact(hi)} per gram'),
       excludeSemantics: true,

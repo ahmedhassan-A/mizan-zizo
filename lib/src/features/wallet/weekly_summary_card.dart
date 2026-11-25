@@ -116,10 +116,10 @@ class _WeeklySummaryCardState extends ConsumerState<WeeklySummaryCard> {
                           : pct == null
                           ? tr('قيمة محفظتك التقديرية النهارده ${format.egp(widget.currentTotal)}', 'Your estimated portfolio value today is ${format.egp(widget.currentTotal)}')
                           : tr(
-                              'قيمة محفظتك التقديرية النهارده ${format.egp(widget.currentTotal)} — فرق عن لقطة قديمة '
+                              'قيمة محفظتك التقديرية النهارده ${format.egp(widget.currentTotal)} — فرق عن لقطة قديمة '  // l10n-ok: inside a multi-line tr-call; English twin follows
                               '${ltrIsolate('${delta >= Decimal.zero ? '+' : '−'}${format.egp(delta.abs())}')}'
                               ' ${ltrIsolate('(${delta >= Decimal.zero ? '+' : '−'}${format.number(pct.abs(), decimals: 1)}%)')}'
-                              ' — مش عائد: الإضافة والبيع بيأثروا',
+                              ' — مش عائد: الإضافة والبيع بيأثروا',  // l10n-ok: inside a multi-line tr-call; English twin follows
                               'Your estimated portfolio value today is ${format.egp(widget.currentTotal)} - change from an old snapshot '
                               '${ltrIsolate('${delta >= Decimal.zero ? '+' : '−'}${format.egp(delta.abs())}')}'
                               ' ${ltrIsolate('(${delta >= Decimal.zero ? '+' : '−'}${format.number(pct.abs(), decimals: 1)}%)')}'

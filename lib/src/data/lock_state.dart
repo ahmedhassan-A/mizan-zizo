@@ -23,8 +23,8 @@ extension LockTimeoutX on LockTimeout {
       };
 
   String get labelAr => switch (this) {
-        LockTimeout.immediate => 'فورًا عند الإغلاق',
-        LockTimeout.fiveMinutes => 'بعد 5 دقائق',
+        LockTimeout.immediate => 'فورًا عند الإغلاق',  // l10n-ok: Arabic label data; English twin in the label getter via UiLang
+        LockTimeout.fiveMinutes => 'بعد 5 دقائق',  // l10n-ok: Arabic label data; English twin in the label getter via UiLang
       };
 
   /// تسمية بلغة الواجهة الحالية.

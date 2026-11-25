@@ -255,11 +255,11 @@ class _BackupPanelState extends ConsumerState<BackupPanel> {
           title: Text(tr('استعادة من ملف', 'Restore from file')),
           content: Text(
             tr(
-                'هيضاف: ${_countsLine(preview.added)}\n'
-                'موجود ومطابق: ${_countsLine(preview.same)}\n'
-                'موجود بقيمة مختلفة: ${_countsLine(preview.conflicts)}\n\n'
-                'دمج: بيضيف الناقص بس وبيسيب اللي عندك.\n'
-                'استبدال: بيخلي بياناتك زي الملف بالظبط، وهيتمسح عندك: ${_countsLine(preview.removedOnReplace)}.',
+                'هيضاف: ${_countsLine(preview.added)}\n'  // l10n-ok: inside a multi-line tr-call; English twin follows
+                'موجود ومطابق: ${_countsLine(preview.same)}\n'  // l10n-ok: inside a multi-line tr-call; English twin follows
+                'موجود بقيمة مختلفة: ${_countsLine(preview.conflicts)}\n\n'  // l10n-ok: inside a multi-line tr-call; English twin follows
+                'دمج: بيضيف الناقص بس وبيسيب اللي عندك.\n'  // l10n-ok: inside a multi-line tr-call; English twin follows
+                'استبدال: بيخلي بياناتك زي الملف بالظبط، وهيتمسح عندك: ${_countsLine(preview.removedOnReplace)}.',  // l10n-ok: inside a multi-line tr-call; English twin follows
                 'Will be added: ${_countsLine(preview.added)}\n'
                 'Already present and identical: ${_countsLine(preview.same)}\n'
                 'Present with a different value: ${_countsLine(preview.conflicts)}\n\n'
