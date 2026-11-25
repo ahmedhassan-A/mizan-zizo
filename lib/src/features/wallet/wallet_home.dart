@@ -766,9 +766,12 @@ class WalletDonut extends StatelessWidget {
               children: [
                 Icon(Icons.circle, size: 10, color: _colors[i % _colors.length]),
                 const SizedBox(width: 6),
-                Text(
-                  '${shares[i].$1}: ${format.number(shares[i].$2 * Decimal.fromInt(100), decimals: 1)}%',
-                  style: TextStyle(color: p.muted, fontSize: MizanType.s12),
+                // Flexible: عند خط 2x / 320px يلتف سطر الدليل بدل تجاوز الصف (إثبات الحدود 148)
+                Flexible(
+                  child: Text(
+                    '${shares[i].$1}: ${format.number(shares[i].$2 * Decimal.fromInt(100), decimals: 1)}%',
+                    style: TextStyle(color: p.muted, fontSize: MizanType.s12),
+                  ),
                 ),
               ],
             ),
