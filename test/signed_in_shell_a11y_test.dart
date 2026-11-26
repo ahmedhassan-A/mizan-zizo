@@ -163,6 +163,16 @@ void main() {
               final cards = find.descendant(of: find.byWidget(lv.widget), matching: find.byType(MizanCard));
               expect(cards, findsWidgets, reason: '${names[k]}: builder list must build rows at the end (en=$en x$sc)');
               final lastCard = cards.evaluate().last;
+              if (k == 3) {
+                // هوية آخر صف مبني: لازم يكون آخر قاعدة مزروعة فعلًا (الأقدم created_at،
+                // والترتيب تنازلي = SILVER_925)، مش أي صف حدث أنه اتبنى — منعًا لنجاح كاذب من ذيل جزئي.
+                final lastLabel = en ? 'Silver 925' : 'فضة 925';
+                expect(
+                  find.descendant(of: find.byWidget(lastCard.widget), matching: find.textContaining(lastLabel)),
+                  findsOneWidget,
+                  reason: 'Alerts: last built row must be the actual last seeded rule ($lastLabel) (en=$en x$sc)',
+                );
+              }
               final r = tester.getRect(find.byWidget(lastCard.widget));
               expect(r.top >= 0 && r.bottom <= navTop + 0.5, isTrue,
                   reason: '${names[k]}: last built row rect $r must be fully above nav top $navTop (en=$en x$sc)');
