@@ -231,20 +231,20 @@ class MizanCoinsMark extends StatelessWidget {
                   children: [
                     Positioned(
                       left: 0,
-                      top: size * 0.93,
+                      top: size * 0.9,
                       width: size,
-                      height: size * 0.3,
+                      height: size * 0.32,
                       child: ShaderMask(
                         blendMode: BlendMode.dstIn,
                         shaderCallback: (r) => const LinearGradient(
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
-                          colors: [Color(0x59FFFFFF), Color(0x00FFFFFF)],
+                          colors: [Color(0x80FFFFFF), Color(0x00FFFFFF)],
                         ).createShader(r),
                         child: ClipRect(
                           child: Align(
                             alignment: Alignment.topCenter,
-                            heightFactor: 0.3,
+                            heightFactor: 0.32,
                             child: Transform.flip(flipY: true, child: img()),
                           ),
                         ),
