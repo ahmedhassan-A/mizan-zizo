@@ -439,7 +439,9 @@ class _HoldingRow extends ConsumerWidget {
       builder: (ctx) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(MizanSpacing.x4),
-          child: Column(
+          // ×2: المحتوى يتمرّر بدل الفيض أسفل الشاشة (12.4)
+          child: SingleChildScrollView(
+            child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -468,6 +470,7 @@ class _HoldingRow extends ConsumerWidget {
               ),
             ],
           ),
+          ),
         ),
       ),
     );
@@ -476,10 +479,18 @@ class _HoldingRow extends ConsumerWidget {
   Widget _detailRow(MizanPalette p, String label, String value, {Color? color}) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 4),
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(label, style: TextStyle(color: p.muted, fontSize: MizanType.s14)),
-            const Spacer(),
-            Text(value, style: TextStyle(color: color ?? p.text, fontSize: MizanType.s14)),
+            // ×2: الجانبان مرنان — الطويل يلتف بدل الفيض (12.4)
+            Flexible(
+              child: Text(label, style: TextStyle(color: p.muted, fontSize: MizanType.s14)),
+            ),
+            const SizedBox(width: MizanSpacing.x2),
+            Flexible(
+              child: Text(value,
+                  textAlign: TextAlign.end,
+                  style: TextStyle(color: color ?? p.text, fontSize: MizanType.s14)),
+            ),
           ],
         ),
       );

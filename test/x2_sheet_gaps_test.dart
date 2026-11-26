@@ -10,6 +10,9 @@ import 'package:mizan/src/data/portfolio_providers.dart';
 import 'package:mizan/src/data/zakat_record.dart';
 import 'package:mizan/src/features/zakat/zakat_history.dart';
 import 'package:mizan/src/features/zakat/zakat_pdf.dart';
+import 'package:mizan/src/features/wallet/wallet_home.dart';
+import 'package:mizan/src/pricing/provider.dart';
+import 'package:mizan/src/data/pricing_service.dart';
 import 'package:mizan/src/engines/zakat_engine.dart';
 import 'package:mizan/src/features/prices/price_share.dart';
 import 'package:mizan/src/features/zakat/zakat_pdf_sheet.dart';
@@ -228,5 +231,70 @@ void main() {
     await t.tap(first);
     await t.pumpAndSettle();
     expect(find.byType(SavedRecordView), findsOneWidget, reason: 'السجل المحفوظ فُتح عند ×2');
+  });
+
+  testWidgets('x2: المحفظة — تفاصيل القطعة وقائمة الإجراءات وحوار المسح يُوصل إليها بلا overflow', (t) async {
+    _x2SmallScreen(t);
+    final db = PortfolioDb.openAt(':memory:');
+    db.upsert(Bag(
+      id: 'b1',
+      assetCode: 'GOLD_21',
+      weightGrams: Decimal.parse('50'),
+      paidEgpPerGram: Decimal.parse('3000'),
+      makingPaidEgp: Decimal.parse('500'),
+      boughtAt: DateTime.utc(2026, 10, 1),
+      note: 'شبكة',
+    ));
+    await t.pumpWidget(ProviderScope(
+      overrides: [
+        authProvider.overrideWith(_SignedIn.new),
+        portfolioDbProvider.overrideWith((ref) async => db),
+        spotProviderProvider.overrideWithValue(MockProvider()),
+      ],
+      child: _frame(const WalletHome()),
+    ));
+    await t.pumpAndSettle();
+    // عند ×2 الرأس يملأ الشاشة والصفوف تُبنى كسولًا: مرّر لبناء صف القطعة أولًا
+    final walletScroll = find.descendant(of: find.byType(WalletHome), matching: find.byType(Scrollable));
+    if (find.text('ذهب عيار 21').evaluate().isEmpty && walletScroll.evaluate().isNotEmpty) {
+      await t.drag(walletScroll.first, const Offset(0, -400));
+      await t.pumpAndSettle();
+    }
+
+    // 1) ضغطة على الصف: شيت التفاصيل (ربح/خسارة + ملاحظة) يُوصل لمحتواه
+    await t.ensureVisible(find.text('ذهب عيار 21').first);
+    await t.pumpAndSettle();
+    await t.tap(find.text('ذهب عيار 21').first);
+    await t.pumpAndSettle();
+    expect(find.text('ملاحظة'), findsOneWidget, reason: 'شيت التفاصيل فُتح عند ×2');
+    // ×2: المحتوى يتمرّر — «ملاحظة» يُوصل إليها بالتمرير ثم تكون داخل الشاشة
+    await t.ensureVisible(find.text('ملاحظة'));
+    await t.pumpAndSettle();
+    final noteRect = t.getRect(find.text('ملاحظة'));
+    expect(noteRect.bottom <= 640, isTrue, reason: 'محتوى التفاصيل داخل الشاشة بعد التمرير: $noteRect');
+    await t.tapAt(const Offset(180, 100)); // إغلاق الشيت بالنقر خارجه
+    await t.pumpAndSettle();
+
+    // 2) ضغطة مطولة: قائمة الإجراءات — «امسح» يُوصل إليه ويُضرب
+    await t.longPress(find.text('ذهب عيار 21').first);
+    await t.pumpAndSettle();
+    final del = find.text('امسح');
+    expect(del, findsOneWidget, reason: 'قائمة الإجراءات فُتحت عند ×2');
+    final dr = t.getRect(del);
+    expect(dr.bottom <= 640, isTrue, reason: 'زر امسح داخل الشاشة: $dr');
+    await t.tap(del);
+    await t.pumpAndSettle();
+
+    // 3) حوار التأكيد: الزران داخل الشاشة و«لأ» يُغلق
+    expect(find.text('متأكد تمسح القطعة دي؟'), findsOneWidget, reason: 'حوار المسح ظهر عند ×2');
+    for (final label in ['لأ', 'امسح']) {
+      final r = t.getRect(find.text(label).last);
+      expect(r.top >= 0 && r.bottom <= 640 && r.left >= 0 && r.right <= 360, isTrue,
+          reason: '$label داخل الإطار: $r');
+    }
+    await t.tap(find.text('لأ'));
+    await t.pumpAndSettle();
+    expect(find.text('متأكد تمسح القطعة دي؟'), findsNothing, reason: '«لأ» أغلق الحوار');
+    expect(t.takeException(), isNull);
   });
 }
