@@ -28,7 +28,8 @@ void main() {
   test('assets/3d holds exactly the listed PNGs and pubspec declares the folder', () {
     const expected = {
       'bar18.png', 'bar24.png', 'bell.png', 'coin1.png', 'coins.png',
-      'dollar.png', 'ingots.png', 'lock.png', 'pound.png', 'silver.png',
+      'crescent.png', 'dollar.png', 'gear.png', 'ingots.png', 'lock.png', 'pound.png',
+      'scale.png', 'silver.png', 'target.png',
     };
     final names = Directory('assets/3d').listSync().map((e) => e.uri.pathSegments.last).toSet();
     expect(names, expected);

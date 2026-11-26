@@ -9,6 +9,7 @@ import '../../core/format/numfmt.dart';
 import '../../data/ad_consent.dart';
 import '../../data/lock_state.dart';
 import '../../data/settings.dart';
+import '../home/ingot_illustration.dart';
 import '../widgets/mizan_segmented.dart';
 import '../widgets/mizan_widgets.dart';
 import '../../theme/app_theme.dart';
@@ -38,9 +39,9 @@ class MoreScreen extends ConsumerWidget {
         _Section(
           title: context.t.drawerTools,
           children: [
-            _tile(context, Icons.calculate_outlined, context.t.zakatCalc, () => context.push('/zakat')),
+            _tile(context, Icons.calculate_outlined, context.t.zakatCalc, () => context.push('/zakat'), asset: 'crescent'),
             _tile(context, Icons.diamond_outlined, context.t.jewelryCalc, () => context.push('/jewelry')),
-            _tile(context, Icons.compare_arrows, context.t.compareDates, () => context.push('/compare')),
+            _tile(context, Icons.compare_arrows, context.t.compareDates, () => context.push('/compare'), asset: 'scale'),
           ],
         ),
         const SizedBox(height: MizanSpacing.x3),
@@ -110,7 +111,12 @@ class MoreScreen extends ConsumerWidget {
         if (ref.watch(adminAccessProvider))
           ListTile(
             key: const Key('admin-entry'),
-            leading: Icon(Icons.admin_panel_settings_outlined, color: context.palette.gold, size: 20),
+            leading: Mizan3dIcon(
+              name: 'gear',
+              size: 28,
+              fallback: Icon(Icons.admin_panel_settings_outlined, color: context.palette.gold, size: 20),
+              scaledFallback: Icon(Icons.admin_panel_settings_outlined, color: context.palette.gold, size: 20),
+            ),
             title: Text(context.t.ownerPanel, style: TextStyle(color: context.palette.text)),
             onTap: () => context.push('/admin'),
           ),
@@ -144,10 +150,11 @@ class MoreScreen extends ConsumerWidget {
     );
   }
 
-  Widget _tile(BuildContext context, IconData icon, String label, VoidCallback onTap) {
+  Widget _tile(BuildContext context, IconData icon, String label, VoidCallback onTap, {String? asset}) {
     final p = context.palette;
+    final plain = Icon(icon, color: p.gold, size: 20);
     return ListTile(
-      leading: Icon(icon, color: p.gold, size: 20),
+      leading: asset == null ? plain : Mizan3dIcon(name: asset, size: 28, fallback: plain, scaledFallback: plain),
       title: Text(label, style: TextStyle(color: p.text)),
       trailing: Icon(UiLang.chevron, color: p.faint, size: 20),
       onTap: onTap,

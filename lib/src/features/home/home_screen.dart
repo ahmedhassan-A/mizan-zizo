@@ -291,8 +291,8 @@ class _QuickActions extends StatelessWidget {
       children: [
         _QuickAction(icon: Icons.add, label: context.t.qaAddGold, route: '/wallet', primary: true),
         _QuickAction(icon: Icons.notifications_outlined, label: context.t.qaAlert, route: '/alerts', assetIcon: 'bell'),
-        _QuickAction(icon: Icons.volunteer_activism_outlined, label: context.t.qaZakat, route: '/zakat'),
-        _QuickAction(icon: Icons.compare_arrows, label: context.t.qaCompare, route: '/compare'),
+        _QuickAction(icon: Icons.volunteer_activism_outlined, label: context.t.qaZakat, route: '/zakat', assetIcon: 'crescent'),
+        _QuickAction(icon: Icons.compare_arrows, label: context.t.qaCompare, route: '/compare', assetIcon: 'scale'),
       ],
     );
   }

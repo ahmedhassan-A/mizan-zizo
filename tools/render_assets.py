@@ -35,6 +35,30 @@ def bell(p):
     ball=np.linalg.norm(p-np.array([0,-.82,0]),axis=-1)-.17
     top=np.linalg.norm(p-np.array([0,.68,0]),axis=-1)-.12
     return np.minimum(np.minimum(d,ball),top)
+def gear(p):
+    th=np.arctan2(p[...,2],p[...,0]);r=np.hypot(p[...,0],p[...,2])
+    tooth=np.clip(np.sin(8*th)*1.6,-1,1)*.5+.5
+    rr=.66+.2*tooth*np.clip((r-.3)*4,0,1)
+    d=np.maximum(r-rr,np.abs(p[...,1])-.18)*.45
+    d=np.maximum(d,-(r-.26))
+    return d-.03
+def target(p):
+    d=coin(p,.9,.14);r=np.hypot(p[...,0],p[...,2])
+    for rad in (.28,.58):
+        d=d-.05*np.exp(-((r-rad)/.07)**2)*(p[...,1]>0)
+    return d-.0
+def crescent(p):
+    a=cyl(p,.85,.16,.05);b=cyl(p-np.array([.42,0,.1]),.68,.4,.05)
+    return np.maximum(a,-b)
+def scale(p):
+    post=cyl(p-np.array([0,-.2,0]),.07,.75,.02)
+    beam=rbox(p-np.array([0,.55,0]),np.array([.95,.06,.06]),.03)
+    pans=np.minimum(cyl(p-np.array([-.82,-.1,0]),.34,.04,.02),cyl(p-np.array([.82,-.1,0]),.34,.04,.02))
+    base=cyl(p-np.array([0,-.95,0]),.36,.06,.03)
+    for sx in(-.82,.82):
+        pans=np.minimum(pans,cyl(p-np.array([sx,.22,0]),.025,.34,.01))
+        pans=np.minimum(pans,cyl(p-np.array([sx,-.02,0]),.34,.07,.03))
+    return np.minimum(np.minimum(post,beam),np.minimum(pans,base))*.9
 SCENES={
  'bar24':(lambda p:bar(p-np.array([0,-.1,0]),.95,.34,.55),'gold'),
  'bar18':(lambda p:bar(p-np.array([0,-.1,0]),.95,.34,.55),'rose'),
@@ -43,6 +67,10 @@ SCENES={
  'dollar':(lambda p:coin(p-np.array([0,-.1,0]),.9,.12),'green'),
  'lock':(lock,'gold'),
  'bell':(bell,'gold'),
+ 'gear':(gear,'gold'),
+ 'target':(lambda p:target(p-np.array([0,-.1,0])),'gold'),
+ 'crescent':(lambda p:crescent(p-np.array([0,-.1,0])),'gold'),
+ 'scale':(scale,'gold'),
 }
 MAT={'gold':np.array([1,.66,.2]),'rose':np.array([.95,.58,.42]),'silver':np.array([.82,.85,.9]),'green':np.array([.45,.8,.55])}
 KEY=np.array([-.5,.8,.6]);KEY/=np.linalg.norm(KEY)

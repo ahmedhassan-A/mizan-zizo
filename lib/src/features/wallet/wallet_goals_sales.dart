@@ -1,3 +1,4 @@
+import '../home/ingot_illustration.dart';
 import '../widgets/mizan_widgets.dart';
 import 'package:decimal/decimal.dart';
 import '../../core/ui_lang.dart';
@@ -110,7 +111,12 @@ class _GoalCard extends ConsumerWidget {
             children: [
               Row(
                 children: [
-                  Icon(Icons.flag_outlined, size: 18, color: p.gold),
+                  Mizan3dIcon(
+                    name: 'target',
+                    size: 24,
+                    fallback: Icon(Icons.flag_outlined, size: 18, color: p.gold),
+                    scaledFallback: Icon(Icons.flag_outlined, size: 18, color: p.gold),
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(title,
