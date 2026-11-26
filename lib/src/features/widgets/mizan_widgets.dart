@@ -364,7 +364,9 @@ class MizanLayeredPanel extends StatelessWidget {
 
   final Widget child;
 
-  static const double _stackDepth = 14;
+  // الطبقات الخلفية تظهر تحت اللوحة دون أن تزيد ارتفاع التخطيط (تقع داخل المسافة
+  // الفاصلة التي بعدها)، فلا تدفع ما تحتها.
+  static const double _stackDepth = 0;
 
   @override
   Widget build(BuildContext context) {
@@ -386,8 +388,8 @@ class MizanLayeredPanel extends StatelessWidget {
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        layer(24, 24, 0, 0.40),
-        layer(12, 12, 6, 0.22),
+        layer(24, 24, -10, 0.40),
+        layer(12, 12, -5, 0.22),
         Padding(
           padding: const EdgeInsets.only(bottom: _stackDepth),
           child: Stack(
