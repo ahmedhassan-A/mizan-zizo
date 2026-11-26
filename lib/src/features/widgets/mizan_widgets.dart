@@ -349,13 +349,13 @@ BoxDecoration mizanPanelDecoration(MizanPalette p) => BoxDecoration(
       // عمق: ظل ساقط ناعم يرفع اللوحة عن الخلفية (أخف في الوضع الفاتح).
       boxShadow: [
         BoxShadow(
-          color: const Color(0xFF000000).withValues(alpha: p.surface.computeLuminance() < 0.2 ? 0.50 : 0.10),
+          color: const Color(0xFF000000).withValues(alpha: p.surface.computeLuminance() < 0.2 ? 0.50 : 0.17),
           blurRadius: 18,
           offset: const Offset(0, 8),
         ),
         // ظل تلامس ضيق تحت الحافة السفلية: يعطي اللوحة سمكًا (extrusion) لا مجرد ظل منتشر.
         BoxShadow(
-          color: const Color(0xFF000000).withValues(alpha: p.surface.computeLuminance() < 0.2 ? 0.55 : 0.14),
+          color: const Color(0xFF000000).withValues(alpha: p.surface.computeLuminance() < 0.2 ? 0.55 : 0.24),
           blurRadius: 2,
           offset: const Offset(0, 3),
         ),
@@ -463,17 +463,20 @@ class MizanRowGroove extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => CustomPaint(foregroundPainter: _GroovePainter(), child: child);
+  Widget build(BuildContext context) => CustomPaint(foregroundPainter: _GroovePainter(context.palette.surface.computeLuminance() < 0.2), child: child);
 }
 
 class _GroovePainter extends CustomPainter {
+  _GroovePainter(this.dark);
+  final bool dark;
+
   @override
   void paint(Canvas canvas, Size size) {
     final y = size.height - 1;
-    canvas.drawLine(Offset(16, y - 0.5), Offset(size.width - 16, y - 0.5), Paint()..color = const Color(0x40000000)..strokeWidth = 1);
-    canvas.drawLine(Offset(16, y + 0.5), Offset(size.width - 16, y + 0.5), Paint()..color = const Color(0x10FFFFFF)..strokeWidth = 1);
+    canvas.drawLine(Offset(16, y - 0.5), Offset(size.width - 16, y - 0.5), Paint()..color = Color(dark ? 0x40000000 : 0x26000000)..strokeWidth = 1);
+    canvas.drawLine(Offset(16, y + 0.5), Offset(size.width - 16, y + 0.5), Paint()..color = Color(dark ? 0x10FFFFFF : 0xCCFFFFFF)..strokeWidth = 1);
   }
 
   @override
-  bool shouldRepaint(_GroovePainter old) => false;
+  bool shouldRepaint(_GroovePainter old) => old.dark != dark;
 }
