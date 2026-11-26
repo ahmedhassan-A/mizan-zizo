@@ -50,6 +50,9 @@ class _LaunchIntroState extends State<LaunchIntro> with SingleTickerProviderStat
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) widget.onDone();
     });
+    // addPostFrameCallback لا يجدول إطارًا بنفسه؛ بدون هذا يعتمد إنهاء
+    // الافتتاحية على حركة أخرى تحته فتتأخر أو لا تُغلق أصلًا (12.5).
+    WidgetsBinding.instance.scheduleFrame();
   }
 
   @override
