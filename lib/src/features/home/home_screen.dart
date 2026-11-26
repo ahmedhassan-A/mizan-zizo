@@ -98,8 +98,7 @@ class _HeroCard extends ConsumerWidget {
     final p = context.palette;
     final series = ref.watch(heroHistoryProvider).asData?.value ?? const <DatedPrice>[];
     // سطح مطفي صلب بحد هادئ (مرجع «Ember»): الذهبي للرقم فقط، بلا تدرج ولا حد ذهبي.
-    return Container(
-      decoration: mizanPanelDecoration(p),
+    return MizanLayeredPanel(
       child: Padding(
         padding: const EdgeInsets.all(MizanSpacing.x4),
         child: Column(

@@ -356,6 +356,69 @@ BoxDecoration mizanPanelDecoration(MizanPalette p) => BoxDecoration(
       ],
     );
 
+/// لوحة بعمق حقيقي: طبقتان خلفيتان مكدستان (أضيق وأغمق) تظهران تحت اللوحة،
+/// وحافة علوية مضيئة. ثابتة بالكامل (بلا حركة) فلا تتأثر بتقليل الحركة، والنص
+/// فوقها مسطح بلا ميل، ومتماثلة أفقيًا فتعمل كما هي في RTL.
+class MizanLayeredPanel extends StatelessWidget {
+  const MizanLayeredPanel({super.key, required this.child});
+
+  final Widget child;
+
+  static const double _stackDepth = 14;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final r = BorderRadius.circular(MizanRadii.lg);
+    Widget layer(double inset, double top, double bottom, double shade) => Positioned(
+          left: inset,
+          right: inset,
+          top: top,
+          bottom: bottom,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: r,
+              color: Color.alphaBlend(Color(0xFF000000).withValues(alpha: shade), p.surface),
+              border: Border.all(color: p.hairline),
+            ),
+          ),
+        );
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        layer(24, 24, 0, 0.40),
+        layer(12, 12, 6, 0.22),
+        Padding(
+          padding: const EdgeInsets.only(bottom: _stackDepth),
+          child: Stack(
+            children: [
+              DecoratedBox(decoration: mizanPanelDecoration(p), child: SizedBox(width: double.infinity, child: child)),
+              // حافة علوية مضيئة (bevel).
+              Positioned(
+                left: MizanRadii.lg,
+                right: MizanRadii.lg,
+                top: 0.5,
+                height: 1,
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(colors: [
+                        const Color(0x00FFFFFF),
+                        const Color(0xFFFFFFFF).withValues(alpha: p.surface.computeLuminance() < 0.2 ? 0.28 : 0.0),
+                        const Color(0x00FFFFFF),
+                      ]),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// بطاقة بسطح اللوحة الموحّد (بديل Card): تدرج فحمي وحد رفيع ونصف قطر lg، بلا هامش، والحبر يُقص داخل الزوايا.
 class MizanCard extends StatelessWidget {
   const MizanCard({super.key, required this.child, this.clipBehavior = Clip.antiAlias, this.margin = EdgeInsets.zero});
