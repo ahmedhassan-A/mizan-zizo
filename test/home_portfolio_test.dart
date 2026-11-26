@@ -9,6 +9,9 @@ import 'package:mizan/src/data/portfolio_db.dart';
 import 'package:mizan/src/data/portfolio_providers.dart';
 
 import 'package:mizan/src/features/home/home_portfolio_card.dart';
+import 'package:mizan/l10n/app_localizations.dart';
+import 'package:mizan/src/core/ui_lang.dart';
+import 'package:mizan/src/features/home/ingot_illustration.dart';
 import 'package:mizan/src/features/home/home_screen.dart';
 import 'package:mizan/src/features/widgets/mizan_widgets.dart';
 import 'package:mizan/src/pricing/models.dart';
@@ -64,6 +67,34 @@ class _GlobalProvider implements SpotProvider {
     );
   }
 }
+
+PortfolioDb _dbWithBag() {
+  final db = PortfolioDb.openAt(':memory:');
+  db.upsert(Bag(
+    id: 'art1',
+    assetCode: 'GOLD_21',
+    weightGrams: Decimal.parse('10'),
+    paidEgpPerGram: Decimal.parse('3000'),
+    boughtAt: DateTime.utc(2026, 10, 1),
+  ));
+  return db;
+}
+
+Widget _appVariant(PortfolioDb db, {required ThemeData theme, required Locale locale, required TextDirection dir}) =>
+    ProviderScope(
+      overrides: [
+        portfolioDbProvider.overrideWith((ref) async => db),
+        spotProviderProvider.overrideWithValue(MockProvider()),
+      ],
+      child: MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: theme,
+        locale: locale,
+        localizationsDelegates: [AppStrings.delegate, ...GlobalMaterialLocalizations.delegates],
+        supportedLocales: const [Locale('ar'), Locale('en')],
+        home: Directionality(textDirection: dir, child: const Scaffold(body: HomeScreen())),
+      ),
+    );
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -213,5 +244,55 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('مبني على السعر العالمي المشتق، مش عرض صايغ'), findsOneWidget);
     expect(find.text('بيانات تجريبية'), findsNothing);
+  });
+
+  testWidgets('علامة السبائك: تظهر عند مقياس خط ×1.3 وتختفي فوقه', (tester) async {
+    tester.view.physicalSize = const Size(780, 2200);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    await tester.pumpWidget(_app(_dbWithBag()));
+    await tester.pumpAndSettle();
+    expect(find.byType(HomePortfolioCard), findsOneWidget);
+    expect(find.byType(MizanIngotMark), findsOneWidget, reason: 'الحد ×1.3 يبقي الزخرفة');
+    tester.platformDispatcher.clearTextScaleFactorTestValue();
+
+    tester.platformDispatcher.textScaleFactorTestValue = 1.31;
+    await tester.pumpWidget(_app(_dbWithBag()));
+    await tester.pumpAndSettle();
+    expect(find.byType(HomePortfolioCard), findsOneWidget);
+    expect(find.byType(MizanIngotMark), findsNothing, reason: 'فوق ×1.3 تُسقَط الزخرفة لصالح النص');
+    tester.platformDispatcher.clearTextScaleFactorTestValue();
+  });
+
+  testWidgets('البطاقة بالوضع الفاتح: العلامة والأرقام مقروءة', (tester) async {
+    tester.view.physicalSize = const Size(780, 2200);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_appVariant(_dbWithBag(),
+        theme: MizanTheme.light(), locale: const Locale('ar'), dir: TextDirection.rtl));
+    await tester.pumpAndSettle();
+    expect(find.byType(HomePortfolioCard), findsOneWidget);
+    expect(find.byType(MizanIngotMark), findsOneWidget);
+    await expectLater(find.byType(HomePortfolioCard), matchesGoldenFile('goldens/home_portfolio_card_light.png'));
+  });
+
+  testWidgets('البطاقة en LTR: العلامة في الطرف الصحيح والنص بلا قطع', (tester) async {
+    tester.view.physicalSize = const Size(780, 2200);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+    UiLang.english = true;
+    addTearDown(() => UiLang.english = false);
+    await tester.pumpWidget(_appVariant(_dbWithBag(),
+        theme: MizanTheme.dark(), locale: const Locale('en'), dir: TextDirection.ltr));
+    await tester.pumpAndSettle();
+    expect(find.byType(HomePortfolioCard), findsOneWidget);
+    expect(find.byType(MizanIngotMark), findsOneWidget);
+    expect(tester.takeException(), isNull, reason: 'لا فيض تخطيط في LTR');
+    final card = tester.getRect(find.byType(HomePortfolioCard));
+    final art = tester.getRect(find.byType(MizanIngotMark));
+    expect(art.center.dx, greaterThan(card.center.dx), reason: 'LTR: الزخرفة على يمين النص');
+    await expectLater(find.byType(HomePortfolioCard), matchesGoldenFile('goldens/home_portfolio_card_en.png'));
   });
 }
