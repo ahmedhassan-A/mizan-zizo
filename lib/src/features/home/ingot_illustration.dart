@@ -197,10 +197,14 @@ class MizanCoinsMark extends StatelessWidget {
     this.size = 84,
     this.asset = 'assets/3d/coins.png',
     this.fallback = const SizedBox.shrink(),
+    this.reflect = false,
   });
 
   final double size;
   final String asset;
+
+  /// أرضية عاكسة: نسخة مقلوبة باهتة تحت الكائن (زخرفة ثابتة، لا تُحجز لها مساحة في التخطيط).
+  final bool reflect;
 
   /// عند خطأ التحميل أو تكبير الخط فوق ×1.3 (في الهيرو لم تكن هناك أيقونة قديمة فالبديل فراغ).
   final Widget fallback;
@@ -208,16 +212,49 @@ class MizanCoinsMark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (mizanLargeText(context)) return fallback;
-    return IgnorePointer(
-      child: ExcludeSemantics(
-        child: Image.asset(
+    Widget img() => Image.asset(
           asset,
           width: size,
           height: size,
           fit: BoxFit.contain,
           filterQuality: FilterQuality.medium,
           errorBuilder: (context, e, s) => fallback,
-        ),
+        );
+    return IgnorePointer(
+      child: ExcludeSemantics(
+        child: reflect
+            ? SizedBox(
+                width: size,
+                height: size,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Positioned(
+                      left: 0,
+                      top: size * 0.93,
+                      width: size,
+                      height: size * 0.3,
+                      child: ShaderMask(
+                        blendMode: BlendMode.dstIn,
+                        shaderCallback: (r) => const LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Color(0x59FFFFFF), Color(0x00FFFFFF)],
+                        ).createShader(r),
+                        child: ClipRect(
+                          child: Align(
+                            alignment: Alignment.topCenter,
+                            heightFactor: 0.3,
+                            child: Transform.flip(flipY: true, child: img()),
+                          ),
+                        ),
+                      ),
+                    ),
+                    img(),
+                  ],
+                ),
+              )
+            : img(),
       ),
     );
   }

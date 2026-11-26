@@ -353,6 +353,12 @@ BoxDecoration mizanPanelDecoration(MizanPalette p) => BoxDecoration(
           blurRadius: 18,
           offset: const Offset(0, 8),
         ),
+        // ظل تلامس ضيق تحت الحافة السفلية: يعطي اللوحة سمكًا (extrusion) لا مجرد ظل منتشر.
+        BoxShadow(
+          color: const Color(0xFF000000).withValues(alpha: p.surface.computeLuminance() < 0.2 ? 0.55 : 0.14),
+          blurRadius: 2,
+          offset: const Offset(0, 3),
+        ),
       ],
     );
 

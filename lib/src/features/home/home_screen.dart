@@ -135,7 +135,7 @@ class _HeroCard extends ConsumerWidget {
                   const SizedBox(
                     height: 40,
                     width: 56,
-                    child: OverflowBox(maxHeight: 60, maxWidth: 60, child: MizanCoinsMark(size: 60)),
+                    child: OverflowBox(maxHeight: 60, maxWidth: 60, child: MizanCoinsMark(size: 60, reflect: true)),
                   ),
               ],
             ),
