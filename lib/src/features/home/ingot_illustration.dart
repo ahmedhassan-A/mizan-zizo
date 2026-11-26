@@ -13,9 +13,25 @@ class MizanIngotMark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    return CustomPaint(
+    final fallback = CustomPaint(
       size: Size.square(size),
       painter: IngotPainter(gold: p.gold),
+    );
+    // مجسّم ذهبي مُصيَّر محليًا (tools/render_ingots.py)، والرسم بالفرشاة بديل.
+    return SizedBox.square(
+      dimension: size,
+      child: ExcludeSemantics(
+        child: Image.asset(
+          'assets/3d/ingots.png',
+          width: size,
+          height: size,
+          fit: BoxFit.contain,
+          filterQuality: FilterQuality.medium,
+          frameBuilder: (context, child, frame, sync) =>
+              (frame == null && !sync) ? fallback : child,
+          errorBuilder: (context, e, s) => fallback,
+        ),
+      ),
     );
   }
 }
