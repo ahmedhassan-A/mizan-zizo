@@ -160,14 +160,14 @@ class _ZakatScreenState extends ConsumerState<ZakatScreen> {
                         const SizedBox(height: MizanSpacing.x1),
                         Text(
                           'Nisab = 85 grams of pure gold (24k) at today\'s price; karats count by their pure content (weight x karat / 24). Gold and cash are pooled into one asset base whose nisab is the value of 85 grams of gold. Other sources, including Ibn Baz, Ibn Uthaymeen and IslamWeb, hold another view: the lower of the gold and silver nisabs, which this calculator does not apply. The basis is IslamWeb\'s two fatwas (514738 and 205648). The disagreement is documented: the Ibn Baz site gives 92 grams, while Ibn Uthaymeen\'s texts give 85 grams. The calculator does not verify that a full lunar year (hawl) has passed on the money; zakat is due after the hawl, so check it yourself. For guidance only, consult a fatwa authority.',
-                          style: TextStyle(color: p.faint, fontSize: MizanType.s12, height: 1.6),
+                          style: TextStyle(color: p.muted, fontSize: MizanType.s12, height: 1.6),
                         ),
                         const SizedBox(height: MizanSpacing.x1),
                       ],
                       Text(
                         tr('النصاب = 85 جرام ذهب خالص (عيار 24) بحساب سعر النهارده، والعيارات تُحسب بخالصها (الوزن × العيار ÷ 24). الذهب والنقد يتضموا في وعاء واحد نصابه قيمة 85 جرام ذهب. وفي مصادر منها ابن باز وابن عثيمين وإسلام ويب قول تاني: الأقل من نصابي الذهب والفضة، والحاسبة مش بتاخد بيه. الأساس على نصي إسلام ويب (فتويا 514738 و205648). الخلاف موثق: موقع ابن باز يذكر 92 جرامًا، ونصوص ابن عثيمين على 85 جرامًا. $kZakatHawlNoteAr للاسترشاد، راجع جهة الفتوى.',
                             'The nisab is 85 grams of pure gold (24k) at today\'s price, and karats count by pure content (weight x karat / 24). Gold and cash share one pool whose nisab is the value of 85 grams of gold. Some sources, including Ibn Baz, Ibn Uthaymeen and IslamWeb, hold a second view: the lower of the gold and silver nisabs, which this calculator does not follow. The basis is the IslamWeb text (fatwas 514738 and 205648). The disagreement is documented: the Ibn Baz site mentions 92 grams, while Ibn Uthaymeen texts give 85 grams. $kZakatHawlNote For guidance only, ask a fatwa authority.'),
-                        style: TextStyle(color: p.faint, fontSize: MizanType.s12, height: 1.6),
+                        style: TextStyle(color: p.muted, fontSize: MizanType.s12, height: 1.6),
                       ),
                       StampBadge(stamp: b.stamp, capturedAt: b.capturedAt, fxAsOf: b.fxAsOf),
                       const SizedBox(height: MizanSpacing.x2),

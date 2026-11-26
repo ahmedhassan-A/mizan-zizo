@@ -407,7 +407,8 @@ class HeroSparkline extends StatelessWidget {
           'Global 21K per-gram price from days saved on this device, ${days.length} saved ${days.length == 1 ? 'day' : 'days'}, ${up ? 'trending up' : 'trending down'}'),
       child: ExcludeSemantics(
         child: SizedBox(
-          height: 130 * k,
+          // رسم أوضح وأطول داخل بطاقة البطل: الرسم هو المحتوى المهيمن كمرجع Ember (الرقم فوق رسم كبير).
+          height: 172 * k,
           width: double.infinity,
           child: Directionality(
             textDirection: TextDirection.ltr,
@@ -502,7 +503,10 @@ class _SparkPainter extends CustomPainter {
     // شريط انعكاس تحت خط الأساس كإيماءة مرجع Ember (صدى الخط الحقيقي فقط، بلا بيانات مختلقة):
     // الرسم يُرفع داخل نفس الارتفاع الكلي فلا يتغير تخطيط البطاقة، وتبقى تسميات التاريخ أسفل الانعكاس.
     const reflFrac = 0.30;
-    final top = 26.0 * k, bottom = 18.0 * k + 130 * k * reflFrac;
+    final top = 26.0 * k;
+    // شريط الانعكاس نسبة من ارتفاع الرسم الفعلي (لا ثابت) حتى يتبع أي ارتفاع للودجت.
+    final reflBand = size.height * reflFrac;
+    final bottom = 18.0 * k + reflBand;
     double w(String t) => (TextPainter(text: TextSpan(text: t, style: labelStyle), textDirection: TextDirection.ltr)..layout()).width;
     // عرض العمود = أعرض تسمية فعلية (بحد أدنى للرسم 40% من العرض).
     final unit = tr('ج/جم', 'EGP/g');
@@ -541,7 +545,6 @@ class _SparkPainter extends CustomPainter {
         final curve = _monotone(pts);
         // الانعكاس: نفس النقاط منعكسة حول خط الأساس، باهتة وتتلاشى نزولًا داخل الشريط فقط.
         final yb = top + plotH;
-        final reflBand = 130 * k * reflFrac;
         final reflPts = [for (final p in pts) Offset(p.dx, 2 * yb - p.dy)];
         final reflCurve = _monotone(reflPts);
         canvas.save();
