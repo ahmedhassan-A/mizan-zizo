@@ -76,7 +76,10 @@ class ZakatShareCard extends StatelessWidget {
     final p = context.palette;
     final lines = zakatShareLines(result,
         showWealth: showWealth, showBags: showBags, format: format, date: date);
-    return Container(
+    // بطاقة مشاركة بمقاس ثابت (صورة تُلتقط): نثبّت مقياس الخط داخلها (12.4).
+    return MediaQuery(
+      data: const MediaQueryData(textScaler: TextScaler.noScaling),
+      child: Container(
       width: 340,
       padding: const EdgeInsets.all(MizanSpacing.x5),
       decoration: BoxDecoration(
@@ -90,10 +93,12 @@ class ZakatShareCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Text(tr('زكاتي — ميزان', 'My zakat - Mizan'),
-                  style: TextStyle(
-                      color: p.text, fontSize: MizanType.s16, fontWeight: FontWeight.w600)),
-              const Spacer(),
+              Expanded(
+                child: Text(tr('زكاتي — ميزان', 'My zakat - Mizan'),
+                    style: TextStyle(
+                        color: p.text, fontSize: MizanType.s16, fontWeight: FontWeight.w600)),
+              ),
+              const SizedBox(width: MizanSpacing.x2),
               const EstimatedTag(),
             ],
           ),
@@ -109,6 +114,7 @@ class ZakatShareCard extends StatelessWidget {
           const SizedBox(height: MizanSpacing.x2),
           StampBadge(stamp: stamp, capturedAt: capturedAt, fxAsOf: fxAsOf),
         ],
+      ),
       ),
     );
   }

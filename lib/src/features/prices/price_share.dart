@@ -80,7 +80,11 @@ class PriceShareCard extends StatelessWidget {
         final lines = priceShareLines(quote, format, displayTime ?? quote.capturedAt.toLocal(), stale: stale);
         return Directionality(
           textDirection: UiLang.dir,
-          child: Container(
+          // بطاقة مشاركة بمقاس ثابت (صورة تُلتقط): نثبّت مقياس الخط داخلها كي
+          // لا يكسر خط ×2 لوحة 360×450 — إتاحة الوصول تخص شاشة العرض لا الصورة.
+          child: MediaQuery(
+            data: const MediaQueryData(textScaler: TextScaler.noScaling),
+            child: Container(
             width: 360,
             height: 450,
             padding: const EdgeInsets.all(MizanSpacing.x5),
@@ -128,6 +132,7 @@ class PriceShareCard extends StatelessWidget {
               ),
             ),
           ),
+          ),
         );
       }),
     );
@@ -164,10 +169,14 @@ class _PriceShareSheetState extends ConsumerState<_PriceShareSheet> {
         Text(tr('معاينة البطاقة قبل المشاركة', 'Card preview before sharing'),
             style: TextStyle(color: p.text, fontSize: 18, fontWeight: FontWeight.w600)),
         const SizedBox(height: MizanSpacing.x3),
+        // البطاقة 360 عرضًا ثابتًا للالتقاط؛ على شاشة 360 تُصغَّر بصريًا فقط
+        // (FittedBox خارج حدود الالتقاط فلا يتغيّر خرج الصورة).
         Center(
-          child: RepaintBoundary(
-            key: _key,
-            child: PriceShareCard(quote: widget.quote, format: format, light: _light),
+          child: FittedBox(
+            child: RepaintBoundary(
+              key: _key,
+              child: PriceShareCard(quote: widget.quote, format: format, light: _light),
+            ),
           ),
         ),
         SwitchListTile(

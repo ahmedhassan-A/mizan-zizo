@@ -72,7 +72,13 @@ void main() {
     await t.pumpWidget(_app(LaunchIntro(key: ValueKey('motion'), onDone: () => done = true), reduce: false));
     await t.pump(const Duration(milliseconds: 300));
     expect(done, isFalse, reason: 'بدون تقليل: ما زال يتحرك');
-    await t.pumpAndSettle(const Duration(seconds: 2));
+    // يكمل المدة: عند اكتمال الحركة يجب أن يكون إطار مُجدول بالفعل بفعل
+    // scheduleFrame الصريح — addPostFrameCallback وحده لا يجدول شيئًا، وهذا
+    // الفحص يميّز الإصلاح (يفشل لو حُذف السطر) قبل أي pump قسري آخر.
+    await t.pump(const Duration(milliseconds: 1400));
+    expect(t.binding.hasScheduledFrame, isTrue,
+        reason: 'scheduleFrame في _finish هو ما يجدول إطار onDone');
+    await t.pump();
     expect(done, isTrue, reason: 'بدون تقليل: ينتهي بعد مدته');
   });
 }

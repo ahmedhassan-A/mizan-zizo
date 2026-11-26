@@ -57,6 +57,12 @@ void main() {
       expect(find.descendant(of: card, matching: find.byType(LinearProgressIndicator)),
           reduce ? findsNothing : findsWidgets,
           reason: 'reduce=$reduce');
+      if (reduce) {
+        // الشريط الثابت يعرض النسبة نفسها: 10جم من هدف 50جم = 0.2
+        final box = t.widget<FractionallySizedBox>(find.descendant(
+            of: card, matching: find.byType(FractionallySizedBox)));
+        expect(box.widthFactor, closeTo(0.2, 1e-9));
+      }
     }
   });
 
