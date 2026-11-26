@@ -46,8 +46,9 @@ class MizanPalette {
   /// الثيم الغامق (الافتراضي) — الفصل 5.3.
   static const dark = MizanPalette._(
     bg: Color(0xFF000000),
-    surface: Color(0xFF0B0B0C),
-    surface2: Color(0xFF151516),
+    // سطوح مرفوعة عن الأسود الصافي كمرجع Ember (بطاقات #191919 تقريبًا في المرجع)؛ الشعرية تبقى 8%.
+    surface: Color(0xFF19191B),
+    surface2: Color(0xFF232326),
     hairline: Color(0x14FFFFFF), // أبيض 8%
     text: Color(0xFFF2F2F2),
     muted: Color(0xFF9B9B9E),
