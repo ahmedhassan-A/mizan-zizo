@@ -250,20 +250,37 @@ void main() {
     tester.view.physicalSize = const Size(780, 2200);
     tester.view.devicePixelRatio = 2.0;
     addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
     tester.platformDispatcher.textScaleFactorTestValue = 1.3;
     await tester.pumpWidget(_app(_dbWithBag()));
     await tester.pumpAndSettle();
     expect(find.byType(HomePortfolioCard), findsOneWidget);
     expect(find.byType(MizanIngotMark), findsOneWidget, reason: 'الحد ×1.3 يبقي الزخرفة');
-    tester.platformDispatcher.clearTextScaleFactorTestValue();
 
     tester.platformDispatcher.textScaleFactorTestValue = 1.31;
     await tester.pumpWidget(_app(_dbWithBag()));
     await tester.pumpAndSettle();
     expect(find.byType(HomePortfolioCard), findsOneWidget);
     expect(find.byType(MizanIngotMark), findsNothing, reason: 'فوق ×1.3 تُسقَط الزخرفة لصالح النص');
-    tester.platformDispatcher.clearTextScaleFactorTestValue();
+  });
+
+  testWidgets('ضيق 320 بمقياس ×1.3: الزخرفة بلا فيض ولا تداخل مع النص', (tester) async {
+    tester.view.physicalSize = const Size(640, 2200);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    await tester.pumpWidget(_app(_dbWithBag()));
+    await tester.pumpAndSettle();
+    expect(find.byType(HomePortfolioCard), findsOneWidget);
+    expect(find.byType(MizanIngotMark), findsOneWidget);
+    expect(tester.takeException(), isNull, reason: 'لا فيض عند 320×1.3');
+    final art = tester.getRect(find.byType(MizanIngotMark));
+    final value = tester.getRect(find.byType(HomePortfolioCard));
+    expect(art.left, greaterThanOrEqualTo(value.left), reason: 'الزخرفة داخل حدود البطاقة');
+    expect(art.right, lessThanOrEqualTo(value.right), reason: 'الزخرفة داخل حدود البطاقة');
+    await expectLater(find.byType(HomePortfolioCard), matchesGoldenFile('goldens/home_portfolio_card_320_x13.png'));
   });
 
   testWidgets('البطاقة بالوضع الفاتح: العلامة والأرقام مقروءة', (tester) async {

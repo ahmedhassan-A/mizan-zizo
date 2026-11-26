@@ -120,9 +120,8 @@ class _HeroCard extends ConsumerWidget {
               alignment: AlignmentDirectional.centerStart,
               child: FittedBox(
                 fit: BoxFit.scaleDown,
-                child: Text(
-                  format.egp(quote.sellEgp ?? quote.rawEgpPerGram!),
-                  textDirection: TextDirection.ltr,
+                child: HeroPriceText(
+                  text: format.egp(quote.sellEgp ?? quote.rawEgpPerGram!),
                   style: Theme.of(context).textTheme.displayLarge?.copyWith(color: p.gold),
                 ),
               ),
@@ -392,19 +391,54 @@ String heroHistoryCaption(int savedDays) => tr('سعر جرام عيار 21 ال
 
 /// خط ذهبي رفيع بلا محاور ولا أرقام. المحور الأفقي بالتاريخ الفعلي (لا بالترتيب)، وأي فجوة يوم
 /// أو أكثر تقطع الخط ولا تُوصَل (كقاعدة «HistoryChart»)؛ النقطة المعزولة تُرسم نقطة. LTR دائمًا.
-class HeroSparkline extends StatelessWidget {
+class HeroSparkline extends StatefulWidget {
   const HeroSparkline({super.key, required this.days});
   final List<(DateTime, double)> days;
+
+  @override
+  State<HeroSparkline> createState() => _HeroSparklineState();
+}
+
+class _HeroSparklineState extends State<HeroSparkline> with SingleTickerProviderStateMixin {
+  // أول رسم يظهر مكتملًا (لا وميض افتتاحي ولا فرق لقطات في الاختبارات)؛ الحركة فقط
+  // عند تغيّر السلسلة فعلًا: انتقال متصالب بين الرسم القديم والجديد (MizanMotion.chartDraw).
+  List<(DateTime, double)>? _prev;
+  late final AnimationController _fade = AnimationController(vsync: this, duration: MizanMotion.chartDraw, value: 1);
+
+  static bool _sameSeries(List<(DateTime, double)> a, List<(DateTime, double)> b) =>
+      a.length == b.length &&
+      (a.isEmpty || (a.first.$1 == b.first.$1 && a.last.$1 == b.last.$1 && a.last.$2 == b.last.$2));
+
+  @override
+  void didUpdateWidget(HeroSparkline oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_sameSeries(oldWidget.days, widget.days)) {
+      _prev = oldWidget.days;
+      final reduce = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+      if (reduce) {
+        _fade.value = 1;
+      } else {
+        _fade.forward(from: 0);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _fade.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
     // الخط يتبع مقياس نص المستخدم (الحد الأدنى 12) ويتسع تخطيط الرسم معه.
     final k = (MediaQuery.textScalerOf(context).scale(12) / 12).clamp(1.0, double.infinity).toDouble();
-    final up = days.last.$2 >= days.first.$2;
+    final up = widget.days.last.$2 >= widget.days.first.$2;
+    final axisStyle = DefaultTextStyle.of(context).style.copyWith(color: p.faint, fontSize: 12 * k, height: 1, fontWeight: FontWeight.w400);
     return Semantics(
-      label: tr('رسم سعر جرام عيار 21 العالمي من الأيام المسجّلة على الجهاز، ${_arDays(days.length)}، ${up ? 'اتجاه صاعد' : 'اتجاه هابط'}',
-          'Global 21K per-gram price from days saved on this device, ${days.length} saved ${days.length == 1 ? 'day' : 'days'}, ${up ? 'trending up' : 'trending down'}'),
+      label: tr('رسم سعر جرام عيار 21 العالمي من الأيام المسجّلة على الجهاز، ${_arDays(widget.days.length)}، ${up ? 'اتجاه صاعد' : 'اتجاه هابط'}',
+          'Global 21K per-gram price from days saved on this device, ${widget.days.length} saved ${widget.days.length == 1 ? 'day' : 'days'}, ${up ? 'trending up' : 'trending down'}'),
       child: ExcludeSemantics(
         child: SizedBox(
           // رسم أوضح وأطول داخل بطاقة البطل: الرسم هو المحتوى المهيمن كمرجع Ember (الرقم فوق رسم كبير).
@@ -412,10 +446,76 @@ class HeroSparkline extends StatelessWidget {
           width: double.infinity,
           child: Directionality(
             textDirection: TextDirection.ltr,
-            child: CustomPaint(painter: _SparkPainter(days, p.gold, p.hairline, DefaultTextStyle.of(context).style.copyWith(color: p.faint, fontSize: 12 * k, height: 1, fontWeight: FontWeight.w400), k)),
+            child: AnimatedBuilder(
+              animation: _fade,
+              builder: (context, _) {
+                final t = MizanMotion.ease.transform(_fade.value);
+                final prev = _prev;
+                if (t >= 1 || prev == null) {
+                  return CustomPaint(painter: _SparkPainter(widget.days, p.gold, p.hairline, axisStyle, k));
+                }
+                return Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Opacity(opacity: 1 - t, child: CustomPaint(painter: _SparkPainter(prev, p.gold, p.hairline, axisStyle, k))),
+                    Opacity(opacity: t, child: CustomPaint(painter: _SparkPainter(widget.days, p.gold, p.hairline, axisStyle, k))),
+                  ],
+                );
+              },
+            ),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// رقم سعر البطل: يلمع لمعانًا ذهبيًا خفيفًا عند تغيّر القيمة فقط (MizanMotion.priceFlash)،
+/// أول عرض بلا لمعان، ويُحترم تقليل الحركة.
+class HeroPriceText extends StatefulWidget {
+  const HeroPriceText({super.key, required this.text, required this.style});
+  final String text;
+  final TextStyle? style;
+
+  @override
+  State<HeroPriceText> createState() => _HeroPriceTextState();
+}
+
+class _HeroPriceTextState extends State<HeroPriceText> with SingleTickerProviderStateMixin {
+  late final AnimationController _flash = AnimationController(vsync: this, duration: MizanMotion.priceFlash, value: 1);
+
+  @override
+  void didUpdateWidget(HeroPriceText oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.text != widget.text) {
+      final reduce = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+      if (reduce) {
+        _flash.value = 1;
+      } else {
+        _flash.forward(from: 0);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _flash.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final base = widget.style;
+    final gold = base?.color ?? context.palette.gold;
+    final peak = HSLColor.fromColor(gold).withLightness(
+        (HSLColor.fromColor(gold).lightness + 0.16).clamp(0.0, 1.0)).toColor();
+    return AnimatedBuilder(
+      animation: _flash,
+      builder: (context, _) {
+        final t = Curves.easeOut.transform(_flash.value);
+        final color = t >= 1 ? gold : (Color.lerp(peak, gold, t) ?? gold);
+        return Text(widget.text, textDirection: TextDirection.ltr, style: base?.copyWith(color: color));
+      },
     );
   }
 }
