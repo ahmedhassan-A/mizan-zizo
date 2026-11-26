@@ -804,8 +804,12 @@ class _DonutPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final center = size.center(Offset.zero);
-    final radius = size.width / 2;
+    // الجدار المبثوق (wall) يمتد أسفل الحلقة: نُصغّر الحلقة ونرفع مركزها كي
+    // يبقى الجدار كله داخل صندوق الرسم ولا يلامس ما تحته (مفتاح الألوان).
+    const wall = 6.0;
+    final half = size.width / 2;
+    final radius = (half - wall / 2) / 1.17;
+    final center = size.center(Offset.zero).translate(0, -wall / 2);
     final rect = Rect.fromCircle(center: center, radius: radius);
     var start = -3.14159 / 2;
     const gap = 0.02;
@@ -817,7 +821,7 @@ class _DonutPainter extends CustomPainter {
         if (sw <= 0) continue;
         final c = colors[i % colors.length];
         final hsl = HSLColor.fromColor(c);
-        for (var dy = 7.0; dy >= 1; dy -= 1) {
+        for (var dy = wall; dy >= 1; dy -= 1) {
           canvas.drawArc(
             rect.shift(Offset(0, dy)),
             st + gap,
