@@ -52,6 +52,31 @@ void main() {
     expect(find.byType(HeroSparkline), findsOneWidget);
   });
 
+  testWidgets('إعادة الاستهداف أثناء الانتقال لا تعيده للصفر (لا قفزة بصرية)', (tester) async {
+    double oldLayerOpacity() {
+      final opacities = tester
+          .widgetList<Opacity>(find.descendant(of: find.byType(HeroSparkline), matching: find.byType(Opacity)))
+          .map((o) => o.opacity)
+          .toList();
+      return opacities.first; // الطبقة القديمة تتلاشى: opacity = 1 - t
+    }
+
+    await tester.pumpWidget(_wrap(HeroSparkline(days: _series(3600))));
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(_wrap(HeroSparkline(days: _series(3650))));
+    await tester.pump(const Duration(milliseconds: 200));
+    final before = oldLayerOpacity();
+    expect(before, lessThan(0.6), reason: 'الانتقال تقدّم فعلًا قبل إعادة الاستهداف');
+    await tester.pumpWidget(_wrap(HeroSparkline(days: _series(3700))));
+    await tester.pump(const Duration(milliseconds: 16));
+    final after = oldLayerOpacity();
+    // لو أُعيد الانتقال من الصفر لعادت الطبقة القديمة قرب 1.0 (قفزة). الاستمرار يُبقيها على منحناها.
+    expect(after, lessThan(0.6), reason: 'لا قفزة: الطبقة القديمة لم تعد للظهور الكامل');
+    expect(after, lessThanOrEqualTo(before + 0.05), reason: 'التلاشي مستمر في اتجاهه، لا يتراجع');
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('مع تقليل الحركة: التغيّر لا يجدول حركة', (tester) async {
     await tester.pumpWidget(_wrap(HeroSparkline(days: _series(3600)), disableAnimations: true));
     await tester.pumpAndSettle();
