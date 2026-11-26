@@ -1,3 +1,4 @@
+import 'ingot_illustration.dart';
 import 'dart:math' as math;
 import 'package:mizan/src/core/clock.dart';
 import '../../core/ui_lang.dart';
@@ -115,15 +116,28 @@ class _HeroCard extends ConsumerWidget {
             ),
             const SizedBox(height: MizanSpacing.x2),
             // الرقم الكبير يصغر فقط عند الضيق حتى يبقى «ج» معه في سطر واحد؛ بقية النصوص تحترم مقياس الخط كاملًا.
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: HeroPriceText(
-                  text: format.egp(quote.sellEgp ?? quote.rawEgpPerGram!),
-                  style: Theme.of(context).textTheme.displayLarge?.copyWith(color: p.gold),
+            Row(
+              children: [
+                Expanded(
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: HeroPriceText(
+                        text: format.egp(quote.sellEgp ?? quote.rawEgpPerGram!),
+                        style: Theme.of(context).textTheme.displayLarge?.copyWith(color: p.gold),
+                      ),
+                    ),
+                  ),
                 ),
-              ),
+                // كومة عملات مُصيَّرة: زخرفة فقط، بنفس ارتفاع صف الرقم تقريبًا (بلا نمو في التخطيط).
+                if (MediaQuery.textScalerOf(context).scale(10) <= 13.01)
+                  const SizedBox(
+                    height: 40,
+                    width: 56,
+                    child: OverflowBox(maxHeight: 60, maxWidth: 60, child: MizanCoinsMark(size: 60)),
+                  ),
+              ],
             ),
             const SizedBox(height: MizanSpacing.x1),
             ChangeBadge(changePct: quote.changePct, format: format),

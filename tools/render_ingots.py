@@ -71,7 +71,7 @@ def render():
         tf=(-0.85-o[:,1])/np.where(d[:,1]<-1e-4,d[:,1],-1)
         pf=o+d*tf[:,None]
         dist=np.sqrt(np.maximum(pf[:,0]+0.0,-9)**2*0.55+pf[:,2]**2*0.9)
-        sh=np.clip(1-dist/1.7,0,1)**2*0.55
+        sh=np.clip(1-dist/1.25,0,1)**3*0.55
         sh=np.where(fl&(tf<30),sh,0)
         # reflection of ingot on floor, faded
         out[s:s+200000,:3]=np.where(hit[:,None],col,0)

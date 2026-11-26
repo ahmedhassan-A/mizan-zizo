@@ -185,3 +185,30 @@ class IngotPainter extends CustomPainter {
   @override
   bool shouldRepaint(IngotPainter oldDelegate) => oldDelegate.gold != gold;
 }
+
+/// كومة عملات ذهبية مُصيَّرة محليًا (tools/render_coin.py): زخرفة خلفية فقط،
+/// بلا دلالة ولا تفاعل، وتُخفى عند تكبير الخط فوق ×1.3 كي لا تزاحم النص.
+class MizanCoinsMark extends StatelessWidget {
+  const MizanCoinsMark({super.key, this.size = 84});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.textScalerOf(context).scale(10) > 13.01) {
+      return const SizedBox.shrink();
+    }
+    return IgnorePointer(
+      child: ExcludeSemantics(
+        child: Image.asset(
+          'assets/3d/coins.png',
+          width: size,
+          height: size,
+          fit: BoxFit.contain,
+          filterQuality: FilterQuality.medium,
+          errorBuilder: (context, e, s) => const SizedBox.shrink(),
+        ),
+      ),
+    );
+  }
+}
