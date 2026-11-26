@@ -219,6 +219,10 @@ class _ZakatShareSheetState extends ConsumerState<_ZakatShareSheet> {
                 label: Text(_sharing ? tr('بيترسم…', 'Drawing…') : tr('شارك البطاقة', 'Share the card')),
               ),
             ),
+            // أساس الحساب نصًّا حيًّا خارج الصورة المثبّتة (12.4).
+            const SizedBox(height: MizanSpacing.x3),
+            Text(kZakatShareBasisLine,
+                style: TextStyle(color: p.faint, fontSize: MizanType.s12, height: 1.6)),
           ],
         ),
       ),

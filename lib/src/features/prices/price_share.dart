@@ -194,6 +194,13 @@ class _PriceShareSheetState extends ConsumerState<_PriceShareSheet> {
             label: Text(_sharing ? tr('بيترسم…', 'Drawing…') : tr('شارك البطاقة', 'Share the card')),
           ),
         ),
+        // إخلاء المسؤولية نصًّا حيًّا خارج الصورة المثبّتة: يكبر مع خط ×2
+        // ويُقرأ بقارئ الشاشة — البطاقة نفسها لوحة تصوير ثابتة (12.4).
+        const SizedBox(height: MizanSpacing.x3),
+        Text(priceShareProvenance(widget.quote.stamp, currency: widget.quote.asset.kind == AssetKind.currency),
+            style: TextStyle(color: p.muted, fontSize: MizanType.s12, height: 1.5)),
+        const SizedBox(height: MizanSpacing.x1),
+        Text(kPriceShareDisclaimer, style: TextStyle(color: p.faint, fontSize: MizanType.s12, height: 1.6)),
       ]),
     );
   }

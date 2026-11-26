@@ -77,15 +77,27 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   SharedPreferences.setMockInitialValues(<String, Object>{});
 
-  testWidgets('x2: شيت مشاركة السعر يفتح ويُمرَّر حتى إخلاء المسؤولية', (t) async {
+  testWidgets('x2: شيت مشاركة السعر — الإخلاء نص حي خارج الصورة ويُوصل إليه، والزر قابل للمس', (t) async {
     _x2SmallScreen(t);
     await _openWith(t, (c) => showPriceShareSheet(c, _quote()));
-    expect(find.textContaining('مش عرض صائغ'), findsWidgets, reason: 'مصدر السعر حاضر');
-    // إخلاء المسؤولية داخل البطاقة الثابتة: حاضر بلا تمرير وبلا overflow
-    expect(find.textContaining('مش سعر محل'), findsOneWidget);
+    // الإخلاء الحي خارج البطاقة (النسخة داخل الصورة مثبّتة المقياس): نسختان على الأقل
+    final disclaimer = find.textContaining('مش سعر محل');
+    expect(disclaimer, findsNWidgets(2), reason: 'نسخة الصورة + النسخة الحية');
+    // النسخة الحية يُوصل إليها بالتمرير وتُضرب بالمس داخل الشاشة
+    final scrollable = find.descendant(of: find.byType(BottomSheet), matching: find.byType(Scrollable));
+    await t.dragUntilVisible(disclaimer.last, scrollable.first, const Offset(0, -250));
+    await t.pumpAndSettle();
+    final r = t.getRect(disclaimer.last);
+    expect(r.top >= 0 && r.bottom <= 640 && r.left >= 0 && r.right <= 360, isTrue,
+        reason: 'الإخلاء الحي داخل إطار 360x640: $r');
+    await t.ensureVisible(find.text('شارك البطاقة'));
+    await t.pumpAndSettle();
+    final btn = t.getRect(find.text('شارك البطاقة'));
+    expect(btn.top >= 0 && btn.bottom <= 640, isTrue, reason: 'زر المشاركة داخل الشاشة: $btn');
+    expect(t.hitTestOnBinding(btn.center).path, isNotEmpty, reason: 'زر المشاركة قابل للمس');
   });
 
-  testWidgets('x2: شيت مشاركة الزكاة يفتح بمعاينته ومحتواه الثابت', (t) async {
+  testWidgets('x2: شيت مشاركة الزكاة — أساس الحساب نص حي خارج الصورة ويُوصل إليه', (t) async {
     _x2SmallScreen(t);
     await _openWith(t, (c) => showZakatShareSheet(
           c,
@@ -95,6 +107,14 @@ void main() {
           date: DateTime.utc(2026, 11, 22, 15),
         ));
     expect(find.text('معاينة البطاقة قبل المشاركة'), findsOneWidget);
+    final basis = find.textContaining('النصاب 85 جم');
+    expect(basis, findsNWidgets(2), reason: 'نسخة الصورة + النسخة الحية');
+    final scrollable = find.descendant(of: find.byType(BottomSheet), matching: find.byType(Scrollable));
+    await t.dragUntilVisible(basis.last, scrollable.first, const Offset(0, -250));
+    await t.pumpAndSettle();
+    final r = t.getRect(basis.last);
+    expect(r.top >= 0 && r.bottom <= 640 && r.left >= 0 && r.right <= 360, isTrue,
+        reason: 'أساس الحساب الحي داخل الإطار: $r');
   });
 
   testWidgets('x2: شيت PDF الزكاة يفتح وخياراته حاضرة', (t) async {
