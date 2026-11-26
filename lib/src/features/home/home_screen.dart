@@ -131,7 +131,7 @@ class _HeroCard extends ConsumerWidget {
                   ),
                 ),
                 // كومة عملات مُصيَّرة: زخرفة فقط، بنفس ارتفاع صف الرقم تقريبًا (بلا نمو في التخطيط).
-                if (MediaQuery.textScalerOf(context).scale(10) <= 13.01)
+                if (!mizanLargeText(context))
                   const SizedBox(
                     height: 40,
                     width: 56,
@@ -234,13 +234,11 @@ class _HomeAssetRow extends StatelessWidget {
                 );
               }
               return Row(children: [
-                // أيقونة مجسّمة مُصيَّرة للأصل (زخرفة؛ الاسم والسعر هما الدلالة).
-                Mizan3dIcon(
-                  name: Mizan3dIcon.nameForAsset(quote.asset.code),
-                  size: 32,
-                  fallback: const SizedBox(width: 32, height: 32),
-                ),
-                const SizedBox(width: MizanSpacing.x3),
+                // أيقونة مجسّمة مُصيَّرة للأصل (زخرفة؛ الاسم والسعر هما الدلالة). بلا صورة مناسبة: لا شيء ولا فراغ.
+                if (Mizan3dIcon.nameForAsset(quote.asset.code) case final iconName?) ...[
+                  Mizan3dIcon(name: iconName, size: 32, fallback: const SizedBox(width: 32, height: 32)),
+                  const SizedBox(width: MizanSpacing.x3),
+                ],
                 Expanded(child: name),
                 const SizedBox(width: MizanSpacing.x2),
                 Flexible(child: price),
@@ -290,7 +288,7 @@ class _QuickActions extends StatelessWidget {
       runSpacing: MizanSpacing.x2,
       children: [
         _QuickAction(icon: Icons.add, label: context.t.qaAddGold, route: '/wallet', primary: true),
-        _QuickAction(icon: Icons.notifications_outlined, label: context.t.qaAlert, route: '/alerts'),
+        _QuickAction(icon: Icons.notifications_outlined, label: context.t.qaAlert, route: '/alerts', assetIcon: 'bell'),
         _QuickAction(icon: Icons.volunteer_activism_outlined, label: context.t.qaZakat, route: '/zakat'),
         _QuickAction(icon: Icons.compare_arrows, label: context.t.qaCompare, route: '/compare'),
       ],
@@ -299,12 +297,15 @@ class _QuickActions extends StatelessWidget {
 }
 
 class _QuickAction extends StatelessWidget {
-  const _QuickAction({required this.icon, required this.label, required this.route, this.primary = false});
+  const _QuickAction({required this.icon, required this.label, required this.route, this.primary = false, this.assetIcon});
 
   final IconData icon;
   final String label;
   final String route;
   final bool primary;
+
+  /// اسم أيقونة مجسّمة اختيارية؛ لا تُستعمل على الخلفية الذهبية (primary) كي لا يصير ذهب على ذهب.
+  final String? assetIcon;
 
   @override
   Widget build(BuildContext context) {
@@ -334,8 +335,15 @@ class _QuickAction extends StatelessWidget {
                       color: primary ? p.gold : p.surface,
                       border: primary ? null : Border.all(color: p.hairline),
                     ),
-                    child: icon == Icons.notifications_outlined
-                        ? Center(child: Mizan3dIcon(name: 'bell', size: 28, fallback: Icon(icon, size: 24, color: p.gold)))
+                    child: assetIcon != null && !primary
+                        ? Center(
+                            child: Mizan3dIcon(
+                              name: assetIcon!,
+                              size: 28,
+                              fallback: Icon(icon, size: 24, color: p.gold),
+                              scaledFallback: Icon(icon, size: 24, color: p.gold),
+                            ),
+                          )
                         : Icon(icon, size: 24, color: primary ? p.onGold : p.gold),
                   ),
                   const SizedBox(height: MizanSpacing.x1),

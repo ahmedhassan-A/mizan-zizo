@@ -66,7 +66,12 @@ class _LoginGate extends ConsumerWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Mizan3dIcon(name: 'lock', size: 56, fallback: Icon(icon, size: 48, color: p.gold)),
+                Mizan3dIcon(
+                  name: 'lock',
+                  size: 56,
+                  fallback: Icon(icon, size: 48, color: p.gold),
+                  scaledFallback: Icon(icon, size: 48, color: p.gold),
+                ),
                 const SizedBox(height: MizanSpacing.x3),
                 Text(title,
                     style: TextStyle(

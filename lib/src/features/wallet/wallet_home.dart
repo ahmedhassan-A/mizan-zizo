@@ -129,10 +129,13 @@ class _WalletBodyState extends ConsumerState<_WalletBody> {
           const UnresolvedSalesBanner(),
           const SizedBox(height: 104),
           // عملة ذهبية مُصيَّرة محليًا بدل الأيقونة (زخرفة فقط؛ تُخفى عند تكبير الخط فوق ×1.3).
-          if (MediaQuery.textScalerOf(context).scale(10) <= 13.01)
-            const Center(child: MizanCoinsMark(size: 96, asset: 'assets/3d/coin1.png'))
-          else
-            Icon(Icons.account_balance_wallet_outlined, size: 56, color: p.faint),
+          Center(
+            child: MizanCoinsMark(
+              size: 96,
+              asset: 'assets/3d/coin1.png',
+              fallback: Icon(Icons.account_balance_wallet_outlined, size: 56, color: p.faint),
+            ),
+          ),
           const SizedBox(height: 12),
           Center(child: Text(tr('محفظتك فاضية لسه', 'Your wallet is empty'), style: TextStyle(color: p.text, fontSize: MizanType.s16))),
           const SizedBox(height: 16),

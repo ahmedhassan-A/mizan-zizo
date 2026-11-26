@@ -1,5 +1,8 @@
-"""Local SDF raymarch of a gold coin stack -> assets/3d/coins.png (RGBA). numpy+Pillow only."""
+"""Local SDF raymarch of a gold coin stack -> assets/3d/coins.png, or a single coin with OUT=coin1
+(RGBA, cropped square). numpy + Pillow only, no external assets. Run: [OUT=coin1] python3 tools/render_coin.py [size]"""
 import numpy as np, sys
+from pathlib import Path
+OUT_DIR=Path(__file__).resolve().parent.parent/'assets'/'3d'  # repo-relative output folder
 from PIL import Image
 W=int(sys.argv[1]) if len(sys.argv)>1 else 512
 SS=2
@@ -51,4 +54,4 @@ def render():
     return Image.fromarray((np.dstack([np.clip(img[...,:3],0,1),np.clip(img[...,3:],0,1)])*255).astype(np.uint8),'RGBA')
 im=render();a=np.array(im)[...,3];ys,xs=np.where(a>200);m=int(W*.04)
 im=im.crop((max(xs.min()-m,0),max(ys.min()-m,0),min(xs.max()+m,W),min(ys.max()+2*m,W)))
-side=max(im.size);cv=Image.new('RGBA',(side,side),(0,0,0,0));cv.paste(im,((side-im.width)//2,(side-im.height)//2));cv.save(f'/tmp/mizan/assets/3d/{OUT}.png',optimize=True)
+side=max(im.size);cv=Image.new('RGBA',(side,side),(0,0,0,0));cv.paste(im,((side-im.width)//2,(side-im.height)//2));cv.save(str(OUT_DIR/f'{OUT}.png'),optimize=True)

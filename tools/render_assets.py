@@ -1,6 +1,9 @@
-"""Local SDF raymarch of small 3D icon objects -> assets/3d/<name>.png (RGBA, 160px default).
-numpy + Pillow only; original scenes, no external assets. Run: python3 tools/render_assets.py [size] [name...]"""
+"""Local SDF raymarch of small 3D icon objects (bar24, bar18, silver, pound, dollar, lock, bell)
+-> assets/3d/<name>.png (RGBA, cropped square, default render size 192). numpy + Pillow only; original scenes,
+no external assets. Run from anywhere: python3 tools/render_assets.py [size] [name...]"""
 import numpy as np, sys
+from pathlib import Path
+OUT_DIR=Path(__file__).resolve().parent.parent/'assets'/'3d'  # repo-relative output folder
 from PIL import Image
 S=int(sys.argv[1]) if len(sys.argv)>1 and sys.argv[1].isdigit() else 192
 NAMES=[a for a in sys.argv[1:] if not a.isdigit()]
@@ -24,14 +27,10 @@ def lock(p):
     sh=torus(p-np.array([0,.28,0]),.36,.1);sh=np.where(p[...,1]>.28,sh,9.0)
     sh=np.minimum(sh,cyl(np.stack([p[...,0]-.36,p[...,1]-.1,p[...,2]],-1),.1,.2,.02))
     sh=np.minimum(sh,cyl(np.stack([p[...,0]+.36,p[...,1]-.1,p[...,2]],-1),.1,.2,.02))
-    keyh=np.maximum(np.hypot(p[...,0],p[...,1]+.3)-.1,np.abs(p[...,2])-.4)
-    keyh=np.maximum(keyh,-(rbox(p-np.array([0,-.5,0]),np.array([.04,.14,.5]),.03)))
-    return np.minimum(np.minimum(body,sh),9.0)*.9+0*keyh
+    return np.minimum(body,sh)*.9
 def bell(p):
-    y=p[...,1];t=np.clip((y+.7)/1.3,0,1)
-    r=.2+.6*np.sqrt(np.clip(1-t,0,1))**1.5*(1-t*.3)+0.0
-    r=np.where(y<-.55,.85-(y+.55)*0*0+0.0,r)
-    prof=np.hypot(p[...,0],p[...,2])-np.where(y<-.55,.82,np.maximum(.82*np.sqrt(np.clip(1-((y+.55)/1.25)**1.6,0,1)),.18))
+    y=p[...,1]
+    prof=np.hypot(p[...,0],p[...,2])-np.where(y<-.55,.82,np.maximum(.82*np.sqrt(np.clip(1-np.clip((y+.55)/1.25,0,None)**1.6,0,1)),.18))
     d=np.maximum(prof,np.maximum(y-.6,-.7-y))*.7
     ball=np.linalg.norm(p-np.array([0,-.82,0]),axis=-1)-.17
     top=np.linalg.norm(p-np.array([0,.68,0]),axis=-1)-.12
@@ -66,7 +65,7 @@ def render(f,mat,tilt):
     df=np.clip(np.sum(nr*KEY,-1,keepdims=True),0,1);ao=np.clip(f(p+nr*.2)/.2,.35,1)[:,None]
     m=MAT[mat];col=m*(.05+.45*df)*ao+env(rf)**1.35*m*(1+.4*fr)*ao;col=col/(1+col*.35);col=col**.5*np.array([1,.93,.8]) if mat!='silver' else col**.5
     a=np.where(hit,1.,0.)[:,None]
-    img=np.concatenate([np.where(hit[:,None],col,0),a],-1).reshape(S,SS,S,SS,4).mean((1,3)) if False else np.concatenate([np.where(hit[:,None],col,0),a],-1).reshape(n,n,4).reshape(S,SS,S,SS,4).mean((1,3))
+    img=np.concatenate([np.where(hit[:,None],col,0),a],-1).reshape(S,SS,S,SS,4).mean((1,3))
     rgb=np.clip(img[...,:3]/np.maximum(img[...,3:],1e-3),0,1)
     return Image.fromarray((np.dstack([rgb,img[...,3:]])*255).astype(np.uint8),'RGBA')
 for name,(f,mat) in SCENES.items():
@@ -74,4 +73,4 @@ for name,(f,mat) in SCENES.items():
     im=render(f,mat,1.6);a=np.array(im)[...,3];ys,xs=np.where(a>128);m=int(S*.03)
     im=im.crop((max(xs.min()-m,0),max(ys.min()-m,0),min(xs.max()+m,S),min(ys.max()+m,S)))
     side=max(im.size);cv=Image.new('RGBA',(side,side),(0,0,0,0));cv.paste(im,((side-im.width)//2,(side-im.height)//2))
-    cv.save(f'/tmp/mizan/assets/3d/{name}.png',optimize=True);print(name,cv.size)
+    cv.save(str(OUT_DIR/f'{name}.png'),optimize=True);print(name,cv.size)

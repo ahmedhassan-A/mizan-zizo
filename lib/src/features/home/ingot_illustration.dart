@@ -5,6 +5,9 @@ import '../../theme/app_theme.dart';
 /// علامة سبائك ميزان — رسم أصيل خفيف بالفرشاة فقط (بلا أصول خارجية):
 /// سبيكتان متراكبتان بأوجه ثلاثية بسيطة ودرجات من ذهب اللوحة الحالية.
 /// زخرفة صرفة داخل بطاقة المحفظة، لا تحمل بيانات ولا توحي برقم.
+/// عتبة تكبير الخط الموحّدة للزخارف المجسّمة: فوق ×1.3 تُسقَط الزخرفة لتبقى المساحة للنص.
+bool mizanLargeText(BuildContext context) => MediaQuery.textScalerOf(context).scale(14) / 14 > 1.3;
+
 class MizanIngotMark extends StatelessWidget {
   const MizanIngotMark({super.key, this.size = 56});
 
@@ -189,16 +192,22 @@ class IngotPainter extends CustomPainter {
 /// كومة عملات ذهبية مُصيَّرة محليًا (tools/render_coin.py): زخرفة خلفية فقط،
 /// بلا دلالة ولا تفاعل، وتُخفى عند تكبير الخط فوق ×1.3 كي لا تزاحم النص.
 class MizanCoinsMark extends StatelessWidget {
-  const MizanCoinsMark({super.key, this.size = 84, this.asset = 'assets/3d/coins.png'});
+  const MizanCoinsMark({
+    super.key,
+    this.size = 84,
+    this.asset = 'assets/3d/coins.png',
+    this.fallback = const SizedBox.shrink(),
+  });
 
   final double size;
   final String asset;
 
+  /// عند خطأ التحميل أو تكبير الخط فوق ×1.3 (في الهيرو لم تكن هناك أيقونة قديمة فالبديل فراغ).
+  final Widget fallback;
+
   @override
   Widget build(BuildContext context) {
-    if (MediaQuery.textScalerOf(context).scale(10) > 13.01) {
-      return const SizedBox.shrink();
-    }
+    if (mizanLargeText(context)) return fallback;
     return IgnorePointer(
       child: ExcludeSemantics(
         child: Image.asset(
@@ -207,7 +216,7 @@ class MizanCoinsMark extends StatelessWidget {
           height: size,
           fit: BoxFit.contain,
           filterQuality: FilterQuality.medium,
-          errorBuilder: (context, e, s) => const SizedBox.shrink(),
+          errorBuilder: (context, e, s) => fallback,
         ),
       ),
     );
@@ -217,24 +226,48 @@ class MizanCoinsMark extends StatelessWidget {
 /// أيقونة مجسّمة صغيرة مُصيَّرة محليًا (tools/render_assets.py): زخرفة بلا دلالة (ExcludeSemantics).
 /// [fallback] يُعرض أثناء التحميل أو عند الخطأ، وعند تكبير الخط فوق ×1.3 يُستعمل البديل دومًا.
 class Mizan3dIcon extends StatelessWidget {
-  const Mizan3dIcon({super.key, required this.name, required this.size, required this.fallback});
+  const Mizan3dIcon({
+    super.key,
+    required this.name,
+    required this.size,
+    required this.fallback,
+    this.scaledFallback = const SizedBox.shrink(),
+  });
 
   final String name;
   final double size;
+
+  /// أثناء التحميل أو عند الخطأ (يحجز نفس المساحة كي لا ينزاح التخطيط).
   final Widget fallback;
 
-  /// اسم الأصل المناسب لرمز الأصل (ذهب/فضة/جنيه/عملة).
-  static String nameForAsset(String code) {
-    if (code == 'GOLD_POUND' || code == 'GOLD_OUNCE') return 'pound';
-    if (code == 'GOLD_18' || code == 'GOLD_14') return 'bar18';
-    if (code.startsWith('GOLD')) return 'bar24';
-    if (code.startsWith('SILVER')) return 'silver';
-    return 'dollar';
+  /// فوق ×1.3: الافتراضي لا شيء (لا مساحة محجوزة)؛ مرّر الأيقونة القديمة حيث كانت موجودة.
+  final Widget scaledFallback;
+
+  /// اسم الأصل المجسّم لرمز الأصل، أو null لو لا توجد صورة مناسبة (يُعرض الأيقونة القديمة أو لا شيء).
+  static String? nameForAsset(String code) {
+    switch (code) {
+      case 'GOLD_24':
+      case 'GOLD_22':
+      case 'GOLD_21':
+        return 'bar24';
+      case 'GOLD_18':
+      case 'GOLD_14':
+        return 'bar18';
+      case 'GOLD_POUND':
+        return 'pound';
+      case 'SILVER_999':
+      case 'SILVER_925':
+      case 'SILVER_800':
+        return 'silver';
+      case 'USD':
+        return 'dollar';
+    }
+    return null;
   }
 
   @override
   Widget build(BuildContext context) {
-    if (MediaQuery.textScalerOf(context).scale(10) > 13.01) return fallback;
+    if (mizanLargeText(context)) return scaledFallback;
     return SizedBox.square(
       dimension: size,
       child: ExcludeSemantics(

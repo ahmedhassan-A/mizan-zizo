@@ -1,6 +1,8 @@
-"""Local SDF raymarch of a gold ingot stack -> assets/3d/ingots.png (RGBA).
-Original scene, numpy+Pillow only, no external assets. Run: python3 tools/render_ingots.py"""
+"""Local SDF raymarch of a stacked gold ingot pair -> assets/3d/ingots.png (RGBA, cropped square).
+Original scene, numpy + Pillow only, no external assets. Run from anywhere: python3 tools/render_ingots.py [size]"""
 import numpy as np, sys
+from pathlib import Path
+OUT_DIR=Path(__file__).resolve().parent.parent/'assets'/'3d'  # repo-relative output folder
 from PIL import Image
 W=H=int(sys.argv[1]) if len(sys.argv)>1 else 512
 SS=2
@@ -78,7 +80,6 @@ def render():
         out[s:s+200000,3]=np.where(hit,1,sh)
     img=out.reshape(n,n,4)
     img=img.reshape(W,SS,W,SS,4).mean((1,3))
-    rgb=np.where(img[...,3:4]>1e-4,img[...,:3]/np.maximum(img[...,3:4],1e-4)*0 + img[...,:3]/np.maximum(img[...,3:4],1e-4)*0+img[...,:3],0)
     rgb=np.clip(img[...,:3],0,1)
     return Image.fromarray((np.dstack([rgb,np.clip(img[...,3:],0,1)])*255).astype(np.uint8),'RGBA')
 im=render()
@@ -87,4 +88,4 @@ ys,xs=np.where(a>200);m=int(W*0.04)
 box=(max(xs.min()-m,0),max(ys.min()-m,0),min(xs.max()+m,W),min(ys.max()+m*2,H))
 im=im.crop(box)
 side=max(im.size);cv=Image.new('RGBA',(side,side),(0,0,0,0))
-cv.paste(im,((side-im.width)//2,(side-im.height)//2));cv.save('/tmp/mizan/assets/3d/ingots.png',optimize=True)
+cv.paste(im,((side-im.width)//2,(side-im.height)//2));cv.save(str(OUT_DIR/'ingots.png'),optimize=True)
