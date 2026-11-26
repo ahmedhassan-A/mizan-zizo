@@ -636,6 +636,8 @@ class _AddBagSheetState extends ConsumerState<_AddBagSheet> {
                   style: TextStyle(color: p.text, fontSize: 18, fontWeight: FontWeight.w600)),
               const SizedBox(height: MizanSpacing.x3),
               DropdownButtonFormField<String>(
+                // ×2: النص المختار يتمدد بدل فيض الصف الداخلي (12.4)
+                isExpanded: true,
                 initialValue: _asset,
                 decoration: InputDecoration(labelText: tr('نوع القطعة', 'Piece type')),
                 items: [

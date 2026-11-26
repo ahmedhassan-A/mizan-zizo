@@ -272,8 +272,29 @@ void main() {
     await t.pumpAndSettle();
     final noteRect = t.getRect(find.text('ملاحظة'));
     expect(noteRect.bottom <= 640, isTrue, reason: 'محتوى التفاصيل داخل الشاشة بعد التمرير: $noteRect');
-    await t.tapAt(const Offset(180, 100)); // إغلاق الشيت بالنقر خارجه
+    // زر «عدّل» يُوصل إليه بالتمرير ويُضرب فعليًا: شيت التعديل يفتح
+    final editBtn = find.widgetWithText(FilledButton, 'عدّل');
+    await t.ensureVisible(editBtn);
     await t.pumpAndSettle();
+    final editRect = t.getRect(editBtn);
+    expect(editRect.bottom <= 640 && editRect.top >= 0, isTrue, reason: 'زر عدّل داخل الشاشة بعد التمرير: $editRect');
+    await t.tap(editBtn);
+    await t.pumpAndSettle();
+    expect(find.text('عدّل القطعة'), findsOneWidget, reason: 'ضغطة زر عدّل فتحت شيت التعديل عند ×2');
+    // إغلاق شيت التعديل بالرجوع
+    final editSheetScroll = find.descendant(of: find.byType(Scaffold), matching: find.byType(Scrollable));
+    if (editSheetScroll.evaluate().isNotEmpty) {
+      await t.drag(editSheetScroll.first, const Offset(0, 400));
+      await t.pumpAndSettle();
+    }
+    await t.tapAt(const Offset(180, 40));
+    await t.pumpAndSettle();
+    if (find.text('عدّل القطعة').evaluate().isNotEmpty) {
+      // لو الشيت ما اتقفلش بالنقر الخارجي، ارجع بنظام التنقل
+      final nav = t.state<NavigatorState>(find.byType(Navigator).first);
+      nav.pop();
+      await t.pumpAndSettle();
+    }
 
     // 2) ضغطة مطولة: قائمة الإجراءات — «امسح» يُوصل إليه ويُضرب
     await t.longPress(find.text('ذهب عيار 21').first);
