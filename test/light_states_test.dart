@@ -95,6 +95,28 @@ void main() {
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/light_wallet.png'));
   });
 
+  testWidgets('light: empty wallet shows the rendered coin; hidden above x1.3 text scale', (tester) async {
+    tester.view.physicalSize = const Size(780, 1400);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+    final db = PortfolioDb.openAt(':memory:');
+    addTearDown(db.close);
+    await tester.pumpWidget(_app(const WalletHome(), [portfolioDbProvider.overrideWith((ref) async => db)]));
+    await tester.pumpAndSettle();
+    expect(find.byType(Image), findsOneWidget);
+    await tester.runAsync(() async {
+      await precacheImage(const AssetImage('assets/3d/coin1.png'), tester.element(find.byType(Image)));
+    });
+    await tester.pumpAndSettle();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/light_wallet_empty.png'));
+    tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpAndSettle();
+    expect(find.byType(Image), findsNothing);
+    expect(find.byIcon(Icons.account_balance_wallet_outlined), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('light: zakat with breakdown', (tester) async {
     tester.view.physicalSize = const Size(780, 2200);
     tester.view.devicePixelRatio = 2.0;

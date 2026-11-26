@@ -189,9 +189,10 @@ class IngotPainter extends CustomPainter {
 /// كومة عملات ذهبية مُصيَّرة محليًا (tools/render_coin.py): زخرفة خلفية فقط،
 /// بلا دلالة ولا تفاعل، وتُخفى عند تكبير الخط فوق ×1.3 كي لا تزاحم النص.
 class MizanCoinsMark extends StatelessWidget {
-  const MizanCoinsMark({super.key, this.size = 84});
+  const MizanCoinsMark({super.key, this.size = 84, this.asset = 'assets/3d/coins.png'});
 
   final double size;
+  final String asset;
 
   @override
   Widget build(BuildContext context) {
@@ -201,7 +202,7 @@ class MizanCoinsMark extends StatelessWidget {
     return IgnorePointer(
       child: ExcludeSemantics(
         child: Image.asset(
-          'assets/3d/coins.png',
+          asset,
           width: size,
           height: size,
           fit: BoxFit.contain,

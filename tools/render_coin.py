@@ -6,7 +6,10 @@ SS=2
 def cyl(p,c,r,h,rr):
     q=p-c;d=np.stack([np.hypot(q[...,0],q[...,2])-r+rr,np.abs(q[...,1])-h+rr],-1)
     return np.minimum(np.maximum(d[...,0],d[...,1]),0)+np.linalg.norm(np.maximum(d,0),axis=-1)-rr
+import os
+OUT=os.environ.get('OUT','coins')
 COINS=[((0,-0.62,0),0.9),((0.08,-0.42,0.03),0.9),((-0.05,-0.22,0),0.9),((0.12,0.0,0.05),0.9)]
+if OUT=='coin1': COINS=[((0,-0.4,0),0.9)]
 def sdf(p):
     s=np.full(p.shape[:-1],9.0)
     for c,r in COINS:
@@ -42,10 +45,10 @@ def render():
         df=np.clip(np.sum(nr*KEY,-1,keepdims=True),0,1);ao=np.clip(sdf(p+nr*.2)/.2,.35,1)[:,None]
         col=gold*(.05+.45*df)*ao+env(rf)**1.35*gold*(1+.4*fr)*ao;col=col/(1+col*.35);col=col**.5*np.array([1,.93,.8])
         fl=(~hit)&(d[:,1]<-1e-4);tf=(-0.78-o[:,1])/np.where(d[:,1]<-1e-4,d[:,1],-1);pf=o+d*tf[:,None]
-        sh=np.where(fl,np.clip(1-np.hypot(pf[:,0]*.8,pf[:,2])/1.25,0,1)**3*.55,0)
+        sh=np.where(fl,np.clip(1-np.hypot(pf[:,0]*.8,pf[:,2])/(1.25 if OUT=="coins" else 0.95),0,1)**3*.55,0)
         out[s:s+200000,:3]=np.where(hit[:,None],col,0);out[s:s+200000,3]=np.where(hit,1,sh)
     img=out.reshape(n,n,4).reshape(W,SS,W,SS,4).mean((1,3))
     return Image.fromarray((np.dstack([np.clip(img[...,:3],0,1),np.clip(img[...,3:],0,1)])*255).astype(np.uint8),'RGBA')
 im=render();a=np.array(im)[...,3];ys,xs=np.where(a>200);m=int(W*.04)
 im=im.crop((max(xs.min()-m,0),max(ys.min()-m,0),min(xs.max()+m,W),min(ys.max()+2*m,W)))
-side=max(im.size);cv=Image.new('RGBA',(side,side),(0,0,0,0));cv.paste(im,((side-im.width)//2,(side-im.height)//2));cv.save('/tmp/mizan/assets/3d/coins.png',optimize=True)
+side=max(im.size);cv=Image.new('RGBA',(side,side),(0,0,0,0));cv.paste(im,((side-im.width)//2,(side-im.height)//2));cv.save(f'/tmp/mizan/assets/3d/{OUT}.png',optimize=True)
