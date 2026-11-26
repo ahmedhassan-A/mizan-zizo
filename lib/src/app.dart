@@ -241,6 +241,7 @@ class _Shell extends ConsumerWidget {
         drawer: MizanDrawer(
           currentTab: shell.currentIndex,
           showAdmin: ref.watch(adminAccessProvider),
+          unreadAlerts: unread,
           onTab: (i) => shell.goBranch(i, initialLocation: i == shell.currentIndex),
         ),
         appBar: AppBar(

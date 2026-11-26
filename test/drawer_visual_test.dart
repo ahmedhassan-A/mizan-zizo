@@ -67,4 +67,36 @@ void main() {
         reason: 'last drawer item fully inside viewport at max scroll');
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/drawer_light_x2_bottom.png'));
   });
+
+  testWidgets('drawer shows quiet unread count on alerts item (Ember badge idiom)', (tester) async {
+    tester.view.physicalSize = const Size(780, 1688);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+
+    final key = GlobalKey<ScaffoldState>();
+    await tester.pumpWidget(MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: MizanTheme.dark(),
+      locale: const Locale('ar'),
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      supportedLocales: const [Locale('ar')],
+      home: Directionality(
+        textDirection: TextDirection.rtl,
+        child: Scaffold(
+          key: key,
+          drawer: MizanDrawer(currentTab: 0, onTab: (_) {}, unreadAlerts: 3),
+          body: const SizedBox.shrink(),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    key.currentState!.openDrawer();
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    // العدد الظاهر بجانب بند «التنبيهات» فقط، وبلا عدّاد عند الصفر.
+    final alertsTile = find.byKey(const Key('drawer-alerts'));
+    expect(find.descendant(of: alertsTile, matching: find.text('3')), findsOneWidget);
+    expect(find.text('3'), findsOneWidget, reason: 'no count text anywhere else in the drawer');
+    await expectLater(find.byType(Drawer), matchesGoldenFile('goldens/drawer_unread_badge.png'));
+  });
 }
