@@ -35,6 +35,9 @@ def env(d):
     for dirv,s,i in [((-0.5,0.8,0.6),0.18,3.5),((0.8,0.3,0.5),0.12,2.0)]:
         dv=np.array(dirv);dv/=np.linalg.norm(dv)
         c=c+i*np.clip((np.sum(d*dv,-1,keepdims=True)-(1-s))/s,0,1)**2*np.array([1,0.95,0.85])
+    sb=np.clip((d[...,1:2]-.55)/.2,0,1)*np.clip(1-np.abs(d[...,0:1]+.1)/.65,0,1)*np.clip(1-np.abs(d[...,2:3]-.3)/.7,0,1)
+    c=c+.5*sb*np.array([1,.96,.88])
+    rim=np.clip(1-np.abs(d[...,0:1]-.92)/.08,0,1)*np.clip(d[...,1:2]+.2,0,1);c=c+1.6*rim*np.array([1,.9,.7])
     return c
 def march(o,d):
     t=np.zeros(o.shape[0]);hit=np.zeros(o.shape[0],bool)
@@ -52,7 +55,7 @@ def render():
     D=f+X[...,None]*r*fov+Y[...,None]*u*fov
     D=D.reshape(-1,3);D/=np.linalg.norm(D,axis=-1,keepdims=True)
     out=np.zeros((D.shape[0],4),np.float32)
-    gold=np.array([1.0,0.72,0.28])
+    gold=np.array([1.0,0.66,0.20])
     key=np.array([-0.5,0.8,0.6]);key/=np.linalg.norm(key)
     for s in range(0,D.shape[0],200000):
         d=D[s:s+200000];o=np.tile(cam,(d.shape[0],1))
@@ -64,7 +67,11 @@ def render():
         diff=np.clip(np.sum(nrm*key,-1,keepdims=True),0,1)
         # soft AO toward floor/other ingot
         ao=np.clip(sdf(p+nrm*0.25)/0.25,0.35,1)[:,None]
-        col=gold*(0.05+0.45*diff)*ao+spec**1.35*gold*(1.0+0.4*fres)*ao
+        gold0=gold
+        hv=key-d;hv/=np.linalg.norm(hv,axis=-1,keepdims=True);T=np.cross(nrm,[0,1,0]);T/=np.linalg.norm(T,axis=-1,keepdims=True)+1e-9;Bt=np.cross(nrm,T)
+        nh=np.clip(np.sum(hv*nrm,-1),.05,1);an=np.exp(-((np.sum(hv*T,-1)/.55)**2+(np.sum(hv*Bt,-1)/.14)**2)/nh**2)[:,None]*(1-np.clip(np.abs(nrm[:,1:2]),0,1)**6)
+        gold1=gold0*(.82+.3*np.clip((p[:,1:2]+.8)/1.2,0,1))
+        col=gold1*(0.05+0.45*diff)*ao+an*np.array([1,.86,.55])*.22*ao+spec**1.35*gold1*(1.0+0.4*fres)*ao
         col=col/(1+col*0.35)
         col=col**(1/2.0)*np.array([1.0,0.93,0.80])
         a=hit.astype(np.float32)

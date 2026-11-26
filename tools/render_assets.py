@@ -95,7 +95,7 @@ def render(f,mat,tilt):
     rf=D-2*np.sum(D*nr,-1,keepdims=True)*nr;fr=(1-np.clip(-np.sum(D*nr,-1,keepdims=True),0,1))**4
     df=np.clip(np.sum(nr*KEY,-1,keepdims=True),0,1);ao=np.clip(f(p+nr*.2)/.2,.35,1)[:,None]
     m=MAT[mat];hv=KEY-D;hv/=np.linalg.norm(hv,axis=-1,keepdims=True);T=np.cross(nr,[0,1,0]);T/=np.linalg.norm(T,axis=-1,keepdims=True)+1e-9;B=np.cross(nr,T)
-    nh=np.clip(np.sum(hv*nr,-1),.05,1);an=np.exp(-((np.sum(hv*T,-1)/.55)**2+(np.sum(hv*B,-1)/.14)**2)/nh**2)[:,None]
+    nh=np.clip(np.sum(hv*nr,-1),.05,1);an=np.exp(-((np.sum(hv*T,-1)/.55)**2+(np.sum(hv*B,-1)/.14)**2)/nh**2)[:,None]*(1-np.clip(np.abs(nr[:,1:2]),0,1)**6)
     grad=(.82+.3*np.clip((p[:,1:2]+.5)/1.0,0,1))
     col0=m*grad*(.05+.45*df)*ao+an*(np.array([1,.86,.55]) if mat!='silver' else 1.)*.22*ao;m=m*grad;col=col0+m*(.05+.45*df)*ao+env(rf)**1.35*m*(1+.4*fr)*ao;col=col/(1+col*.35);col=col**.5*np.array([1,.93,.8]) if mat!='silver' else col**.5
     a=np.where(hit,1.,0.)[:,None]

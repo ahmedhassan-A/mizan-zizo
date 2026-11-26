@@ -32,13 +32,16 @@ def env(d):
     t=np.clip(d[...,1:2]*0.5+0.5,0,1);c=np.array([0.02,0.012,0.006])*(1-t)+np.array([1,0.93,0.78])*t**1.5*0.9
     for dv,s,i in [(KEY,0.18,3.5),(np.array([0.8,0.3,0.5])/0.99,0.12,2.0)]:
         c=c+i*np.clip((np.sum(d*dv,-1,keepdims=True)-(1-s))/s,0,1)**2*np.array([1,.95,.85])
+    sb=np.clip((d[...,1:2]-.55)/.2,0,1)*np.clip(1-np.abs(d[...,0:1]+.1)/.65,0,1)*np.clip(1-np.abs(d[...,2:3]-.3)/.7,0,1)
+    c=c+.5*sb*np.array([1,.96,.88])
+    rim=np.clip(1-np.abs(d[...,0:1]-.92)/.08,0,1)*np.clip(d[...,1:2]+.2,0,1);c=c+1.6*rim*np.array([1,.9,.7])
     return c
 def render():
     cam=np.array([0.8,2.0,4.0]);tgt=np.array([0,-0.3,0])
     f=tgt-cam;f/=np.linalg.norm(f);r=np.cross(f,[0,1,0]);r/=np.linalg.norm(r);u=np.cross(r,f)
     n=W*SS;xs=(np.arange(n)+.5)/n*2-1;ys=1-(np.arange(n)+.5)/n*2
     X,Y=np.meshgrid(xs,ys);D=(f+X[...,None]*r*.4+Y[...,None]*u*.4).reshape(-1,3);D/=np.linalg.norm(D,axis=-1,keepdims=True)
-    out=np.zeros((D.shape[0],4),np.float32);gold=np.array([1,.72,.28])
+    out=np.zeros((D.shape[0],4),np.float32);gold=np.array([1,.66,.2])
     for s in range(0,D.shape[0],200000):
         d=D[s:s+200000];o=np.tile(cam,(d.shape[0],1));t=np.zeros(d.shape[0]);hit=np.zeros(d.shape[0],bool)
         for _ in range(90):
@@ -46,7 +49,11 @@ def render():
         hit&=t<9;p=o+d*t[:,None];nr=normal(p)
         rf=d-2*np.sum(d*nr,-1,keepdims=True)*nr;fr=(1-np.clip(-np.sum(d*nr,-1,keepdims=True),0,1))**4
         df=np.clip(np.sum(nr*KEY,-1,keepdims=True),0,1);ao=np.clip(sdf(p+nr*.2)/.2,.35,1)[:,None]
-        col=gold*(.05+.45*df)*ao+env(rf)**1.35*gold*(1+.4*fr)*ao;col=col/(1+col*.35);col=col**.5*np.array([1,.93,.8])
+        gold0=gold
+        hv=KEY-d;hv/=np.linalg.norm(hv,axis=-1,keepdims=True);T=np.cross(nr,[0,1,0]);T/=np.linalg.norm(T,axis=-1,keepdims=True)+1e-9;Bt=np.cross(nr,T)
+        nh=np.clip(np.sum(hv*nr,-1),.05,1);an=np.exp(-((np.sum(hv*T,-1)/.55)**2+(np.sum(hv*Bt,-1)/.14)**2)/nh**2)[:,None]*(1-np.clip(np.abs(nr[:,1:2]),0,1)**6)
+        gold1=gold0*(.82+.3*np.clip((p[:,1:2]+.8)/1.2,0,1))
+        col=gold1*(.05+.45*df)*ao+an*np.array([1,.86,.55])*.22*ao+env(rf)**1.35*gold1*(1+.4*fr)*ao;col=col/(1+col*.35);col=col**.5*np.array([1,.93,.8])
         fl=(~hit)&(d[:,1]<-1e-4);tf=(-0.78-o[:,1])/np.where(d[:,1]<-1e-4,d[:,1],-1);pf=o+d*tf[:,None]
         sh=np.where(fl,np.clip(1-np.hypot(pf[:,0]*.8,pf[:,2])/(1.25 if OUT=="coins" else 0.95),0,1)**3*.55,0)
         out[s:s+200000,:3]=np.where(hit[:,None],col,0);out[s:s+200000,3]=np.where(hit,1,sh)
