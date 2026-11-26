@@ -127,12 +127,24 @@ class _GoalCard extends ConsumerWidget {
               const SizedBox(height: MizanSpacing.x2),
               ClipRRect(
                 borderRadius: BorderRadius.circular(4),
-                child: LinearProgressIndicator(
-                  value: pct / 100,
-                  minHeight: 6,
-                  backgroundColor: p.surface2,
-                  valueColor: AlwaysStoppedAnimation<Color>(progress.completed ? p.up : p.gold),
-                ),
+                // تقليل الحركة (12.5): شريط تقدّم ثابت — LinearProgressIndicator
+                // يحرّك قيمته 300ms داخليًا ولا يقرأ disableAnimations (قيود الإطار).
+                child: MediaQuery.disableAnimationsOf(context)
+                    ? Container(
+                        height: 6,
+                        color: p.surface2,
+                        alignment: AlignmentDirectional.centerStart,
+                        child: FractionallySizedBox(
+                          widthFactor: (pct / 100).clamp(0.0, 1.0),
+                          child: Container(color: progress.completed ? p.up : p.gold),
+                        ),
+                      )
+                    : LinearProgressIndicator(
+                        value: pct / 100,
+                        minHeight: 6,
+                        backgroundColor: p.surface2,
+                        valueColor: AlwaysStoppedAnimation<Color>(progress.completed ? p.up : p.gold),
+                      ),
               ),
               const SizedBox(height: MizanSpacing.x2),
               Text(

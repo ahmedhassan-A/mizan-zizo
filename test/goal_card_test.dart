@@ -35,6 +35,32 @@ Future<void> _pump(WidgetTester t, List<Bag> bags) async {
 }
 
 void main() {
+  testWidgets('تقليل الحركة: شريط الهدف ثابت بلا LinearProgressIndicator المتحرك', (t) async {
+    for (final reduce in [true, false]) {
+      SharedPreferences.setMockInitialValues({});
+      await t.pumpWidget(ProviderScope(
+        overrides: [goalsProvider.overrideWith(_Goals.new)],
+        child: MaterialApp(
+          theme: MizanTheme.dark(),
+          builder: (c, ch) => MediaQuery(
+            data: MediaQuery.of(c).copyWith(disableAnimations: reduce),
+            child: ch!,
+          ),
+          home: Directionality(
+              textDirection: TextDirection.rtl,
+              child: Scaffold(body: GoalsSection(bags: [_bag('GOLD_24', '10')]))),
+        ),
+      ));
+      await t.pump();
+      await t.pump();
+      final card = find.byType(GoalsSection);
+      expect(find.descendant(of: card, matching: find.byType(LinearProgressIndicator)),
+          reduce ? findsNothing : findsWidgets,
+          reason: 'reduce=$reduce');
+    }
+  });
+
+
   testWidgets('no holdings of the metal: empty bar and an honest line, no invented progress', (t) async {
     await _pump(t, [_bag('SILVER_999', '10')]);
     expect(find.text('0%'), findsOneWidget);
