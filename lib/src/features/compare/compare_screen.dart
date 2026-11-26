@@ -12,6 +12,7 @@ import '../../data/settings.dart';
 import '../../engines/compare_engine.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
+import '../home/ingot_illustration.dart';
 import '../widgets/mizan_widgets.dart';
 
 /// أداة «قارن بين تاريخين» (19.10أ): ماضٍ موثق لا توقع.
@@ -170,13 +171,10 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
             // شريط الصدق الثابت (19.10أ): ماضٍ مش توقع، في كل حالات الشاشة.
             Container(
               padding: const EdgeInsets.all(MizanSpacing.x3),
-              decoration: BoxDecoration(
-                color: p.surface,
-                borderRadius: BorderRadius.circular(12),
-              ),
+              decoration: mizanPanelDecoration(p),
               child: Row(
                 children: [
-                  Icon(Icons.history, size: 18, color: p.gold),
+                  Mizan3dIcon(name: 'scale', size: 30, fallback: Icon(Icons.history, size: 18, color: p.gold), scaledFallback: Icon(Icons.history, size: 18, color: p.gold)),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(

@@ -16,6 +16,7 @@ import '../../data/pricing_service.dart';
 import '../../pricing/models.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
+import '../home/ingot_illustration.dart';
 
 /// مسودة لوحة المالك: حالة حقيقية قرأها التطبيق نفسه (أسعار، قِدم، مزامنة، نسخ)،
 /// بلا سجلات أو عدادات خادم مخترعة ولا تعديل أسعار عام. مخفية افتراضيًّا:
@@ -186,7 +187,15 @@ class AdminStatusScreen extends ConsumerWidget {
           style: TextStyle(color: p.faint, fontSize: MizanType.s12)),
     ];
     return Scaffold(
-      appBar: AppBar(title: Text(tr('لوحة المالك', 'Owner panel'))),
+      appBar: AppBar(
+        title: Text(tr('لوحة المالك', 'Owner panel')),
+        actions: [
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: MizanSpacing.x4),
+            child: ExcludeSemantics(child: Mizan3dIcon(name: 'gear', size: 30, fallback: const SizedBox(width: 30, height: 30))),
+          ),
+        ],
+      ),
       body: ListView(padding: const EdgeInsets.all(MizanSpacing.x4), children: children),
     );
   }
