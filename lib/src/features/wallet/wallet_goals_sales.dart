@@ -551,6 +551,7 @@ class _SaleSheetState extends ConsumerState<_SaleSheet> {
             soldAt: mizanNow().toUtc(),
           ),
           remainingGrams: comp.closesHolding ? null : comp.remainingGrams,
+          expectedGrams: b.weightGrams,
         );
     } catch (_) {
       // المعاملة تتراجع كلها (بيع + قطعة): لا نجاح معروض، المدخلات تبقى، الزر يعود.

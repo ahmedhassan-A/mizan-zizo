@@ -82,6 +82,32 @@ void main() {
       expect(sale.realizedProfitEgp, Decimal.parse('14800'));
     });
 
+    test('لقطة قديمة: بيع على وزن اتغير بعد فتح النموذج يتراجع كله ولا يُسجَّل', () {
+      db.upsert(bag('b1', '10'));
+      // تغيير خارجي بعد لقطة النموذج (مزامنة أو تحرير آخر): الوزن صار 4 واللقطة 10
+      db.upsert(bag('b1', '4'));
+      expect(
+        () => db.applySale(
+          Sale(
+            id: 's-stale',
+            bagId: 'b1',
+            assetCode: 'GOLD_21',
+            soldGrams: Decimal.parse('6'),
+            grossEgp: Decimal.parse('22000'),
+            costBasisEgp: Decimal.parse('18060'),
+            realizedProfitEgp: Decimal.parse('3940'),
+            soldAt: DateTime.utc(2026, 11, 20),
+          ),
+          remainingGrams: Decimal.parse('4'),
+          expectedGrams: Decimal.parse('10'),
+        ),
+        throwsA(isA<StateError>()),
+      );
+      // التراجع الكامل: القطعة على وزنها الحقيقي ولا عملية بيع سُجِّلت
+      expect(db.loadAll().single.weightGrams, Decimal.parse('4'));
+      expect(db.loadSales(), isEmpty);
+    });
+
     test('بيع كلي يحذف القطعة (remainingGrams غائب)', () {
       db.upsert(bag('b1', '10'));
       db.applySale(

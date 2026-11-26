@@ -541,11 +541,20 @@ class PortfolioDb {
 
   /// تسجيل بيع ذري: يُدخل العملية ويحدّث وزن القطعة أو يحذفها عند البيع الكلي،
   /// في معاملة واحدة — لا يُسجَّل بيع بلا أثره على القطعة ولا العكس.
-  void applySale(Sale sale, {Decimal? remainingGrams}) {
+  void applySale(Sale sale, {Decimal? remainingGrams, Decimal? expectedGrams}) {
     final ownTx = _db.autocommit;
     if (ownTx) _db.execute('BEGIN IMMEDIATE');
     try {
       _guardOwner('sales', sale.id);
+      // منع البيع الفائت من لقطة قديمة: لو وزن القطعة اتغير بعد ما النموذج اتفتح
+      // (مزامنة أو تحرير تاني)، نرفض ونرجع المعاملة كلها — أساس التكلفة والباقي
+      // محسوبان على اللقطة، فالتطبيق على واقع مختلف يزوّر الدفتر.
+      if (expectedGrams != null) {
+        final cur = _db.select('SELECT weight_grams FROM bags WHERE id = ? AND owner_id = ?', [sale.bagId, ownerId]);
+        if (cur.isEmpty || Decimal.parse(cur.first['weight_grams'] as String).compareTo(expectedGrams) != 0) {
+          throw StateError('sale-stale-bag'); // diagnostic only: caller shows generic localized save failure
+        }
+      }
       _db.execute(
         '''INSERT INTO sales (id, owner_id, bag_id, asset_code, sold_grams, gross_egp, fees_egp, cost_basis_egp, realized_profit_egp, sold_at)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
