@@ -1,9 +1,32 @@
+import java.util.Properties
+
+// يُطبَّق google-services فقط عند وجود ملف إعداد Firebase غير المُتتبَّع؛ بدونه يبني debug
+// والدفع يبقى خامِلًا (مُغلق افتراضيًّا) ولا أسرار في البناء.
+val hasGoogleServices = rootProject.file("app/google-services.json").exists()
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
-    id("com.google.gms.google-services")
 }
+
+if (hasGoogleServices) apply(plugin = "com.google.gms.google-services")
+
+// توقيع الإصدار: من android/key.properties (غير مُتتبَّع بجيت) فقط. لا توقيع بمفتاح debug أبدًا:
+// بلا الملف يخرج APK الإصدار غير موقَّع (لا يُثبَّت) بدل أن يُوقَّع بمفتاح مؤقت.
+// تُحضَّر القيم خارج كتلة android{}: داخلها `java` تُحجَب بخاصية source-set فتنكسر java.util.Properties.
+val keyProps = Properties()
+val keyFile = rootProject.file("key.properties")
+if (keyFile.exists()) keyFile.inputStream().use { keyProps.load(it) }
+val hasReleaseKey = listOf("storeFile", "storePassword", "keyAlias", "keyPassword").all { !keyProps.getProperty(it).isNullOrBlank() }
+
+// معرّف تطبيق AdMob. debug: المعرّف التجريبي الرسمي من Google فقط (إعلانات اختبار موسومة).
+// release/profile: من -PADMOB_APP_ID أو متغير بيئة، والبناء يفشل إن غاب أو كان تجريبيًا
+// (لا معرّف فارغ ولا مخترع ولا تجريبي في الإصدار؛ فالغياب يُسقط التطبيق عند الإقلاع).
+val admobSampleAppId = "ca-app-pub-3940256099942544~3347511713"
+val admobRealAppId: String = (project.findProperty("ADMOB_APP_ID") as String?)
+    ?: System.getenv("ADMOB_APP_ID") ?: ""
+
 
 android {
     namespace = "app.mizan.mizan"
@@ -32,12 +55,6 @@ android {
         versionName = flutter.versionName
     }
 
-    // توقيع الإصدار: من android/key.properties (غير مُتتبَّع بجيت) فقط. لا توقيع بمفتاح debug أبدًا:
-    // بلا الملف يخرج APK الإصدار غير موقَّع (لا يُثبَّت) بدل أن يُوقَّع بمفتاح مؤقت.
-    val keyProps = java.util.Properties()
-    val keyFile = rootProject.file("key.properties")
-    if (keyFile.exists()) keyFile.inputStream().use { keyProps.load(it) }
-    val hasReleaseKey = listOf("storeFile", "storePassword", "keyAlias", "keyPassword").all { !keyProps.getProperty(it).isNullOrBlank() }
     signingConfigs {
         if (hasReleaseKey) {
             create("release") {
@@ -48,12 +65,6 @@ android {
             }
         }
     }
-    // معرّف تطبيق AdMob. debug: المعرّف التجريبي الرسمي من Google فقط (إعلانات اختبار موسومة).
-    // release/profile: من -PADMOB_APP_ID أو متغير بيئة، والبناء يفشل إن غاب أو كان تجريبيًا
-    // (لا معرّف فارغ ولا مخترع ولا تجريبي في الإصدار؛ فالغياب يُسقط التطبيق عند الإقلاع).
-    val admobSampleAppId = "ca-app-pub-3940256099942544~3347511713"
-    val admobRealAppId: String = (project.findProperty("ADMOB_APP_ID") as String?)
-        ?: System.getenv("ADMOB_APP_ID") ?: ""
     buildTypes {
         debug {
             manifestPlaceholders["admobAppId"] = admobSampleAppId
@@ -62,8 +73,8 @@ android {
             signingConfig = if (hasReleaseKey) signingConfigs.getByName("release") else null
             manifestPlaceholders["admobAppId"] = admobRealAppId
         }
-        create("profile") {
-            initWith(getByName("release"))
+        // AGP 9 ينشئ profile مدمجًا (مُهيّأ من release) — نضبطه فقط ولا ننشئه.
+        getByName("profile") {
             manifestPlaceholders["admobAppId"] = admobRealAppId
         }
     }

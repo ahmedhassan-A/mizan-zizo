@@ -27,4 +27,8 @@ void main() {
     final exported = RegExp('android:exported="true"').allMatches(manifest).length;
     expect(exported, 1);
   });
+  test('google-services مشروط بوجود الملف وprofile المدمج لا يُنشأ من جديد (AGP 9)', () {
+    expect(gradle, contains('if (hasGoogleServices) apply(plugin = "com.google.gms.google-services")'));
+    expect(gradle.contains('create("profile")'), isFalse);
+  });
 }
