@@ -499,7 +499,10 @@ class _SparkPainter extends CustomPainter {
     final flat = hi - lo < 1e-9;
     // التمديد للتخطيط فقط؛ الأرقام المكتوبة دائمًا القيم المسجّلة الفعلية.
     if (flat) { lo -= 1; hi += 1; }
-    final top = 26.0 * k, bottom = 18.0 * k;
+    // شريط انعكاس تحت خط الأساس كإيماءة مرجع Ember (صدى الخط الحقيقي فقط، بلا بيانات مختلقة):
+    // الرسم يُرفع داخل نفس الارتفاع الكلي فلا يتغير تخطيط البطاقة، وتبقى تسميات التاريخ أسفل الانعكاس.
+    const reflFrac = 0.30;
+    final top = 26.0 * k, bottom = 18.0 * k + 130 * k * reflFrac;
     double w(String t) => (TextPainter(text: TextSpan(text: t, style: labelStyle), textDirection: TextDirection.ltr)..layout()).width;
     // عرض العمود = أعرض تسمية فعلية (بحد أدنى للرسم 40% من العرض).
     final unit = tr('ج/جم', 'EGP/g');
@@ -536,6 +539,26 @@ class _SparkPainter extends CustomPainter {
       } else {
         final pts = [for (var k = i; k <= j; k++) at(k)];
         final curve = _monotone(pts);
+        // الانعكاس: نفس النقاط منعكسة حول خط الأساس، باهتة وتتلاشى نزولًا داخل الشريط فقط.
+        final yb = top + plotH;
+        final reflBand = 130 * k * reflFrac;
+        final reflPts = [for (final p in pts) Offset(p.dx, 2 * yb - p.dy)];
+        final reflCurve = _monotone(reflPts);
+        canvas.save();
+        canvas.clipRect(Rect.fromLTWH(0, yb, size.width, reflBand));
+        canvas.drawPath(
+            reflCurve,
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1.5
+              ..strokeCap = StrokeCap.round
+              ..strokeJoin = StrokeJoin.round
+              ..shader = LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [line.withValues(alpha: 0.16), line.withValues(alpha: 0)],
+              ).createShader(Rect.fromLTWH(0, yb, size.width, reflBand)));
+        canvas.restore();
         final area = Path.from(curve)
           ..lineTo(pts.last.dx, top + plotH)
           ..lineTo(pts.first.dx, top + plotH)
