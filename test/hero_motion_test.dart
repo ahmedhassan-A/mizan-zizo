@@ -52,7 +52,7 @@ void main() {
     expect(find.byType(HeroSparkline), findsOneWidget);
   });
 
-  testWidgets('إعادة الاستهداف أثناء الانتقال لا تعيده للصفر (لا قفزة بصرية)', (tester) async {
+  testWidgets('إعادة الاستهداف أثناء الانتقال: لا إعادة تشغيل ولا خطأ (قد تظهر وثبة واحدة خفيفة)', (tester) async {
     double oldLayerOpacity() {
       final opacities = tester
           .widgetList<Opacity>(find.descendant(of: find.byType(HeroSparkline), matching: find.byType(Opacity)))
@@ -70,9 +70,31 @@ void main() {
     await tester.pumpWidget(_wrap(HeroSparkline(days: _series(3700))));
     await tester.pump(const Duration(milliseconds: 16));
     final after = oldLayerOpacity();
-    // لو أُعيد الانتقال من الصفر لعادت الطبقة القديمة قرب 1.0 (قفزة). الاستمرار يُبقيها على منحناها.
-    expect(after, lessThan(0.6), reason: 'لا قفزة: الطبقة القديمة لم تعد للظهور الكامل');
+    // لو أُعيد الانتقال من الصفر لعادت الطبقة القديمة قرب 1.0. الاستمرار يُبقيها على منحناها
+    // (طبقة الهدف تتبدّل بوزن t — وثبة محتملة مرة واحدة، مقبولة تجميليًّا).
+    expect(after, lessThan(0.6), reason: 'لا إعادة تشغيل: الطبقة القديمة لم تعد للظهور الكامل');
     expect(after, lessThanOrEqualTo(before + 0.05), reason: 'التلاشي مستمر في اتجاهه، لا يتراجع');
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('المحاور طبقة ثابتة كاملة العتامة أثناء الانتقال (لا وميض تسميات)', (tester) async {
+    await tester.pumpWidget(_wrap(HeroSparkline(days: _series(3600))));
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(_wrap(HeroSparkline(days: _series(3650))));
+    await tester.pump(const Duration(milliseconds: 16)); // قرب الصفر: بداية الانتقال
+    final spark = find.byType(HeroSparkline);
+    // طبقتا منحنى متلاشيتان فقط (2 Opacity)، وطبقة محاور خارج أي Opacity بعتامة كاملة.
+    expect(find.descendant(of: spark, matching: find.byType(Opacity)), findsNWidgets(2));
+    final painters = tester
+        .widgetList<CustomPaint>(find.descendant(of: spark, matching: find.byType(CustomPaint)))
+        .map((c) => c.painter)
+        .whereType<dynamic>()
+        .toList();
+    final axesLayer = painters.where((p) => p.drawAxes == true && p.drawCurves == false);
+    expect(axesLayer.length, 1, reason: 'طبقة محاور واحدة فقط');
+    final fadingWithAxes = painters.where((p) => p.drawAxes == true && p.drawCurves == true);
+    expect(fadingWithAxes, isEmpty, reason: 'لا طبقة متلاشية ترسم محاور أثناء الانتقال');
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });

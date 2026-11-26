@@ -466,7 +466,9 @@ class _HeroSparklineState extends State<HeroSparkline> with SingleTickerProvider
                   fit: StackFit.expand,
                   children: [
                     Opacity(opacity: 1 - t, child: CustomPaint(painter: _SparkPainter(prev, p.gold, p.hairline, axisStyle, k, drawAxes: false))),
-                    Opacity(opacity: t, child: CustomPaint(painter: _SparkPainter(widget.days, p.gold, p.hairline, axisStyle, k))),
+                    Opacity(opacity: t, child: CustomPaint(painter: _SparkPainter(widget.days, p.gold, p.hairline, axisStyle, k, drawAxes: false))),
+                    // المحاور فوق الطبقتين بعتامة كاملة دائمًا — لا تختفي التسميات عند بدء الانتقال.
+                    CustomPaint(painter: _SparkPainter(widget.days, p.gold, p.hairline, axisStyle, k, drawCurves: false)),
                   ],
                 );
               },
@@ -557,13 +559,13 @@ List<String> heroAxisLabels(List<double> v) {
 }
 
 class _SparkPainter extends CustomPainter {
-  _SparkPainter(this.days, this.line, this.base, this.labelStyle, this.k, {this.drawAxes = true});
+  _SparkPainter(this.days, this.line, this.base, this.labelStyle, this.k, {this.drawAxes = true, this.drawCurves = true});
   final List<(DateTime, double)> days;
   final Color line, base;
   final TextStyle labelStyle;
   final double k;
-  // أثناء الانتقال يُرسَم القديم بلا محاور حتى لا تتضاعف التسميات فوق بعضها (شبح أرقام).
-  final bool drawAxes;
+  // أثناء الانتقال: المحاور طبقة واحدة ثابتة كاملة العتامة (لا وميض تسميات)، والمنحنيات فقط تتلاشى.
+  final bool drawAxes, drawCurves;
 
   static int _dayNum(DateTime d) => DateTime.utc(d.year, d.month, d.day).millisecondsSinceEpoch ~/ 86400000;
 
@@ -650,7 +652,7 @@ class _SparkPainter extends CustomPainter {
       ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5);
     final dot = Paint()..color = line;
     var i = 0;
-    while (i < days.length) {
+    while (drawCurves && i < days.length) {
       var j = i;
       while (j + 1 < days.length && _dayNum(days[j + 1].$1) - _dayNum(days[j].$1) == 1) {
         j++;
@@ -712,5 +714,11 @@ class _SparkPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_SparkPainter o) =>
-      o.days != days || o.line != line || o.base != base || o.labelStyle != labelStyle || o.k != k || o.drawAxes != drawAxes;
+      o.days != days ||
+      o.line != line ||
+      o.base != base ||
+      o.labelStyle != labelStyle ||
+      o.k != k ||
+      o.drawAxes != drawAxes ||
+      o.drawCurves != drawCurves;
 }
