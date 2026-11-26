@@ -50,7 +50,7 @@ class _AlertsHomeState extends ConsumerState<AlertsHome> {
     return Column(
       children: [
         // بطاقة الإشعارات: صادقة بلا محاكاة — الإشعارات الفعلية تنتظر نشر التطبيق.
-        Card(
+        MizanCard(
           margin: const EdgeInsets.all(MizanSpacing.x4).copyWith(bottom: 0),
           child: Padding(
             padding: const EdgeInsets.all(MizanSpacing.x4),
@@ -159,7 +159,7 @@ class _RuleRow extends ConsumerWidget {
             '${format.egp(rule.thresholdEgp!)} (${_basisLabel(rule.basis)})'
         : '${asset?.label ?? rule.assetCode} — ${tr('لما يتحرك', 'when it moves')} ${format.number(rule.changePct!, decimals: 1)}% (${_basisLabel(rule.basis)})';
     final created = rule.createdAt;
-    return Card(
+    return MizanCard(
       margin: const EdgeInsets.only(bottom: MizanSpacing.x2),
       child: InkWell(
         onTap: () => _editLimit(context, ref),
@@ -360,7 +360,7 @@ class _FiredTab extends ConsumerWidget {
             final e = value[isDemo ? i - 1 : i];
             final rule = rules.where((r) => r.id == e.alertId).firstOrNull;
             final asset = rule == null ? null : kAssetByCode[rule.assetCode];
-            return Card(
+            return MizanCard(
               margin: const EdgeInsets.only(bottom: MizanSpacing.x2),
               child: ListTile(
                 leading: e.read ? null : ExcludeSemantics(child: Icon(Icons.circle, size: 10, color: p.gold)),

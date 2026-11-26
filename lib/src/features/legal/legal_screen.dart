@@ -3,6 +3,7 @@ import '../../core/ui_lang.dart';
 
 import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
+import '../widgets/mizan_widgets.dart';
 
 /// الصفحات القانونية (7.12): بنية ومصادر وتنويه فقط؛ النص الكامل يُصاغ كمسودة ويُعتمد من المالك قبل أي إطلاق.
 class LegalScreen extends StatelessWidget {
@@ -20,7 +21,7 @@ class LegalScreen extends StatelessWidget {
         padding: const EdgeInsets.all(MizanSpacing.x4),
         children: [
           if (UiLang.english) ...[
-            Card(
+            MizanCard( margin: const EdgeInsets.all(4),
               child: Padding(
                 padding: const EdgeInsets.all(MizanSpacing.x4),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -37,7 +38,7 @@ class LegalScreen extends StatelessWidget {
             ),
             const SizedBox(height: MizanSpacing.x3),
           ],
-          Card(
+          MizanCard( margin: const EdgeInsets.all(4),
             child: Padding(
               padding: const EdgeInsets.all(MizanSpacing.x4),
               child: Text(
@@ -47,7 +48,7 @@ class LegalScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: MizanSpacing.x3),
-          Card(
+          MizanCard( margin: const EdgeInsets.all(4),
             child: Padding(
               padding: const EdgeInsets.all(MizanSpacing.x4),
               child: Column(

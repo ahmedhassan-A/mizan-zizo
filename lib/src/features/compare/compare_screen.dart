@@ -197,7 +197,7 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
                 ),
               ),
             if (!unlocked) ...[
-              Card(
+              MizanCard( margin: const EdgeInsets.all(4),
                 child: Padding(
                   padding: const EdgeInsets.all(MizanSpacing.x4),
                   child: Column(
@@ -226,7 +226,7 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
                 ),
               ),
             ] else ...[
-              Card(
+              MizanCard( margin: const EdgeInsets.all(4),
                 child: Padding(
                   padding: const EdgeInsets.all(MizanSpacing.x4),
                   child: Column(
@@ -295,7 +295,7 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
               ),
               if (_missing != null) ...[
                 const SizedBox(height: MizanSpacing.x3),
-                Card(
+                MizanCard( margin: const EdgeInsets.all(4),
                   child: Padding(
                     padding: const EdgeInsets.all(MizanSpacing.x4),
                     child: Row(
@@ -350,7 +350,7 @@ class _ResultCard extends StatelessWidget {
     final pctSpan = pct == null
         ? ''
         : ' ${ltrIsolate('($pctSign${format.number(pct.abs(), decimals: 1)}%)')}';
-    return Card(
+    return MizanCard( margin: const EdgeInsets.all(4),
       child: Padding(
         padding: const EdgeInsets.all(MizanSpacing.x4),
         child: Column(

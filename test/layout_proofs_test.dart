@@ -23,6 +23,7 @@ import 'package:mizan/src/core/ui_lang.dart';
 import 'package:mizan/src/data/auth_gateway.dart';
 import 'package:mizan/src/data/auth_state.dart';
 import 'package:mizan/src/engines/zakat_engine.dart';
+import 'package:mizan/src/features/widgets/mizan_widgets.dart';
 import 'package:mizan/src/features/auth/forgot_screen.dart';
 import 'package:mizan/src/features/auth/login_screen.dart';
 import 'package:mizan/src/features/auth/reset_password_screen.dart';
@@ -625,7 +626,7 @@ void main() {
             reason: 'bottom frame must be the end of the scroll extent');
         final srcRect = tester.getRect(find.byKey(const ValueKey('legal-sources')));
         final cardRect = tester.getRect(find.ancestor(
-            of: find.byKey(const ValueKey('legal-sources')), matching: find.byType(Card)));
+            of: find.byKey(const ValueKey('legal-sources')), matching: find.byType(MizanCard)));
         expect(srcRect.left, greaterThanOrEqualTo(cardRect.left), reason: 'sources text inside card (left)');
         expect(srcRect.right, lessThanOrEqualTo(cardRect.right), reason: 'sources text inside card (right)');
         expect(srcRect.bottom, lessThanOrEqualTo(cardRect.bottom), reason: 'sources text inside card (bottom)');

@@ -127,7 +127,7 @@ class _ConverterScreenState extends ConsumerState<ConverterScreen> {
             picker(t.convTo, _to, (v) => setState(() => _to = v)),
           ]),
           const SizedBox(height: MizanSpacing.x4),
-          Card(
+          MizanCard( margin: const EdgeInsets.all(4),
             child: Padding(
               padding: const EdgeInsets.all(MizanSpacing.x4),
               child: Column(

@@ -94,7 +94,7 @@ class _JewelryScreenState extends ConsumerState<JewelryScreen> {
           return ListView(
             padding: const EdgeInsets.all(MizanSpacing.x4).copyWith(bottom: 120),
             children: [
-              Card(
+              MizanCard( margin: const EdgeInsets.all(4),
                 child: Padding(
                   padding: const EdgeInsets.all(MizanSpacing.x4),
                   child: Column(
@@ -181,7 +181,7 @@ class _JewelryScreenState extends ConsumerState<JewelryScreen> {
                 ),
               ),
               const SizedBox(height: MizanSpacing.x3),
-              if (blocked) _blockedCard(p) else Card(
+              if (blocked) _blockedCard(p) else MizanCard( margin: const EdgeInsets.all(4),
                 child: Padding(
                   padding: const EdgeInsets.all(MizanSpacing.x4),
                   child: Column(
@@ -265,7 +265,7 @@ class _JewelryScreenState extends ConsumerState<JewelryScreen> {
                 ),
               ),
               const SizedBox(height: MizanSpacing.x3),
-              if (blocked) const SizedBox.shrink() else Card(
+              if (blocked) const SizedBox.shrink() else MizanCard( margin: const EdgeInsets.all(4),
                 child: Column(
                   children: [
                     Padding(
@@ -320,7 +320,7 @@ class _JewelryScreenState extends ConsumerState<JewelryScreen> {
     );
   }
 
-  Widget _blockedCard(MizanPalette p) => Card(
+  Widget _blockedCard(MizanPalette p) => MizanCard( margin: const EdgeInsets.all(4),
         key: const Key('jewelry-blocked'),
         child: Padding(
           padding: const EdgeInsets.all(MizanSpacing.x4),

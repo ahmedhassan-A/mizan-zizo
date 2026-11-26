@@ -107,7 +107,7 @@ class _ZakatScreenState extends ConsumerState<ZakatScreen> {
             children: [
               // بطاقة النتيجة الحية.
               if (blocked)
-                Card(
+                MizanCard( margin: const EdgeInsets.all(4),
                   key: const Key('zakat-blocked'),
                   child: Padding(
                     padding: const EdgeInsets.all(MizanSpacing.x4),
@@ -119,7 +119,7 @@ class _ZakatScreenState extends ConsumerState<ZakatScreen> {
                   ),
                 )
               else
-                Card(
+                MizanCard( margin: const EdgeInsets.all(4),
                 child: Padding(
                   padding: const EdgeInsets.all(MizanSpacing.x4),
                   child: Column(
@@ -233,7 +233,7 @@ class _ZakatScreenState extends ConsumerState<ZakatScreen> {
                 ),
               ),
               const SizedBox(height: MizanSpacing.x3),
-              Card(
+              MizanCard( margin: const EdgeInsets.all(4),
                 child: Padding(
                   padding: const EdgeInsets.all(MizanSpacing.x4),
                   child: Column(

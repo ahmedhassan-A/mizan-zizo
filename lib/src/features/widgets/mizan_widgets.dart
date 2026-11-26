@@ -350,21 +350,27 @@ BoxDecoration mizanPanelDecoration(MizanPalette p) => BoxDecoration(
 
 /// بطاقة بسطح اللوحة الموحّد (بديل Card): تدرج فحمي وحد رفيع ونصف قطر lg، بلا هامش، والحبر يُقص داخل الزوايا.
 class MizanCard extends StatelessWidget {
-  const MizanCard({super.key, required this.child, this.clipBehavior = Clip.antiAlias});
+  const MizanCard({super.key, required this.child, this.clipBehavior = Clip.antiAlias, this.margin = EdgeInsets.zero});
 
   final Widget child;
   final Clip clipBehavior;
 
+  /// الهامش الخارجي (Card كان يعطي 4dp افتراضيًّا؛ هنا الصفر ما لم يُطلب).
+  final EdgeInsetsGeometry margin;
+
   @override
   Widget build(BuildContext context) => Semantics(
         container: true, // نفس تجميع قارئ الشاشة الذي كان يعطيه Card
-        child: DecoratedBox(
-          decoration: mizanPanelDecoration(context.palette),
-          child: Material(
-            type: MaterialType.transparency,
-            clipBehavior: clipBehavior,
-            borderRadius: BorderRadius.circular(MizanRadii.lg),
-            child: child,
+        child: Padding(
+          padding: margin,
+          child: DecoratedBox(
+            decoration: mizanPanelDecoration(context.palette),
+            child: Material(
+              type: MaterialType.transparency,
+              clipBehavior: clipBehavior,
+              borderRadius: BorderRadius.circular(MizanRadii.lg),
+              child: child,
+            ),
           ),
         ),
       );
