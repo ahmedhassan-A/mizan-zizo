@@ -357,4 +357,81 @@ void main() {
       db.close();
     });
   });
+
+  group('x2 (خط ×2 على 360×640)', () {
+    void x2(WidgetTester t) {
+      t.platformDispatcher.textScaleFactorTestValue = 2.0;
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      t.view.physicalSize = const Size(720, 1280);
+      t.view.devicePixelRatio = 2.0;
+      addTearDown(t.view.reset);
+    }
+
+    Future<void> pumpX2(WidgetTester t, PortfolioDb db) async {
+      x2(t);
+      await t.pumpWidget(ProviderScope(
+        overrides: [
+          authProvider.overrideWith(_SignedIn.new),
+          portfolioDbProvider.overrideWith((ref) async => db),
+        ],
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: MizanTheme.dark(),
+          locale: const Locale('ar'),
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          supportedLocales: const [Locale('ar')],
+          home: const Directionality(textDirection: TextDirection.rtl, child: SyncConflictsScreen()),
+        ),
+      ));
+      await t.pumpAndSettle();
+    }
+
+    void expectInFrame(WidgetTester t, Finder f, String label) {
+      final r = t.getRect(f);
+      expect(r.top >= 0 && r.bottom <= 640 && r.left >= 0 && r.right <= 360, isTrue, reason: '$label داخل الإطار: $r');
+    }
+
+    testWidgets('حوار «مش هنقدر نسجّله» (رصيد لا يكفي) يُوصل إليه ويُغلق بلا overflow', (t) async {
+      final db = await t.runAsync(seeded) as PortfolioDb;
+      // بعد المزامنة رصيد b2 هو نسخة السيرفر 7؛ نرجّعه 3 (بيع 5 جم) ⇒ رصيد لا يكفي ⇒ حوار التعذّر
+      db.connection.execute("UPDATE bags SET weight_grams = '3' WHERE id = 'b2'");
+      await pumpX2(t, db);
+      final sale = SyncEngine.listConflicts(db.connection, owner).firstWhere((c) => c.table == 'sales');
+      final btn = find.byKey(Key('record-sale-${sale.id}'));
+      await t.ensureVisible(btn);
+      await t.pumpAndSettle();
+      await t.tap(btn);
+      await t.pumpAndSettle();
+      expect(find.text('مش هنقدر نسجّله دلوقتي'), findsOneWidget, reason: 'حوار التعذّر ظهر عند ×2');
+      expectInFrame(t, find.text('تمام'), 'تمام');
+      expect(t.takeException(), isNull);
+      await t.tap(find.text('تمام'));
+      await t.pumpAndSettle();
+      expect(find.text('مش هنقدر نسجّله دلوقتي'), findsNothing, reason: '«تمام» أغلق الحوار');
+      db.close();
+    });
+
+    testWidgets('حوار تأكيد تسجيل البيع يُوصل لزرّيه ويُغلق بـ«لأ، سيبها» بلا overflow', (t) async {
+      // seeded كما هو: رصيد b2 بعد المزامنة 7 (نسخة السيرفر) ≥ بيع 5 جم ⇒ الفحص ok ⇒ حوار التأكيد
+      final db = await t.runAsync(seeded) as PortfolioDb;
+      await pumpX2(t, db);
+      final sale = SyncEngine.listConflicts(db.connection, owner).firstWhere((c) => c.table == 'sales');
+      final btn = find.byKey(Key('record-sale-${sale.id}'));
+      await t.ensureVisible(btn);
+      await t.pumpAndSettle();
+      await t.tap(btn);
+      await t.pumpAndSettle();
+      expect(find.text('تسجّل البيع ده؟'), findsOneWidget, reason: 'حوار التأكيد ظهر عند ×2');
+      expectInFrame(t, find.text('لأ، سيبها'), 'لأ، سيبها');
+      expectInFrame(t, find.text('سجّله'), 'سجّله');
+      expect(t.takeException(), isNull);
+      await t.tap(find.text('لأ، سيبها'));
+      await t.pumpAndSettle();
+      expect(find.text('تسجّل البيع ده؟'), findsNothing, reason: '«لأ، سيبها» أغلق الحوار');
+      // لم يُسجَّل شيء: التعارض بلا حسم والدفتر بلا البيع
+      expect(SyncEngine.listConflicts(db.connection, owner).firstWhere((c) => c.id == sale.id).resolution, isNull);
+      expect(db.connection.select("SELECT 1 FROM sales WHERE id = 's1'"), isEmpty);
+      db.close();
+    });
+  });
 }

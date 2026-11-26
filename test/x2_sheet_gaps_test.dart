@@ -224,6 +224,22 @@ void main() {
       await t.drag(scrollable.first, const Offset(0, -300));
       await t.pumpAndSettle();
     }
+    // حوار مسح السجل عند ×2: زرّا «لأ»/«احذف» داخل الشاشة و«لأ» تُغلق بلا مسح
+    final delIcon = find.descendant(of: find.byType(ZakatHistorySheet), matching: find.byIcon(Icons.delete_outline)).first;
+    await t.ensureVisible(delIcon);
+    await t.pumpAndSettle();
+    await t.tap(delIcon);
+    await t.pumpAndSettle();
+    expect(find.text('تحذف السجل؟'), findsOneWidget, reason: 'حوار مسح السجل ظهر عند ×2');
+    for (final label in ['لأ', 'احذف']) {
+      final r = t.getRect(find.text(label));
+      expect(r.top >= 0 && r.bottom <= 640 && r.left >= 0 && r.right <= 360, isTrue,
+          reason: '$label داخل الإطار: $r');
+    }
+    await t.tap(find.text('لأ'));
+    await t.pumpAndSettle();
+    expect(find.text('تحذف السجل؟'), findsNothing, reason: '«لأ» أغلق حوار المسح');
+    expect(find.text('سجل الزكاة'), findsOneWidget, reason: 'السجل باقٍ بعد «لأ»');
     // فتح أول سجل: المعاينة المحفوظة تظهر بلا overflow
     final first = find.textContaining('الزكاة المستحقة').first;
     await t.ensureVisible(first);
@@ -281,20 +297,11 @@ void main() {
     await t.tap(editBtn);
     await t.pumpAndSettle();
     expect(find.text('عدّل القطعة'), findsOneWidget, reason: 'ضغطة زر عدّل فتحت شيت التعديل عند ×2');
-    // إغلاق شيت التعديل بالرجوع
-    final editSheetScroll = find.descendant(of: find.byType(Scaffold), matching: find.byType(Scrollable));
-    if (editSheetScroll.evaluate().isNotEmpty) {
-      await t.drag(editSheetScroll.first, const Offset(0, 400));
-      await t.pumpAndSettle();
-    }
-    await t.tapAt(const Offset(180, 40));
+    // إغلاق شيت التعديل بمسار المستخدم الحقيقي عند ×2: الشيت ملء الشاشة (isScrollControlled
+    // ومحتواه أطول من 640)، فلا حاجز مرئي للنقر، ورجوع النظام (زر/إيماءة الرجوع) يغلقه
+    await t.binding.handlePopRoute();
     await t.pumpAndSettle();
-    if (find.text('عدّل القطعة').evaluate().isNotEmpty) {
-      // لو الشيت ما اتقفلش بالنقر الخارجي، ارجع بنظام التنقل
-      final nav = t.state<NavigatorState>(find.byType(Navigator).first);
-      nav.pop();
-      await t.pumpAndSettle();
-    }
+    expect(find.text('عدّل القطعة'), findsNothing, reason: 'شيت التعديل أُغلق برجوع النظام (مسار المستخدم)');
 
     // 2) ضغطة مطولة: قائمة الإجراءات — «امسح» يُوصل إليه ويُضرب
     await t.longPress(find.text('ذهب عيار 21').first);
