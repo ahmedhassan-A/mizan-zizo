@@ -75,7 +75,7 @@ void main() {
       'lib/src/features/more/sync_conflicts_screen.dart': '9b58330975c79450',
       'lib/src/features/prices/history_chart.dart': '4053e60ba255e0bc',
       'lib/src/features/wallet/weekly_summary_card.dart': 'be15314e029f130b',
-      'lib/src/features/zakat/zakat_pdf.dart': 'e8ea8275598b2e86',
+      'lib/src/features/zakat/zakat_pdf.dart': '8fa448d05ee0526d',
     };
     final perFile = <String, List<String>>{};
     for (final e in exempt) {

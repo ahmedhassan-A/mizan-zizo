@@ -14,7 +14,7 @@ import '../../pricing/models.dart';
 const _kZakatReportBasisAr =
     'النصاب = 85 جرامًا من الذهب الخالص (عيار 24)، والعيارات تُحسب بخالصها (الوزن × العيار ÷ 24). '  // l10n-ok: canonical Arabic legal original; English twin in kZakatReportBasis getter
     'الأساس على نصي إسلام ويب (فتويا 514738 و205648). '  // l10n-ok: canonical Arabic legal original; English twin in kZakatReportBasis getter
-    'الخلاف موثق: موقع ابن باز يذكر 92 جرامًا، وورد الرقمان في نصوص ابن عثيمين. '  // l10n-ok: canonical Arabic legal original; English twin in kZakatReportBasis getter
+    'الخلاف موثق: موقع ابن باز يذكر 92 جرامًا، ونصوص ابن عثيمين على 85 جرامًا. '  // l10n-ok: canonical Arabic legal original; English twin in kZakatReportBasis getter
     'النقد يُضم إلى الذهب في وعاء واحد نصابه قيمة 85 جرام ذهب خالص بسعر اليوم. وفي مصادر منها ابن باز وابن عثيمين وإسلام ويب قول آخر: الأقل من نصابي الذهب والفضة، وهو قول موثق لا تأخذ به الحاسبة.';  // l10n-ok: canonical Arabic legal original; English twin in kZakatReportBasis getter
 
 /// النص العربي الأصلي للحول (المرجع، ثابت مهما كانت لغة الواجهة).
@@ -42,7 +42,7 @@ bool isZakatUnderReviewText(String dueText) =>
 String get kZakatReportBasis => UiLang.english
     ? 'Nisab = 85 g of pure gold (karat 24); karats count by their pure content (weight x karat / 24). '
         'Basis: two IslamWeb texts (fatwas 514738 and 205648). '
-        'A documented difference: the Ibn Baz site gives 92 g, and both figures appear in Ibn Uthaymeen texts. '
+        'A documented difference: the Ibn Baz site gives 92 g, while Ibn Uthaymeen texts give 85 g. '
         'Cash is added to gold in one pool whose nisab is the value of 85 g pure gold at today\'s price. Other sources, including Ibn Baz, Ibn Uthaymeen and IslamWeb, hold another view: the lower of the gold and silver nisabs. That view is documented and this calculator does not use it. '
         '(English translation pending qualified review.)'
     : _kZakatReportBasisAr;
