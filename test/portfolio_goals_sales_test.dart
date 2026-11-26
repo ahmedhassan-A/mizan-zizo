@@ -99,12 +99,45 @@ void main() {
             soldAt: DateTime.utc(2026, 11, 20),
           ),
           remainingGrams: Decimal.parse('4'),
-          expectedGrams: Decimal.parse('10'),
+          expectedBag: bag('b1', '10'),
         ),
         throwsA(isA<StateError>()),
       );
       // التراجع الكامل: القطعة على وزنها الحقيقي ولا عملية بيع سُجِّلت
       expect(db.loadAll().single.weightGrams, Decimal.parse('4'));
+      expect(db.loadSales(), isEmpty);
+    });
+
+    test('لقطة بنفس الوزن لكن تكلفة اتغيرت: يُرفض ويتراجع (أساس التكلفة من اللقطة)', () {
+      db.upsert(bag('b1', '10'));
+      // نفس الوزن لكن سعر الجرام اتغير خارجيًّا بعد اللقطة
+      final changed = Bag(
+        id: 'b1',
+        assetCode: 'GOLD_21',
+        weightGrams: Decimal.parse('10'),
+        paidEgpPerGram: Decimal.parse('3200'),
+        makingPaidEgp: Decimal.parse('500'),
+        boughtAt: DateTime.utc(2026, 10, 1),
+      );
+      db.upsert(changed);
+      expect(
+        () => db.applySale(
+          Sale(
+            id: 's-stale-cost',
+            bagId: 'b1',
+            assetCode: 'GOLD_21',
+            soldGrams: Decimal.parse('6'),
+            grossEgp: Decimal.parse('22000'),
+            costBasisEgp: Decimal.parse('18060'),
+            realizedProfitEgp: Decimal.parse('3940'),
+            soldAt: DateTime.utc(2026, 11, 20),
+          ),
+          remainingGrams: Decimal.parse('4'),
+          expectedBag: bag('b1', '10'),
+        ),
+        throwsA(isA<StateError>()),
+      );
+      expect(db.loadAll().single.paidEgpPerGram, Decimal.parse('3200'));
       expect(db.loadSales(), isEmpty);
     });
 

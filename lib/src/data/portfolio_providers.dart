@@ -87,9 +87,9 @@ class SalesController extends AsyncNotifier<List<Sale>> {
 
   /// تسجيل بيع ذري: العملية + تحديث/حذف القطعة في معاملة واحدة،
   /// ثم تحديث القائمتين معًا.
-  Future<void> applySale(Sale sale, {Decimal? remainingGrams, Decimal? expectedGrams}) async {
+  Future<void> applySale(Sale sale, {Decimal? remainingGrams, Bag? expectedBag}) async {
     final db = await ref.read(portfolioDbProvider.future);
-    db.applySale(sale, remainingGrams: remainingGrams, expectedGrams: expectedGrams);
+    db.applySale(sale, remainingGrams: remainingGrams, expectedBag: expectedBag);
     state = AsyncData(db.loadSales());
     ref.invalidate(bagsProvider);
   }

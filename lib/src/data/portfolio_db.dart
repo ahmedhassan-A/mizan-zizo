@@ -541,17 +541,28 @@ class PortfolioDb {
 
   /// تسجيل بيع ذري: يُدخل العملية ويحدّث وزن القطعة أو يحذفها عند البيع الكلي،
   /// في معاملة واحدة — لا يُسجَّل بيع بلا أثره على القطعة ولا العكس.
-  void applySale(Sale sale, {Decimal? remainingGrams, Decimal? expectedGrams}) {
+  void applySale(Sale sale, {Decimal? remainingGrams, Bag? expectedBag}) {
     final ownTx = _db.autocommit;
     if (ownTx) _db.execute('BEGIN IMMEDIATE');
     try {
       _guardOwner('sales', sale.id);
-      // منع البيع الفائت من لقطة قديمة: لو وزن القطعة اتغير بعد ما النموذج اتفتح
-      // (مزامنة أو تحرير تاني)، نرفض ونرجع المعاملة كلها — أساس التكلفة والباقي
-      // محسوبان على اللقطة، فالتطبيق على واقع مختلف يزوّر الدفتر.
-      if (expectedGrams != null) {
-        final cur = _db.select('SELECT weight_grams FROM bags WHERE id = ? AND owner_id = ?', [sale.bagId, ownerId]);
-        if (cur.isEmpty || Decimal.parse(cur.first['weight_grams'] as String).compareTo(expectedGrams) != 0) {
+      // منع البيع الفائت من لقطة قديمة: الحساب (أساس التكلفة والباقي) مبني على وزن
+      // وسعر ومصنعية اللقطة، فأي فرق عن القطعة الحالية — وزن أو تكلفة أو مصنعية —
+      // يعني أن الأرقام المخزنة لا تعكس الواقع. نرفض ونرجع المعاملة كلها.
+      // الاستعلام مقيَّد بـ owner_id النشط في هذه المعاملة، ويقرأ الحقول الطازجة من القرص.
+      if (expectedBag != null) {
+        final cur = _db.select(
+            'SELECT weight_grams, paid_egp_per_gram, making_paid_egp, asset_code FROM bags WHERE id = ? AND owner_id = ?',
+            [sale.bagId, ownerId]);
+        bool stale = cur.isEmpty;
+        if (!stale) {
+          final r = cur.first;
+          stale = Decimal.parse(r['weight_grams'] as String).compareTo(expectedBag.weightGrams) != 0 ||
+              Decimal.parse(r['paid_egp_per_gram'] as String).compareTo(expectedBag.paidEgpPerGram) != 0 ||
+              Decimal.parse(r['making_paid_egp'] as String).compareTo(expectedBag.makingPaidEgp) != 0 ||
+              (r['asset_code'] as String) != expectedBag.assetCode;
+        }
+        if (stale) {
           throw StateError('sale-stale-bag'); // diagnostic only: caller shows generic localized save failure
         }
       }
