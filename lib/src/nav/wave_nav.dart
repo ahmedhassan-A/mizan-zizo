@@ -86,14 +86,18 @@ class WaveNav extends StatelessWidget {
         child: Container(
           height: barH,
           decoration: BoxDecoration(
-            color: const Color(0xFF0B0B0C), // داكن في الثيمين (3.2)
+            // حبة مرفوعة: تدرج من أفتح قليلًا في الأعلى، وحد مضيء رفيع، وثلاث طبقات ظل.
+            gradient: const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0xFF1A1A1C), Color(0xFF0B0B0C)], // داكن في الثيمين (3.2)
+            ),
+            border: Border.all(color: const Color(0x1FFFFFFF)),
             borderRadius: BorderRadius.circular(MizanRadii.pill),
             boxShadow: const [
-              BoxShadow(
-                color: Color(0x66000000),
-                blurRadius: 16,
-                offset: Offset(0, 6),
-              ),
+              BoxShadow(color: Color(0x99000000), blurRadius: 3, offset: Offset(0, 2)),
+              BoxShadow(color: Color(0x66000000), blurRadius: 16, offset: Offset(0, 6)),
+              BoxShadow(color: Color(0x40000000), blurRadius: 32, offset: Offset(0, 14)),
             ],
           ),
           clipBehavior: Clip.antiAlias,
