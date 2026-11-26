@@ -3,6 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mizan/src/core/assets/catalog.dart';
+import 'package:mizan/src/core/format/numfmt.dart';
+import 'package:mizan/src/data/auth_state.dart';
+import 'package:mizan/src/data/portfolio_db.dart';
+import 'package:mizan/src/data/portfolio_providers.dart';
+import 'package:mizan/src/data/zakat_record.dart';
+import 'package:mizan/src/features/zakat/zakat_history.dart';
+import 'package:mizan/src/features/zakat/zakat_pdf.dart';
 import 'package:mizan/src/engines/zakat_engine.dart';
 import 'package:mizan/src/features/prices/price_share.dart';
 import 'package:mizan/src/features/zakat/zakat_pdf_sheet.dart';
@@ -73,6 +80,25 @@ Future<void> _openWith(WidgetTester t, void Function(BuildContext) open) async {
   await t.pumpAndSettle();
 }
 
+class _SignedIn extends AuthController {
+  @override
+  AuthState build() => const AuthState(status: AuthStatus.signedIn, email: 'dev@mizan.app', userId: 'dev-user');
+}
+
+ZakatRecord _rec(String id, String gold, DateTime at) {
+  Decimal dd(String x) => Decimal.parse(x);
+  final inputs = ZakatInputs(goldGramsByKarat: {21: dd(gold), 18: dd('10.5')}, silverGramsByPurity: const {}, cashEgp: dd('50000'));
+  final result = ZakatEngine().compute(inputs,
+      gold24GramPriceEgp: dd('4000'),
+      goldGramPriceByKarat: {24: dd('4000'), 21: dd('3500'), 18: dd('3000'), 14: dd('2300')},
+      silverGramPriceByPurity: {999: dd('50'), 925: dd('46'), 800: dd('40')});
+  final data = buildZakatReportData(
+      inputs: inputs, result: result, format: MizanFormat(MizanNumerals.latn),
+      stamp: SourceStamp.demo, capturedAt: DateTime(2026, 11, 22, 12, 30), date: at);
+  return ZakatRecord(id: id, savedAt: at.toUtc(), dueText: MizanFormat(MizanNumerals.latn).egpExact(result.dueEgp),
+      reached: result.reached, reportJson: data.encode());
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   SharedPreferences.setMockInitialValues(<String, Object>{});
@@ -92,9 +118,16 @@ void main() {
         reason: 'الإخلاء الحي داخل إطار 360x640: $r');
     await t.ensureVisible(find.text('شارك البطاقة'));
     await t.pumpAndSettle();
-    final btn = t.getRect(find.text('شارك البطاقة'));
+    final btnFinder = find.ancestor(of: find.text('شارك البطاقة'), matching: find.byType(FilledButton));
+    final btn = t.getRect(btnFinder);
     expect(btn.top >= 0 && btn.bottom <= 640, isTrue, reason: 'زر المشاركة داخل الشاشة: $btn');
-    expect(t.hitTestOnBinding(btn.center).path, isNotEmpty, reason: 'زر المشاركة قابل للمس');
+    // إثبات مس قوي: كائن الزر نفسه (أو نصّه) في مسار الإصابة، ومُفعَّل
+    final btnRender = t.renderObject(btnFinder);
+    final labelRender = t.renderObject(find.text('شارك البطاقة'));
+    final path = t.hitTestOnBinding(btn.center).path.map((e) => e.target).toList();
+    expect(path.contains(btnRender) || path.contains(labelRender), isTrue,
+        reason: 'كائن زر المشاركة (أو نصّه) نفسه في مسار الإصابة');
+    expect(t.widget<FilledButton>(btnFinder).enabled, isTrue);
   });
 
   testWidgets('x2: شيت مشاركة الزكاة — أساس الحساب نص حي خارج الصورة ويُوصل إليه', (t) async {
@@ -115,6 +148,31 @@ void main() {
     final r = t.getRect(basis.last);
     expect(r.top >= 0 && r.bottom <= 640 && r.left >= 0 && r.right <= 360, isTrue,
         reason: 'أساس الحساب الحي داخل الإطار: $r');
+    // إثبات نهاية التمرير: زر المشاركة (أدنى تحكم) يُوصل إليه ويظهر كاملًا داخل الشاشة وفي مسار الإصابة
+    final btnFinder = find.ancestor(of: find.text('شارك البطاقة'), matching: find.byType(FilledButton));
+    await t.dragUntilVisible(btnFinder, scrollable.first, const Offset(0, -250));
+    await t.pumpAndSettle();
+    final btn = t.getRect(btnFinder);
+    expect(btn.top >= 0 && btn.bottom <= 640, isTrue, reason: 'زر المشاركة كامل داخل الشاشة عند نهاية التمرير: $btn');
+    final btnRender = t.renderObject(btnFinder);
+    final labelRender = t.renderObject(find.text('شارك البطاقة'));
+    final path = t.hitTestOnBinding(btn.center).path.map((e) => e.target).toList();
+    expect(path.contains(btnRender) || path.contains(labelRender), isTrue,
+        reason: 'كائن زر المشاركة (أو نصّه) نفسه في مسار الإصابة');
+    expect(t.widget<FilledButton>(btnFinder).enabled, isTrue);
+    // المفتاحان أيضًا: يُوصل إليهما ويظهران داخل الشاشة وفي مسار الإصابة
+    for (final label in ['إظهار إجمالي المال', 'إظهار تفصيل الباقات']) {
+      final sw = find.ancestor(of: find.text(label), matching: find.byType(SwitchListTile));
+      await t.ensureVisible(sw);
+      await t.pumpAndSettle();
+      final sr = t.getRect(sw);
+      expect(sr.top >= 0 && sr.bottom <= 640, isTrue, reason: '$label داخل الشاشة: $sr');
+      final swRender = t.renderObject(sw);
+      final swLabelRender = t.renderObject(find.text(label));
+      final spath = t.hitTestOnBinding(sr.center).path.map((e) => e.target).toList();
+      expect(spath.contains(swRender) || spath.contains(swLabelRender), isTrue,
+          reason: '$label نفسه في مسار الإصابة');
+    }
   });
 
   testWidgets('x2: شيت PDF الزكاة يفتح وخياراته حاضرة', (t) async {
@@ -128,6 +186,47 @@ void main() {
           date: DateTime.utc(2026, 11, 22, 15),
         ));
     await t.pumpAndSettle();
-    expect(find.byType(BottomSheet), findsOneWidget, reason: 'الشيت نفسه فُتح بلا overflow');
+    // خيارات فعلية لا مجرد وجود شيت: المعاينة وزرّا الحفظ/المشاركة يُوصل إليهما عند ×2
+    expect(find.text('معاينة التقرير قبل الحفظ'), findsOneWidget);
+    final scrollable = find.descendant(of: find.byType(BottomSheet), matching: find.byType(Scrollable));
+    // بلا حساب: زر السجل مخفي بالتصميم (مغطى باختبار 19.4) — نثبت زر الـPDF
+    for (final label in ['احفظ أو شارك PDF']) {
+      final f = find.text(label);
+      if (scrollable.evaluate().isNotEmpty) {
+        await t.dragUntilVisible(f, scrollable.first, const Offset(0, -250));
+        await t.pumpAndSettle();
+      }
+      final r = t.getRect(f);
+      expect(r.top >= 0 && r.bottom <= 640, isTrue, reason: '$label داخل الشاشة: $r');
+    }
+  });
+
+  testWidgets('x2: سجل الزكاة — السجلات تُقرأ وتُمرَّر، والسجل المحفوظ يفتح بلا overflow', (t) async {
+    _x2SmallScreen(t);
+    final db = PortfolioDb.openAt(':memory:');
+    db.insertZakatRecord(_rec('r1', '100', DateTime.utc(2026, 11, 22, 12)));
+    db.insertZakatRecord(_rec('r2', '20', DateTime.utc(2026, 10, 3, 12)));
+    await t.pumpWidget(ProviderScope(
+      overrides: [
+        authProvider.overrideWith(_SignedIn.new),
+        portfolioDbProvider.overrideWith((ref) async => db),
+      ],
+      child: _frame(const Align(alignment: Alignment.bottomCenter, child: ZakatHistorySheet())),
+    ));
+    await t.pumpAndSettle();
+    expect(find.text('سجل الزكاة'), findsOneWidget);
+    // سجلان حاضران/يُوصل إليهما بالتمرير داخل الشاشة
+    final scrollable = find.descendant(of: find.byType(ZakatHistorySheet), matching: find.byType(Scrollable));
+    if (scrollable.evaluate().isNotEmpty) {
+      await t.drag(scrollable.first, const Offset(0, -300));
+      await t.pumpAndSettle();
+    }
+    // فتح أول سجل: المعاينة المحفوظة تظهر بلا overflow
+    final first = find.textContaining('الزكاة المستحقة').first;
+    await t.ensureVisible(first);
+    await t.pumpAndSettle();
+    await t.tap(first);
+    await t.pumpAndSettle();
+    expect(find.byType(SavedRecordView), findsOneWidget, reason: 'السجل المحفوظ فُتح عند ×2');
   });
 }

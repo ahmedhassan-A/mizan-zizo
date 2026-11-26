@@ -83,7 +83,7 @@ class PriceShareCard extends StatelessWidget {
           // بطاقة مشاركة بمقاس ثابت (صورة تُلتقط): نثبّت مقياس الخط داخلها كي
           // لا يكسر خط ×2 لوحة 360×450 — إتاحة الوصول تخص شاشة العرض لا الصورة.
           child: MediaQuery(
-            data: const MediaQueryData(textScaler: TextScaler.noScaling),
+            data: MediaQuery.of(context).copyWith(textScaler: TextScaler.noScaling),
             child: Container(
             width: 360,
             height: 450,

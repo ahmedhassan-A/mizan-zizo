@@ -78,7 +78,7 @@ class ZakatShareCard extends StatelessWidget {
         showWealth: showWealth, showBags: showBags, format: format, date: date);
     // بطاقة مشاركة بمقاس ثابت (صورة تُلتقط): نثبّت مقياس الخط داخلها (12.4).
     return MediaQuery(
-      data: const MediaQueryData(textScaler: TextScaler.noScaling),
+      data: MediaQuery.of(context).copyWith(textScaler: TextScaler.noScaling),
       child: Container(
       width: 340,
       padding: const EdgeInsets.all(MizanSpacing.x5),
