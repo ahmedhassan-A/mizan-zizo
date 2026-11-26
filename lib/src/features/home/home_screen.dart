@@ -644,12 +644,12 @@ class _SparkPainter extends CustomPainter {
           gutter + (size.width - gutter - 4) * (_dayNum(days[i].$1) - d0) / span,
           top + plotH * (1 - (days[i].$2 - lo) / (hi - lo)),
         );
-    final stroke = Paint()..color = line..style = PaintingStyle.stroke..strokeWidth = 2..strokeJoin = StrokeJoin.round..strokeCap = StrokeCap.round;
+    final stroke = Paint()..color = line..style = PaintingStyle.stroke..strokeWidth = 2.6..strokeJoin = StrokeJoin.round..strokeCap = StrokeCap.round;
     final glow = Paint()
-      ..color = line.withValues(alpha: 0.35)
+      ..color = line.withValues(alpha: 0.5)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 6
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5);
+      ..strokeWidth = 8
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6);
     final dot = Paint()..color = line;
     var i = 0;
     while (drawCurves && i < days.length) {
@@ -672,13 +672,13 @@ class _SparkPainter extends CustomPainter {
             reflCurve,
             Paint()
               ..style = PaintingStyle.stroke
-              ..strokeWidth = 1.5
+              ..strokeWidth = 2
               ..strokeCap = StrokeCap.round
               ..strokeJoin = StrokeJoin.round
               ..shader = LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                colors: [line.withValues(alpha: 0.16), line.withValues(alpha: 0)],
+                colors: [line.withValues(alpha: 0.28), line.withValues(alpha: 0)],
               ).createShader(Rect.fromLTWH(0, yb, size.width, reflBand)));
         canvas.restore();
         final area = Path.from(curve)

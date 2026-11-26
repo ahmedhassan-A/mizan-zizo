@@ -41,8 +41,17 @@ class IngotPainter extends CustomPainter {
     final tl = Offset(center.dx - w * 0.36, center.dy - h);
     final tr = Offset(center.dx + w * 0.36, center.dy - h);
     final d = Offset(depth, -depth);
+    final bounds = Rect.fromPoints(tl, br);
 
-    // الواجهة الأمامية: شبه منحرف بتدرج رأسي.
+    // ظل ملامسة ناعم تحت السبيكة يعطي وزنًا وعمقًا.
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset(center.dx + depth * 0.6, center.dy + 2), width: w * 1.05, height: h * 0.34),
+      Paint()
+        ..color = const Color(0xFF000000).withValues(alpha: 0.55)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
+    );
+
+    // الواجهة الأمامية: تدرج رأسي مع لمعة أفقية معدنية.
     final front = Path()
       ..moveTo(bl.dx, bl.dy)
       ..lineTo(br.dx, br.dy)
@@ -55,35 +64,87 @@ class IngotPainter extends CustomPainter {
         ..shader = LinearGradient(
           begin: Alignment.bottomCenter,
           end: Alignment.topCenter,
-          colors: [_shade(gold, 0.62), gold],
-        ).createShader(Rect.fromPoints(tl, br)),
+          colors: [_shade(gold, 0.50), _shade(gold, 0.86), _lighten(gold, 0.04)],
+          stops: const [0, 0.6, 1],
+        ).createShader(bounds),
+    );
+    canvas.save();
+    canvas.clipPath(front);
+    canvas.drawRect(
+      bounds,
+      Paint()
+        ..shader = LinearGradient(
+          colors: [
+            const Color(0x00FFFFFF),
+            _lighten(gold, 0.28).withValues(alpha: 0.38),
+            const Color(0x00FFFFFF),
+          ],
+          stops: const [0.18, 0.38, 0.58],
+        ).createShader(bounds),
+    );
+    canvas.restore();
+
+    // لوحة منقوشة غائرة على الواجهة.
+    final inset = Path()
+      ..moveTo(bl.dx + w * 0.18, bl.dy - h * 0.2)
+      ..lineTo(br.dx - w * 0.18, br.dy - h * 0.2)
+      ..lineTo(tr.dx - w * 0.14, tr.dy + h * 0.22)
+      ..lineTo(tl.dx + w * 0.14, tl.dy + h * 0.22)
+      ..close();
+    canvas.drawPath(
+      inset,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.8
+        ..color = _shade(gold, 0.40).withValues(alpha: 0.7),
     );
 
-    // الوجه العلوي: أفتح درجة، يقرأ كلمعة معدن.
+    // الوجه العلوي: تدرج أفتح مع حافة مضيئة.
     final top = Path()
       ..moveTo(tl.dx, tl.dy)
       ..lineTo(tr.dx, tr.dy)
       ..lineTo(tr.dx + d.dx, tr.dy + d.dy)
       ..lineTo(tl.dx + d.dx, tl.dy + d.dy)
       ..close();
-    canvas.drawPath(top, Paint()..color = _lighten(gold, 0.14));
+    canvas.drawPath(
+      top,
+      Paint()
+        ..shader = LinearGradient(
+          colors: [_lighten(gold, 0.10), _lighten(gold, 0.26)],
+        ).createShader(top.getBounds()),
+    );
 
-    // الجانب الأيمن: أغمق درجة لإكمال الحجم.
+    // الجانب الأيمن: أغمق مع تدرج نحو الأسفل.
     final side = Path()
       ..moveTo(br.dx, br.dy)
       ..lineTo(tr.dx, tr.dy)
       ..lineTo(tr.dx + d.dx, tr.dy + d.dy)
       ..lineTo(br.dx + d.dx, br.dy + d.dy)
       ..close();
-    canvas.drawPath(side, Paint()..color = _shade(gold, 0.42));
+    canvas.drawPath(
+      side,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [_shade(gold, 0.55), _shade(gold, 0.30)],
+        ).createShader(side.getBounds()),
+    );
 
-    // حافة رفيعة فوق الوجه العلوي.
+    // حواف ضوئية: أعلى الواجهة وحافة الوجه العلوي.
+    canvas.drawLine(
+      tl,
+      tr,
+      Paint()
+        ..strokeWidth = 1
+        ..color = _lighten(gold, 0.40).withValues(alpha: 0.85),
+    );
     canvas.drawPath(
       top,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 0.8
-        ..color = _lighten(gold, 0.30).withValues(alpha: 0.55),
+        ..strokeWidth = 0.7
+        ..color = _lighten(gold, 0.30).withValues(alpha: 0.5),
     );
   }
 

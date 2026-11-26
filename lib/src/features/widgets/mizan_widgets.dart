@@ -346,6 +346,14 @@ BoxDecoration mizanPanelDecoration(MizanPalette p) => BoxDecoration(
       ),
       borderRadius: BorderRadius.circular(MizanRadii.lg),
       border: Border.all(color: p.hairline),
+      // عمق: ظل ساقط ناعم يرفع اللوحة عن الخلفية (أخف في الوضع الفاتح).
+      boxShadow: [
+        BoxShadow(
+          color: const Color(0xFF000000).withValues(alpha: p.surface.computeLuminance() < 0.2 ? 0.50 : 0.10),
+          blurRadius: 18,
+          offset: const Offset(0, 8),
+        ),
+      ],
     );
 
 /// بطاقة بسطح اللوحة الموحّد (بديل Card): تدرج فحمي وحد رفيع ونصف قطر lg، بلا هامش، والحبر يُقص داخل الزوايا.
