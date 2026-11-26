@@ -7,6 +7,7 @@ import '../../data/auth_state.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
 import 'wallet_home.dart';
+import '../widgets/mizan_widgets.dart';
 
 /// المحفظة (7.4): خلف حساب بقرار المالك المحسوم (19.1) —
 /// لا كتابة محلية للضيف في البيانات الشخصية. الربط بسوبا بيز قيد التجهيز.
@@ -57,7 +58,8 @@ class _LoginGate extends ConsumerWidget {
       child: Padding(
         padding: EdgeInsets.fromLTRB(
             MizanSpacing.x6, MizanSpacing.x6, MizanSpacing.x6, MizanSpacing.x6 + navRoom),
-        child: Card(
+        child: MizanCard(
+          margin: const EdgeInsets.all(4),
           child: Padding(
             padding: const EdgeInsets.all(MizanSpacing.x6),
             child: Column(

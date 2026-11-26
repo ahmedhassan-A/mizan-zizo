@@ -251,7 +251,7 @@ class SyncConflictsScreen extends ConsumerWidget {
               ),
               const SizedBox(height: MizanSpacing.x3),
               for (final c in items)
-                Card(
+                MizanCard(
                   key: Key('conflict-${c.id}'),
                   margin: const EdgeInsets.only(bottom: MizanSpacing.x3),
                   child: Padding(

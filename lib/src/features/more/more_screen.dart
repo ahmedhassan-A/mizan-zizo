@@ -10,6 +10,7 @@ import '../../data/ad_consent.dart';
 import '../../data/lock_state.dart';
 import '../../data/settings.dart';
 import '../widgets/mizan_segmented.dart';
+import '../widgets/mizan_widgets.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
 import '../admin/admin_status_screen.dart';
@@ -324,7 +325,8 @@ class _Section extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: MizanSpacing.x2, vertical: MizanSpacing.x1),
           child: Text(title, style: TextStyle(color: p.muted, fontSize: MizanType.s12)),
         ),
-        Card(
+        MizanCard(
+          margin: const EdgeInsets.all(4),
           child: Column(
             children: [
               for (var i = 0; i < children.length; i++) ...[

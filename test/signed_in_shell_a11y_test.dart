@@ -1,3 +1,4 @@
+import 'flutter_test_config.dart' show kTestNow;
 import 'support/flutter_paths.dart';
 import 'dart:io';
 
@@ -15,6 +16,8 @@ import 'package:mizan/src/data/lock_state.dart';
 import 'package:mizan/src/data/portfolio_db.dart';
 import 'package:mizan/src/data/portfolio_providers.dart';
 import 'package:mizan/src/data/pricing_service.dart';
+import 'package:mizan/src/engines/alert_engine.dart';
+import 'package:mizan/src/features/widgets/mizan_widgets.dart';
 import 'package:mizan/src/nav/wave_nav.dart';
 import 'package:mizan/src/pricing/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -77,6 +80,21 @@ void main() {
         ));
         portfolioDb.upsertGoal(Goal(id: 'g1', metal: 'GOLD', targetGrams: Decimal.parse('100'), name: 'جهاز'));
         final alertsDb = AlertsDb.openAt(':memory:');
+        // تنبيهات مأهولة: ٦ قواعد تفيض عند x2، فتُختبر قائمة التنبيهات (builder) بمحتوى حقيقي.
+        final seedAssets = ['GOLD_21', 'GOLD_18', 'GOLD_24', 'SILVER_999', 'GOLD_14', 'SILVER_925'];
+        for (var i = 0; i < seedAssets.length; i++) {
+          alertsDb.upsertRule(AlertRule(
+            id: 'sa$i',
+            assetCode: seedAssets[i],
+            kind: i.isEven ? AlertKind.threshold : AlertKind.changePct,
+            direction: i.isEven ? AlertDirection.above : null,
+            thresholdEgp: i.isEven ? Decimal.parse('${4000 + i * 100}') : null,
+            changePct: i.isOdd ? Decimal.parse('3') : null,
+            basis: AlertBasis.sell,
+            active: i != 1,
+            createdAt: kTestNow.subtract(Duration(days: 3 + i)),
+          ));
+        }
         addTearDown(portfolioDb.close);
         addTearDown(alertsDb.close);
         final h = tester.ensureSemantics();
@@ -105,7 +123,7 @@ void main() {
           // القائمة المقصودة: أكبر ListView ارتفاعًا في الشاشة (حتمي)، ونقفز لنهايتها الفعلية.
           final lists = find.byType(ListView).evaluate().toList()
             ..sort((x, y) => (y.size?.height ?? 0).compareTo(x.size?.height ?? 0));
-          final mustHaveList = k == 0 || k == 1 || k == 2 || k == 4; // المحفظة مأهولة = ListView
+          final mustHaveList = k == 0 || k == 1 || k == 2 || k == 3 || k == 4; // المحفظة والتنبيهات مأهولتان = ListView
           if (mustHaveList) expect(lists, isNotEmpty, reason: '${names[k]} has a ListView (en=$en x$sc)');
           if (lists.isNotEmpty) {
             final lv = lists.first;
@@ -141,7 +159,26 @@ void main() {
               });
               expect(inNav, isFalse, reason: '${names[k]}: hit at last row centre must not land on the nav (en=$en x$sc)');
             } else if (mustHaveList) {
-              fail('${names[k]}: ListView uses a builder delegate; last-row identity needs a different locator');
+              // قائمة builder (التنبيهات): آخر MizanCard مرئية داخل القائمة هي آخر صف مبني فعلًا.
+              final cards = find.descendant(of: find.byWidget(lv.widget), matching: find.byType(MizanCard));
+              expect(cards, findsWidgets, reason: '${names[k]}: builder list must build rows at the end (en=$en x$sc)');
+              final lastCard = cards.evaluate().last;
+              final r = tester.getRect(find.byWidget(lastCard.widget));
+              expect(r.top >= 0 && r.bottom <= navTop + 0.5, isTrue,
+                  reason: '${names[k]}: last built row rect $r must be fully above nav top $navTop (en=$en x$sc)');
+              final hit = tester.hitTestOnBinding(r.center);
+              final navRo = tester.renderObject(find.byType(WaveNav));
+              final inNav = hit.path.any((h) {
+                final t = h.target;
+                if (t is! RenderObject) return false;
+                RenderObject? c = t;
+                while (c != null) {
+                  if (identical(c, navRo)) return true;
+                  c = c.parent;
+                }
+                return false;
+              });
+              expect(inNav, isFalse, reason: '${names[k]}: hit at last built row centre must not land on the nav (en=$en x$sc)');
             }
           }
           // كل نص ظاهر كليًا داخل الشاشة بعد التمرير لآخره يقع فوق الشريط (آخر صف لا يغطيه الشريط).

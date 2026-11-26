@@ -7,6 +7,7 @@ import '../../data/gold_ohlc.dart';
 import '../../data/settings.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
+import '../widgets/mizan_widgets.dart';
 
 /// شموع يومية عالمية للذهب (دولار/أونصة، يوم UTC). تظهر فقط لو فيه بيانات فعلية؛ بلا بيانات لا شيء يُرسم.
 class GoldOhlcCard extends ConsumerWidget {
@@ -31,8 +32,9 @@ class GoldOhlcCard extends ConsumerWidget {
         );
     return Padding(
       padding: const EdgeInsets.only(top: MizanSpacing.x4),
-      child: Card(
+      child: MizanCard(
         key: const Key('gold-ohlc-card'),
+        margin: const EdgeInsets.all(4),
         child: Padding(
           padding: const EdgeInsets.all(MizanSpacing.x4),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

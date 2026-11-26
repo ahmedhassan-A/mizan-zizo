@@ -30,11 +30,31 @@ void main() {
     h.dispose();
   });
 
-  testWidgets('بطاقتان مجاورتان تبقيان عقدتين دلاليتين منفصلتين', (t) async {
+  testWidgets('بطاقتان مجاورتان: لكل بطاقة حاوية دلالية خاصة لا تبتلع نص الأخرى', (t) async {
     final h = t.ensureSemantics();
-    await t.pumpWidget(app(() => const MizanCard(child: Text('X'))));
-    final nodes = t.getSemantics(find.text('X').first);
-    expect(nodes.label, contains('X'));
+    await t.pumpWidget(MaterialApp(
+      theme: MizanTheme.dark(),
+      home: const Scaffold(
+        body: Column(children: [MizanCard(child: Text('X')), MizanCard(child: Text('Y'))]),
+      ),
+    ));
+    Semantics? containerOf(Finder text) {
+      for (final e in find.ancestor(of: text, matching: find.byType(Semantics)).evaluate()) {
+        final w = e.widget as Semantics;
+        if (w.container) return w;
+      }
+      return null;
+    }
+
+    final cx = containerOf(find.text('X'));
+    final cy = containerOf(find.text('Y'));
+    expect(cx, isNotNull, reason: 'card X has a semantics container');
+    expect(cy, isNotNull, reason: 'card Y has a semantics container');
+    expect(identical(cx, cy), isFalse, reason: 'each card keeps its own container, not a merged one');
+    expect(find.descendant(of: find.byWidget(cx!), matching: find.text('Y')), findsNothing,
+        reason: "card X's container must not swallow card Y's text");
+    expect(find.descendant(of: find.byWidget(cy!), matching: find.text('X')), findsNothing,
+        reason: "card Y's container must not swallow card X's text");
     h.dispose();
   });
 }

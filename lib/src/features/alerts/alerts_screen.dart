@@ -7,6 +7,7 @@ import '../../data/auth_state.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
 import 'alerts_home.dart';
+import '../widgets/mizan_widgets.dart';
 
 /// التنبيهات (7.5): خلف حساب بقرار المالك المحسوم (23 نوفمبر: «التنبيهات محتاجة
 /// تسجيل دخول زي المحفظة»)؛ التذكير بسببه المحدد وقابل للتخطي (19.1).
@@ -24,7 +25,8 @@ class AlertsScreen extends ConsumerWidget {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(MizanSpacing.x6),
-          child: Card(
+          child: MizanCard(
+            margin: const EdgeInsets.all(4),
             child: Padding(
               padding: const EdgeInsets.all(MizanSpacing.x6),
               child: Column(

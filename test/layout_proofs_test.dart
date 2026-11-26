@@ -625,8 +625,13 @@ void main() {
         expect(scrollable.position.pixels, scrollable.position.maxScrollExtent,
             reason: 'bottom frame must be the end of the scroll extent');
         final srcRect = tester.getRect(find.byKey(const ValueKey('legal-sources')));
-        final cardRect = tester.getRect(find.ancestor(
-            of: find.byKey(const ValueKey('legal-sources')), matching: find.byType(MizanCard)));
+        // سطح البطاقة المرسوم (DecoratedBox داخل MizanCard)، لا حدود MizanCard الخارجية التي تشمل هامش 4dp.
+        final cardRect = tester.getRect(find
+            .descendant(
+                of: find.ancestor(
+                    of: find.byKey(const ValueKey('legal-sources')), matching: find.byType(MizanCard)),
+                matching: find.byType(DecoratedBox))
+            .first);
         expect(srcRect.left, greaterThanOrEqualTo(cardRect.left), reason: 'sources text inside card (left)');
         expect(srcRect.right, lessThanOrEqualTo(cardRect.right), reason: 'sources text inside card (right)');
         expect(srcRect.bottom, lessThanOrEqualTo(cardRect.bottom), reason: 'sources text inside card (bottom)');
