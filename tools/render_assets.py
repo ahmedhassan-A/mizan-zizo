@@ -1,0 +1,77 @@
+"""Local SDF raymarch of small 3D icon objects -> assets/3d/<name>.png (RGBA, 160px default).
+numpy + Pillow only; original scenes, no external assets. Run: python3 tools/render_assets.py [size] [name...]"""
+import numpy as np, sys
+from PIL import Image
+S=int(sys.argv[1]) if len(sys.argv)>1 and sys.argv[1].isdigit() else 192
+NAMES=[a for a in sys.argv[1:] if not a.isdigit()]
+SS=3
+def rbox(p,b,r):
+    q=np.abs(p)-b+r
+    return np.linalg.norm(np.maximum(q,0),axis=-1)+np.minimum(np.max(q,axis=-1),0)-r
+def cyl(p,r,h,rr):
+    d0=np.hypot(p[...,0],p[...,2])-r+rr;d1=np.abs(p[...,1])-h+rr
+    return np.minimum(np.maximum(d0,d1),0)+np.hypot(np.maximum(d0,0),np.maximum(d1,0))-rr
+def bar(p,w,h,d,taper=.22):
+    k=1-taper*np.clip((p[...,1]+h)/(2*h),0,1);q=p.copy();q[...,0]/=k
+    return rbox(q,np.array([w,h,d]),.07)*.9
+def coin(p,r=.8,h=.12):
+    d=cyl(p,r,h,.04);rad=np.hypot(p[...,0],p[...,2])
+    return d+.014*np.exp(-((rad-r*.68)/.05)**2)*(p[...,1]>0)
+def torus(p,R,r):
+    q=np.stack([np.hypot(p[...,0],p[...,1])-R,p[...,2]],-1);return np.linalg.norm(q,axis=-1)-r
+def lock(p):
+    body=rbox(p-np.array([0,-.35,0]),np.array([.62,.46,.32]),.12)
+    sh=torus(p-np.array([0,.28,0]),.36,.1);sh=np.where(p[...,1]>.28,sh,9.0)
+    sh=np.minimum(sh,cyl(np.stack([p[...,0]-.36,p[...,1]-.1,p[...,2]],-1),.1,.2,.02))
+    sh=np.minimum(sh,cyl(np.stack([p[...,0]+.36,p[...,1]-.1,p[...,2]],-1),.1,.2,.02))
+    keyh=np.maximum(np.hypot(p[...,0],p[...,1]+.3)-.1,np.abs(p[...,2])-.4)
+    keyh=np.maximum(keyh,-(rbox(p-np.array([0,-.5,0]),np.array([.04,.14,.5]),.03)))
+    return np.minimum(np.minimum(body,sh),9.0)*.9+0*keyh
+def bell(p):
+    y=p[...,1];t=np.clip((y+.7)/1.3,0,1)
+    r=.2+.6*np.sqrt(np.clip(1-t,0,1))**1.5*(1-t*.3)+0.0
+    r=np.where(y<-.55,.85-(y+.55)*0*0+0.0,r)
+    prof=np.hypot(p[...,0],p[...,2])-np.where(y<-.55,.82,np.maximum(.82*np.sqrt(np.clip(1-((y+.55)/1.25)**1.6,0,1)),.18))
+    d=np.maximum(prof,np.maximum(y-.6,-.7-y))*.7
+    ball=np.linalg.norm(p-np.array([0,-.82,0]),axis=-1)-.17
+    top=np.linalg.norm(p-np.array([0,.68,0]),axis=-1)-.12
+    return np.minimum(np.minimum(d,ball),top)
+SCENES={
+ 'bar24':(lambda p:bar(p-np.array([0,-.1,0]),.95,.34,.55),'gold'),
+ 'bar18':(lambda p:bar(p-np.array([0,-.1,0]),.95,.34,.55),'rose'),
+ 'silver':(lambda p:bar(p-np.array([0,-.1,0]),.95,.34,.55),'silver'),
+ 'pound':(lambda p:coin(p-np.array([0,-.1,0]),.9,.14),'gold'),
+ 'dollar':(lambda p:coin(p-np.array([0,-.1,0]),.9,.12),'green'),
+ 'lock':(lock,'gold'),
+ 'bell':(bell,'gold'),
+}
+MAT={'gold':np.array([1,.72,.28]),'rose':np.array([.95,.58,.42]),'silver':np.array([.82,.85,.9]),'green':np.array([.45,.8,.55])}
+KEY=np.array([-.5,.8,.6]);KEY/=np.linalg.norm(KEY)
+def env(d):
+    t=np.clip(d[...,1:2]*.5+.5,0,1);c=np.array([.02,.012,.006])*(1-t)+np.array([1,.93,.78])*t**1.5*.9
+    for dv,s,i in [(KEY,.18,3.5),(np.array([.8,.3,.5])/.99,.12,2.)]:
+        c=c+i*np.clip((np.sum(d*dv,-1,keepdims=True)-(1-s))/s,0,1)**2*np.array([1,.95,.85])
+    return c
+def render(f,mat,tilt):
+    cam=np.array([0.9,tilt,4.2]);tgt=np.array([0,-.1,0])
+    fw=tgt-cam;fw/=np.linalg.norm(fw);r=np.cross(fw,[0,1,0]);r/=np.linalg.norm(r);u=np.cross(r,fw)
+    n=S*SS;xs=(np.arange(n)+.5)/n*2-1;ys=1-(np.arange(n)+.5)/n*2
+    X,Y=np.meshgrid(xs,ys);D=(fw+X[...,None]*r*.38+Y[...,None]*u*.38).reshape(-1,3);D/=np.linalg.norm(D,axis=-1,keepdims=True)
+    o=np.tile(cam,(D.shape[0],1));t=np.zeros(D.shape[0]);hit=np.zeros(D.shape[0],bool)
+    for _ in range(80):
+        s=f(o+D*t[:,None]);hit|=s<2e-3;t=np.where(hit|(t>9),t,t+s)
+    hit&=t<9;p=o+D*t[:,None];e=1e-3
+    g=[f(p+np.eye(3)[i]*e)-f(p-np.eye(3)[i]*e) for i in range(3)];nr=np.stack(g,-1);nr/=np.linalg.norm(nr,axis=-1,keepdims=True)+1e-9
+    rf=D-2*np.sum(D*nr,-1,keepdims=True)*nr;fr=(1-np.clip(-np.sum(D*nr,-1,keepdims=True),0,1))**4
+    df=np.clip(np.sum(nr*KEY,-1,keepdims=True),0,1);ao=np.clip(f(p+nr*.2)/.2,.35,1)[:,None]
+    m=MAT[mat];col=m*(.05+.45*df)*ao+env(rf)**1.35*m*(1+.4*fr)*ao;col=col/(1+col*.35);col=col**.5*np.array([1,.93,.8]) if mat!='silver' else col**.5
+    a=np.where(hit,1.,0.)[:,None]
+    img=np.concatenate([np.where(hit[:,None],col,0),a],-1).reshape(S,SS,S,SS,4).mean((1,3)) if False else np.concatenate([np.where(hit[:,None],col,0),a],-1).reshape(n,n,4).reshape(S,SS,S,SS,4).mean((1,3))
+    rgb=np.clip(img[...,:3]/np.maximum(img[...,3:],1e-3),0,1)
+    return Image.fromarray((np.dstack([rgb,img[...,3:]])*255).astype(np.uint8),'RGBA')
+for name,(f,mat) in SCENES.items():
+    if NAMES and name not in NAMES: continue
+    im=render(f,mat,1.6);a=np.array(im)[...,3];ys,xs=np.where(a>128);m=int(S*.03)
+    im=im.crop((max(xs.min()-m,0),max(ys.min()-m,0),min(xs.max()+m,S),min(ys.max()+m,S)))
+    side=max(im.size);cv=Image.new('RGBA',(side,side),(0,0,0,0));cv.paste(im,((side-im.width)//2,(side-im.height)//2))
+    cv.save(f'/tmp/mizan/assets/3d/{name}.png',optimize=True);print(name,cv.size)

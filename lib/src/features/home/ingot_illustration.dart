@@ -213,3 +213,41 @@ class MizanCoinsMark extends StatelessWidget {
     );
   }
 }
+
+/// أيقونة مجسّمة صغيرة مُصيَّرة محليًا (tools/render_assets.py): زخرفة بلا دلالة (ExcludeSemantics).
+/// [fallback] يُعرض أثناء التحميل أو عند الخطأ، وعند تكبير الخط فوق ×1.3 يُستعمل البديل دومًا.
+class Mizan3dIcon extends StatelessWidget {
+  const Mizan3dIcon({super.key, required this.name, required this.size, required this.fallback});
+
+  final String name;
+  final double size;
+  final Widget fallback;
+
+  /// اسم الأصل المناسب لرمز الأصل (ذهب/فضة/جنيه/عملة).
+  static String nameForAsset(String code) {
+    if (code == 'GOLD_POUND' || code == 'GOLD_OUNCE') return 'pound';
+    if (code == 'GOLD_18' || code == 'GOLD_14') return 'bar18';
+    if (code.startsWith('GOLD')) return 'bar24';
+    if (code.startsWith('SILVER')) return 'silver';
+    return 'dollar';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.textScalerOf(context).scale(10) > 13.01) return fallback;
+    return SizedBox.square(
+      dimension: size,
+      child: ExcludeSemantics(
+        child: Image.asset(
+          'assets/3d/$name.png',
+          width: size,
+          height: size,
+          fit: BoxFit.contain,
+          filterQuality: FilterQuality.medium,
+          frameBuilder: (context, child, frame, sync) => (frame == null && !sync) ? fallback : child,
+          errorBuilder: (context, e, s) => fallback,
+        ),
+      ),
+    );
+  }
+}

@@ -1,3 +1,4 @@
+import '../home/ingot_illustration.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/ui_lang.dart';
 import 'package:go_router/go_router.dart';
@@ -65,7 +66,7 @@ class _LoginGate extends ConsumerWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(icon, size: 48, color: p.gold),
+                Mizan3dIcon(name: 'lock', size: 56, fallback: Icon(icon, size: 48, color: p.gold)),
                 const SizedBox(height: MizanSpacing.x3),
                 Text(title,
                     style: TextStyle(

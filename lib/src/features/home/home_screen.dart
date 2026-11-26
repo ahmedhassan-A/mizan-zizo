@@ -234,6 +234,13 @@ class _HomeAssetRow extends StatelessWidget {
                 );
               }
               return Row(children: [
+                // أيقونة مجسّمة مُصيَّرة للأصل (زخرفة؛ الاسم والسعر هما الدلالة).
+                Mizan3dIcon(
+                  name: Mizan3dIcon.nameForAsset(quote.asset.code),
+                  size: 32,
+                  fallback: const SizedBox(width: 32, height: 32),
+                ),
+                const SizedBox(width: MizanSpacing.x3),
                 Expanded(child: name),
                 const SizedBox(width: MizanSpacing.x2),
                 Flexible(child: price),
@@ -327,7 +334,9 @@ class _QuickAction extends StatelessWidget {
                       color: primary ? p.gold : p.surface,
                       border: primary ? null : Border.all(color: p.hairline),
                     ),
-                    child: Icon(icon, size: 24, color: primary ? p.onGold : p.gold),
+                    child: icon == Icons.notifications_outlined
+                        ? Center(child: Mizan3dIcon(name: 'bell', size: 28, fallback: Icon(icon, size: 24, color: p.gold)))
+                        : Icon(icon, size: 24, color: primary ? p.onGold : p.gold),
                   ),
                   const SizedBox(height: MizanSpacing.x1),
                   Text(label, style: TextStyle(color: p.muted, fontSize: MizanType.s12)),
