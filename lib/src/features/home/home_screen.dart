@@ -234,11 +234,13 @@ class _HomeAssetRow extends StatelessWidget {
                 );
               }
               return Row(children: [
-                // أيقونة مجسّمة مُصيَّرة للأصل (زخرفة؛ الاسم والسعر هما الدلالة). بلا صورة مناسبة: لا شيء ولا فراغ.
-                if (Mizan3dIcon.nameForAsset(quote.asset.code) case final iconName?) ...[
-                  Mizan3dIcon(name: iconName, size: 32, fallback: const SizedBox(width: 32, height: 32)),
-                  const SizedBox(width: MizanSpacing.x3),
-                ],
+                // أيقونة مجسّمة مُصيَّرة للأصل (زخرفة؛ الاسم والسعر هما الدلالة). بلا صورة مناسبة: أيقونة عادية خافتة
+                // بنفس العرض كي تبقى أعمدة الأسعار متحاذية.
+                if (Mizan3dIcon.nameForAsset(quote.asset.code) case final iconName?)
+                  Mizan3dIcon(name: iconName, size: 32, fallback: const SizedBox(width: 32, height: 32))
+                else
+                  SizedBox(width: 32, height: 32, child: Icon(Icons.toll_outlined, size: 20, color: p.faint)),
+                const SizedBox(width: MizanSpacing.x3),
                 Expanded(child: name),
                 const SizedBox(width: MizanSpacing.x2),
                 Flexible(child: price),
