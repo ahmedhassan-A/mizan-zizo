@@ -31,4 +31,7 @@ void main() {
     expect(gradle, contains('if (hasGoogleServices) apply(plugin = "com.google.gms.google-services")'));
     expect(gradle.contains('create("profile")'), isFalse);
   });
+  test('compileSdk 37 (androidx.core 1.19 يشترطه؛ قالب Flutter يعطي 36)', () {
+    expect(gradle, contains('compileSdk = 37'));
+  });
 }

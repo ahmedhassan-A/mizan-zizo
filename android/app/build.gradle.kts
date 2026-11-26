@@ -30,7 +30,8 @@ val admobRealAppId: String = (project.findProperty("ADMOB_APP_ID") as String?)
 
 android {
     namespace = "app.mizan.mizan"
-    compileSdk = flutter.compileSdkVersion
+    // androidx.core 1.19 (من google_mobile_ads 9.2) يشترط compileSdk 37 بينما قالب Flutter 3.50 يعطي 36.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
