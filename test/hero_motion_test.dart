@@ -3,8 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mizan/src/features/home/home_screen.dart';
 import 'package:mizan/src/theme/app_theme.dart';
 
-/// حركة البطل: أول رسم مكتمل، والانتقال يحدث فقط عند تغيّر البيانات،
-/// ومع تقليل الحركة يقفز للحالة النهائية فورًا.
+/// حركة البطل: أول رسم مكتمل بلا حركة، الانتقال فقط عند تغيّر البيانات فعلًا،
+/// ومع تقليل الحركة يقفز للحالة النهائية فورًا، والتغيّر أثناء انتقال لا يقفز.
 Widget _wrap(Widget child, {bool disableAnimations = false}) => MaterialApp(
       debugShowCheckedModeBanner: false,
       theme: MizanTheme.dark(),
@@ -21,37 +21,66 @@ List<(DateTime, double)> _series(double base) => [
     ];
 
 void main() {
-  testWidgets('الرسم: تغيّر السلسلة يشغّل انتقالًا ثم يستقر بلا أخطاء', (tester) async {
+  testWidgets('أول رسم وإعادة بناء بلا تغيير: لا حركة مجدولة', (tester) async {
     await tester.pumpWidget(_wrap(HeroSparkline(days: _series(3600))));
     await tester.pumpAndSettle();
-    expect(find.byType(HeroSparkline), findsOneWidget);
+    await tester.pumpWidget(_wrap(HeroSparkline(days: _series(3600))));
+    expect(tester.binding.hasScheduledFrame, isFalse, reason: 'لا انتقال عند ثبات السلسلة');
+  });
 
+  testWidgets('تغيّر السلسلة يشغّل انتقالًا حقيقيًا ثم يستقر', (tester) async {
+    await tester.pumpWidget(_wrap(HeroSparkline(days: _series(3600))));
+    await tester.pumpAndSettle();
     await tester.pumpWidget(_wrap(HeroSparkline(days: _series(3650))));
+    expect(tester.binding.hasScheduledFrame, isTrue, reason: 'تغيّر البيانات يشغّل الانتقال');
     await tester.pump(const Duration(milliseconds: 350));
     expect(tester.takeException(), isNull, reason: 'منتصف الانتقال بلا أخطاء');
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('الرسم: مع تقليل الحركة يقفز للنهاية فورًا', (tester) async {
-    await tester.pumpWidget(_wrap(HeroSparkline(days: _series(3600)), disableAnimations: true));
+  testWidgets('تغيّر ثانٍ أثناء الانتقال: لا قفزة ولا خطأ ويكمل للهدف الجديد', (tester) async {
+    await tester.pumpWidget(_wrap(HeroSparkline(days: _series(3600))));
     await tester.pumpAndSettle();
-    await tester.pumpWidget(_wrap(HeroSparkline(days: _series(3650)), disableAnimations: true));
-    await tester.pump();
+    await tester.pumpWidget(_wrap(HeroSparkline(days: _series(3650))));
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pumpWidget(_wrap(HeroSparkline(days: _series(3700))));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(tester.takeException(), isNull);
+    await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.byType(HeroSparkline), findsOneWidget);
   });
 
-  testWidgets('الرقم: تغيّر النص يلمع ثم يستقر، وأول عرض بلا لمعان', (tester) async {
+  testWidgets('مع تقليل الحركة: التغيّر لا يجدول حركة', (tester) async {
+    await tester.pumpWidget(_wrap(HeroSparkline(days: _series(3600)), disableAnimations: true));
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(_wrap(HeroSparkline(days: _series(3650)), disableAnimations: true));
+    expect(tester.binding.hasScheduledFrame, isFalse, reason: 'تقليل الحركة يمنع الانتقال');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('الرقم: أول عرض بلا لمعان، وتغيّر النص يلمع ثم يستقر', (tester) async {
     const style = TextStyle(color: Color(0xFFD9B25E), fontSize: 34);
     await tester.pumpWidget(_wrap(const HeroPriceText(text: 'EGP 3,650', style: style)));
     await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(_wrap(const HeroPriceText(text: 'EGP 3,650', style: style)));
+    expect(tester.binding.hasScheduledFrame, isFalse, reason: 'ثبات النص لا يلمع');
 
     await tester.pumpWidget(_wrap(const HeroPriceText(text: 'EGP 3,657', style: style)));
+    expect(tester.binding.hasScheduledFrame, isTrue, reason: 'تغيّر القيمة يلمع');
     await tester.pump(const Duration(milliseconds: 300));
     expect(tester.takeException(), isNull, reason: 'منتصف اللمعان بلا أخطاء');
     await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('الرقم مع تقليل الحركة: تغيّر النص بلا لمعان', (tester) async {
+    const style = TextStyle(color: Color(0xFF896419), fontSize: 34);
+    await tester.pumpWidget(_wrap(const HeroPriceText(text: 'EGP 3,650', style: style), disableAnimations: true));
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(_wrap(const HeroPriceText(text: 'EGP 3,657', style: style), disableAnimations: true));
+    expect(tester.binding.hasScheduledFrame, isFalse);
     expect(tester.takeException(), isNull);
   });
 }

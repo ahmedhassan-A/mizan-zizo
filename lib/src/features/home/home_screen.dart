@@ -405,19 +405,26 @@ class _HeroSparklineState extends State<HeroSparkline> with SingleTickerProvider
   List<(DateTime, double)>? _prev;
   late final AnimationController _fade = AnimationController(vsync: this, duration: MizanMotion.chartDraw, value: 1);
 
-  static bool _sameSeries(List<(DateTime, double)> a, List<(DateTime, double)> b) =>
-      a.length == b.length &&
-      (a.isEmpty || (a.first.$1 == b.first.$1 && a.last.$1 == b.last.$1 && a.last.$2 == b.last.$2));
+  static bool _sameSeries(List<(DateTime, double)> a, List<(DateTime, double)> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i].$1 != b[i].$1 || a[i].$2 != b[i].$2) return false;
+    }
+    return true;
+  }
 
   @override
   void didUpdateWidget(HeroSparkline oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!_sameSeries(oldWidget.days, widget.days)) {
-      _prev = oldWidget.days;
       final reduce = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
       if (reduce) {
         _fade.value = 1;
+        _prev = null;
+      } else if (_fade.isAnimating) {
+        // تغيّر ثانٍ أثناء انتقال: لا قفزة — الهدف الجديد يُلتقط تلقائيًا والانتقال الجاري يكمل نحوه.
       } else {
+        _prev = oldWidget.days;
         _fade.forward(from: 0);
       }
     }
@@ -449,7 +456,8 @@ class _HeroSparklineState extends State<HeroSparkline> with SingleTickerProvider
             child: AnimatedBuilder(
               animation: _fade,
               builder: (context, _) {
-                final t = MizanMotion.ease.transform(_fade.value);
+                final reduce = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+                final t = reduce ? 1.0 : MizanMotion.ease.transform(_fade.value);
                 final prev = _prev;
                 if (t >= 1 || prev == null) {
                   return CustomPaint(painter: _SparkPainter(widget.days, p.gold, p.hairline, axisStyle, k));
@@ -457,7 +465,7 @@ class _HeroSparklineState extends State<HeroSparkline> with SingleTickerProvider
                 return Stack(
                   fit: StackFit.expand,
                   children: [
-                    Opacity(opacity: 1 - t, child: CustomPaint(painter: _SparkPainter(prev, p.gold, p.hairline, axisStyle, k))),
+                    Opacity(opacity: 1 - t, child: CustomPaint(painter: _SparkPainter(prev, p.gold, p.hairline, axisStyle, k, drawAxes: false))),
                     Opacity(opacity: t, child: CustomPaint(painter: _SparkPainter(widget.days, p.gold, p.hairline, axisStyle, k))),
                   ],
                 );
@@ -507,12 +515,17 @@ class _HeroPriceTextState extends State<HeroPriceText> with SingleTickerProvider
   Widget build(BuildContext context) {
     final base = widget.style;
     final gold = base?.color ?? context.palette.gold;
-    final peak = HSLColor.fromColor(gold).withLightness(
-        (HSLColor.fromColor(gold).lightness + 0.16).clamp(0.0, 1.0)).toColor();
+    // اللمعان يحافظ على التباين: أفتح في الداكن، أغمق في الفاتح.
+    final hsl = HSLColor.fromColor(gold);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final peak = dark
+        ? hsl.withLightness((hsl.lightness + 0.16).clamp(0.0, 1.0)).toColor()
+        : hsl.withLightness((hsl.lightness * 0.80).clamp(0.0, 1.0)).toColor();
     return AnimatedBuilder(
       animation: _flash,
       builder: (context, _) {
-        final t = Curves.easeOut.transform(_flash.value);
+        final reduce = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+        final t = reduce ? 1.0 : Curves.easeOut.transform(_flash.value);
         final color = t >= 1 ? gold : (Color.lerp(peak, gold, t) ?? gold);
         return Text(widget.text, textDirection: TextDirection.ltr, style: base?.copyWith(color: color));
       },
@@ -544,11 +557,13 @@ List<String> heroAxisLabels(List<double> v) {
 }
 
 class _SparkPainter extends CustomPainter {
-  _SparkPainter(this.days, this.line, this.base, this.labelStyle, this.k);
+  _SparkPainter(this.days, this.line, this.base, this.labelStyle, this.k, {this.drawAxes = true});
   final List<(DateTime, double)> days;
   final Color line, base;
   final TextStyle labelStyle;
   final double k;
+  // أثناء الانتقال يُرسَم القديم بلا محاور حتى لا تتضاعف التسميات فوق بعضها (شبح أرقام).
+  final bool drawAxes;
 
   static int _dayNum(DateTime d) => DateTime.utc(d.year, d.month, d.day).millisecondsSinceEpoch ~/ 86400000;
 
@@ -614,10 +629,12 @@ class _SparkPainter extends CustomPainter {
     final gutter = (widest + 8 * k).clamp(0.0, size.width * 0.6).toDouble();
     final plotH = size.height - top - bottom;
     // خطوط شبكة خافتة (ثلاثة) كالمرجع؛ القيمتان الحدّيتان الفعليتان فقط تُكتبان.
-    final grid = Paint()..color = base.withValues(alpha: 0.28)..strokeWidth = 0.6;
-    for (var g = 0; g < 3; g++) {
-      final y = top + plotH * g / 2;
-      canvas.drawLine(Offset(gutter, y), Offset(size.width, y), grid);
+    if (drawAxes) {
+      final grid = Paint()..color = base.withValues(alpha: 0.28)..strokeWidth = 0.6;
+      for (var g = 0; g < 3; g++) {
+        final y = top + plotH * g / 2;
+        canvas.drawLine(Offset(gutter, y), Offset(size.width, y), grid);
+      }
     }
     final d0 = _dayNum(days.first.$1);
     final span = (_dayNum(days.last.$1) - d0).clamp(1, 1 << 30);
@@ -677,20 +694,23 @@ class _SparkPainter extends CustomPainter {
       }
       i = j + 1;
     }
-    _label(canvas, unit, Offset(0, 6 * k));
-    if (flat) {
-      _label(canvas, heroAxisLabels(vals).first, Offset(0, top + plotH / 2));
-    } else {
-      _label(canvas, heroAxisLabels(vals).first, Offset(0, top));
-      _label(canvas, heroAxisLabels(vals).last, Offset(0, top + plotH));
+    if (drawAxes) {
+      _label(canvas, unit, Offset(0, 6 * k));
+      if (flat) {
+        _label(canvas, heroAxisLabels(vals).first, Offset(0, top + plotH / 2));
+      } else {
+        _label(canvas, heroAxisLabels(vals).first, Offset(0, top));
+        _label(canvas, heroAxisLabels(vals).last, Offset(0, top + plotH));
+      }
+      final y0 = days.first.$1, y1 = days.last.$1;
+      final withYear = y0.year != y1.year;
+      String fmt(DateTime d) => withYear ? '${d.year}/${d.month}/${d.day}' : '${d.month}/${d.day}';
+      _label(canvas, fmt(y0), Offset(gutter, size.height - 7 * k));
+      _label(canvas, fmt(y1), Offset(size.width, size.height - 7 * k), right: true);
     }
-    final y0 = days.first.$1, y1 = days.last.$1;
-    final withYear = y0.year != y1.year;
-    String fmt(DateTime d) => withYear ? '${d.year}/${d.month}/${d.day}' : '${d.month}/${d.day}';
-    _label(canvas, fmt(y0), Offset(gutter, size.height - 7 * k));
-    _label(canvas, fmt(y1), Offset(size.width, size.height - 7 * k), right: true);
   }
 
   @override
-  bool shouldRepaint(_SparkPainter o) => o.days != days || o.line != line || o.base != base || o.labelStyle != labelStyle || o.k != k;
+  bool shouldRepaint(_SparkPainter o) =>
+      o.days != days || o.line != line || o.base != base || o.labelStyle != labelStyle || o.k != k || o.drawAxes != drawAxes;
 }
