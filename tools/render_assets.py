@@ -44,12 +44,15 @@ SCENES={
  'lock':(lock,'gold'),
  'bell':(bell,'gold'),
 }
-MAT={'gold':np.array([1,.72,.28]),'rose':np.array([.95,.58,.42]),'silver':np.array([.82,.85,.9]),'green':np.array([.45,.8,.55])}
+MAT={'gold':np.array([1,.66,.2]),'rose':np.array([.95,.58,.42]),'silver':np.array([.82,.85,.9]),'green':np.array([.45,.8,.55])}
 KEY=np.array([-.5,.8,.6]);KEY/=np.linalg.norm(KEY)
 def env(d):
     t=np.clip(d[...,1:2]*.5+.5,0,1);c=np.array([.02,.012,.006])*(1-t)+np.array([1,.93,.78])*t**1.5*.9
     for dv,s,i in [(KEY,.18,3.5),(np.array([.8,.3,.5])/.99,.12,2.)]:
         c=c+i*np.clip((np.sum(d*dv,-1,keepdims=True)-(1-s))/s,0,1)**2*np.array([1,.95,.85])
+    sb=np.clip((d[...,1:2]-.55)/.2,0,1)*np.clip(1-np.abs(d[...,0:1]+.1)/.65,0,1)*np.clip(1-np.abs(d[...,2:3]-.3)/.7,0,1)
+    c=c+1.1*sb*np.array([1,.96,.88])
+    rim=np.clip(1-np.abs(d[...,0:1]-.92)/.08,0,1)*np.clip(d[...,1:2]+.2,0,1);c=c+1.6*rim*np.array([1,.9,.7])
     return c
 def render(f,mat,tilt):
     cam=np.array([0.9,tilt,4.2]);tgt=np.array([0,-.1,0])
@@ -63,7 +66,10 @@ def render(f,mat,tilt):
     g=[f(p+np.eye(3)[i]*e)-f(p-np.eye(3)[i]*e) for i in range(3)];nr=np.stack(g,-1);nr/=np.linalg.norm(nr,axis=-1,keepdims=True)+1e-9
     rf=D-2*np.sum(D*nr,-1,keepdims=True)*nr;fr=(1-np.clip(-np.sum(D*nr,-1,keepdims=True),0,1))**4
     df=np.clip(np.sum(nr*KEY,-1,keepdims=True),0,1);ao=np.clip(f(p+nr*.2)/.2,.35,1)[:,None]
-    m=MAT[mat];col=m*(.05+.45*df)*ao+env(rf)**1.35*m*(1+.4*fr)*ao;col=col/(1+col*.35);col=col**.5*np.array([1,.93,.8]) if mat!='silver' else col**.5
+    m=MAT[mat];hv=KEY-D;hv/=np.linalg.norm(hv,axis=-1,keepdims=True);T=np.cross(nr,[0,1,0]);T/=np.linalg.norm(T,axis=-1,keepdims=True)+1e-9;B=np.cross(nr,T)
+    nh=np.clip(np.sum(hv*nr,-1),.05,1);an=np.exp(-((np.sum(hv*T,-1)/.55)**2+(np.sum(hv*B,-1)/.14)**2)/nh**2)[:,None]
+    grad=(.82+.3*np.clip((p[:,1:2]+.5)/1.0,0,1))
+    col0=m*grad*(.05+.45*df)*ao+an*(np.array([1,.86,.55]) if mat!='silver' else 1.)*.38*ao;m=m*grad;col=col0+m*(.05+.45*df)*ao+env(rf)**1.35*m*(1+.4*fr)*ao;col=col/(1+col*.35);col=col**.5*np.array([1,.93,.8]) if mat!='silver' else col**.5
     a=np.where(hit,1.,0.)[:,None]
     img=np.concatenate([np.where(hit[:,None],col,0),a],-1).reshape(S,SS,S,SS,4).mean((1,3))
     rgb=np.clip(img[...,:3]/np.maximum(img[...,3:],1e-3),0,1)
