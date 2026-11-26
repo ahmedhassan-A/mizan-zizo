@@ -454,3 +454,26 @@ class MizanCard extends StatelessWidget {
         ),
       );
 }
+
+
+/// أخدود نحيت أسفل الصف: خط داكن فوقه خيط لمعان رفيع. يرسم فوق الصف بلا أي حجم إضافي
+/// (لا يغيّر التخطيط) ولا يلمس النص؛ الصف الأخير في القائمة لا يحتاجه لكنه غير مؤذٍ.
+class MizanRowGroove extends StatelessWidget {
+  const MizanRowGroove({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(foregroundPainter: _GroovePainter(), child: child);
+}
+
+class _GroovePainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final y = size.height - 1;
+    canvas.drawLine(Offset(16, y - 0.5), Offset(size.width - 16, y - 0.5), Paint()..color = const Color(0x40000000)..strokeWidth = 1);
+    canvas.drawLine(Offset(16, y + 0.5), Offset(size.width - 16, y + 0.5), Paint()..color = const Color(0x10FFFFFF)..strokeWidth = 1);
+  }
+
+  @override
+  bool shouldRepaint(_GroovePainter old) => false;
+}

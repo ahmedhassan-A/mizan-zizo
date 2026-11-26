@@ -176,7 +176,7 @@ class _AssetRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final value = quote == null ? null : (quote!.rawEgpPerGram ?? quote!.rawEgp);
-    return InkWell(
+    return MizanRowGroove(child: InkWell(
       onTap: () => context.push('/prices/${asset.code}'),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -227,7 +227,7 @@ class _AssetRow extends StatelessWidget {
           ]);
         }),
       ),
-    );
+    ));
   }
 }
 

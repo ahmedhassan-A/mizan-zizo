@@ -184,7 +184,7 @@ class _HomeAssetRow extends StatelessWidget {
     final p = context.palette;
     final value = quote.rawEgpPerGram ?? quote.rawEgp;
     // صف مرن بدل ListTile: الاسم يأخذ المتاح ويلتف بكلماته، والسعر يصغر عند الضيق فقط (لا يُقطع حرفًا حرفًا عند خط كبير).
-    return InkWell(
+    return MizanRowGroove(child: InkWell(
         onTap: () => context.push('/prices/${quote.asset.code}'),
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 64),
@@ -248,7 +248,7 @@ class _HomeAssetRow extends StatelessWidget {
             }),
           ),
         ),
-    );
+    ));
   }
 }
 
@@ -722,8 +722,26 @@ class _SparkPainter extends CustomPainter {
             Paint()
               ..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [line.withValues(alpha: 0.28), line.withValues(alpha: 0)])
                   .createShader(Rect.fromLTWH(0, top, size.width, plotH)));
+        // عمق الشريط: ظل سقوط تحت الخط وحافة لمعان رفيعة فوقه (ملمس أنبوب ذهبي مبثوق).
+        canvas.drawPath(
+            curve.shift(Offset(0, 3.5 * k)),
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 3
+              ..strokeCap = StrokeCap.round
+              ..strokeJoin = StrokeJoin.round
+              ..color = const Color(0x66000000)
+              ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3));
         canvas.drawPath(curve, glow);
         canvas.drawPath(curve, stroke);
+        canvas.drawPath(
+            curve.shift(const Offset(0, -0.7)),
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 0.9
+              ..strokeCap = StrokeCap.round
+              ..strokeJoin = StrokeJoin.round
+              ..color = const Color(0x59FFF3C4));
         canvas.drawCircle(pts.last, 3, dot);
       }
       i = j + 1;
