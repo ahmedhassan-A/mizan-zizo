@@ -809,6 +809,29 @@ class _DonutPainter extends CustomPainter {
     final rect = Rect.fromCircle(center: center, radius: radius);
     var start = -3.14159 / 2;
     const gap = 0.02;
+    // جدار مبثوق: نسخة أغمق مزاحة للأسفل خلف الحلقة تعطي سُمكًا حقيقيًا.
+    {
+      var st = -3.14159 / 2;
+      for (var i = 0; i < shares.length; i++) {
+        final sw = shares[i].toDouble() * 6.28318;
+        if (sw <= 0) continue;
+        final c = colors[i % colors.length];
+        final hsl = HSLColor.fromColor(c);
+        for (var dy = 7.0; dy >= 1; dy -= 1) {
+          canvas.drawArc(
+            rect.shift(Offset(0, dy)),
+            st + gap,
+            (sw - gap).clamp(0.0, 6.28318),
+            false,
+            Paint()
+              ..color = hsl.withLightness((hsl.lightness * 0.45).clamp(0.0, 1.0)).toColor()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = radius * 0.34,
+          );
+        }
+        st += sw;
+      }
+    }
     for (var i = 0; i < shares.length; i++) {
       final sweep = shares[i].toDouble() * 6.28318;
       if (sweep <= 0) continue;
@@ -816,9 +839,36 @@ class _DonutPainter extends CustomPainter {
         ..color = colors[i % colors.length]
         ..style = PaintingStyle.stroke
         ..strokeWidth = radius * 0.34;
-      canvas.drawArc(rect, start + gap, (sweep - gap).clamp(0.0, 6.28318), false, paint);
+      final arc = (sweep - gap).clamp(0.0, 6.28318);
+      // ظل ساقط تحت القطعة لعمق الحلقة.
+      canvas.drawArc(
+        rect.shift(const Offset(0, 3)),
+        start + gap,
+        arc,
+        false,
+        Paint()
+          ..color = const Color(0xFF000000).withValues(alpha: 0.45)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = radius * 0.34
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
+      );
+      canvas.drawArc(rect, start + gap, arc, false, paint);
       start += sweep;
     }
+    // تظليل أنبوبي: حواف أغمق ووسط أفتح فوق الحلقة كلها فيبدو مجسمًا.
+    final outer = radius * 1.17;
+    final inner = radius * 0.83;
+    canvas.drawCircle(
+      center,
+      radius,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = radius * 0.34
+        ..shader = RadialGradient(
+          colors: const [Color(0x40000000), Color(0x2EFFFFFF), Color(0x55000000)],
+          stops: [inner / outer, radius / outer, 1.0],
+        ).createShader(Rect.fromCircle(center: center, radius: outer)),
+    );
   }
 
   @override
