@@ -13,6 +13,7 @@ import '../../data/sync_providers.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
 import '../widgets/mizan_widgets.dart';
+import 'ingot_illustration.dart';
 
 /// ملخص محفظتك على الرئيسية: أرقامه من قطع المستخدم المسجّلة فقط، بنفس حساب شاشة المحفظة
 /// (الوزن × سعر «بيع الكسر» الصالح). لا يظهر بلا قطع، ولا يُعرض أي رقم لقطعة بلا سعر صالح.
@@ -131,6 +132,12 @@ class HomePortfolioCard extends ConsumerWidget {
                       ],
                     ),
                   ),
+                  // الزخرفة تُسقَط عند تكبير الخط حتى لا تزاحم النص (a11y).
+                  if (MediaQuery.textScalerOf(context).scale(1.0) <= 1.3)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: MizanSpacing.x2),
+                      child: MizanIngotMark(),
+                    ),
                   Icon(UiLang.chevron, color: p.faint),
                 ],
               ),
