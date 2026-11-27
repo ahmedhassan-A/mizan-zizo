@@ -9,6 +9,7 @@ import '../core/clock.dart';
 
 import '../pricing/derive.dart';
 import '../pricing/models.dart';
+import '../pricing/pricing_remote_config.dart';
 import '../pricing/provider.dart';
 import 'auth_state.dart';
 import 'local_price_history.dart';
@@ -21,9 +22,40 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// «عالمي مشتق» بصدق). ممنوع عرض «سوق عالمي» كاذب أو «محلي» غير مرخص (R4).
 final spotProviderProvider = Provider<SpotProvider>((ref) => MockProvider());
 
-final pricingConfigProvider = Provider<PricingConfig>(
-  (ref) => PricingConfig.defaults,
-);
+/// مصدر الإعدادات عن بُعد: null (الافتراضي) = القيم الافتراضية المدمجة فقط.
+final pricingConfigSourceProvider = Provider<PricingConfigSource?>((ref) => null);
+
+const _pricingConfigPrefsKey = 'pricing_config_v1';
+
+/// إعداد التسعير الفعلي: المحفوظ محليًّا فورًا، ثم الصف البعيد (للقراءة فقط) إن وصل.
+/// أي فشل يبقي المحفوظ أو الافتراضي؛ لا يمنع عرض الأسعار ولا يكتب شيئًا في الخادم.
+class PricingConfigNotifier extends Notifier<PricingConfig> {
+  @override
+  PricingConfig build() {
+    final src = ref.watch(pricingConfigSourceProvider);
+    if (src != null) Future<void>.microtask(() => _load(src));
+    return PricingConfig.dealerEstimate;
+  }
+
+  Future<void> _load(PricingConfigSource src) async {
+    SharedPreferences? prefs;
+    try {
+      prefs = await SharedPreferences.getInstance();
+      final cached = PricingConfigParser.fromJsonString(prefs.getString(_pricingConfigPrefsKey));
+      if (cached != null && ref.mounted) state = cached;
+    } catch (_) {}
+    try {
+      final row = await src.fetch();
+      if (row == null || !ref.mounted) return;
+      state = PricingConfigParser.fromJson(row);
+      await prefs?.setString(_pricingConfigPrefsKey, jsonEncode(row));
+    } catch (_) {
+      // الشبكة أو الجدول غير متاحين: نكمل بالمحفوظ أو الافتراضي.
+    }
+  }
+}
+
+final pricingConfigProvider = NotifierProvider<PricingConfigNotifier, PricingConfig>(PricingConfigNotifier.new);
 
 /// لوحة الأسعار الحية (أو التجريبية الموسومة).
 final priceBoardProvider = FutureProvider<PriceBoard>((ref) async {

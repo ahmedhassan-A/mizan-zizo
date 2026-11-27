@@ -23,8 +23,15 @@ class InterstitialPolicy {
     this.minGap = const Duration(minutes: 10),
     this.maxPerSession = 3,
     this.firstAdDelay = const Duration(minutes: 3),
+    this.minActions = 0,
     required this.sessionStart,
   });
+
+  /// أقل عدد «أفعال ذات معنى» منذ آخر إعلان (أو بداية الجلسة) قبل السماح بالإعلان.
+  final int minActions;
+  int _actions = 0;
+
+  void recordAction() => _actions++;
 
   final Duration minGap;
   final int maxPerSession;
@@ -36,6 +43,7 @@ class InterstitialPolicy {
   bool canShow(DateTime now, AdContext context) {
     if (context != AdContext.naturalBreak) return false;
     if (_shown >= maxPerSession) return false;
+    if (_actions < minActions) return false;
     if (now.difference(sessionStart) < firstAdDelay) return false;
     final last = _lastShown;
     if (last != null && now.difference(last) < minGap) return false;
@@ -46,5 +54,6 @@ class InterstitialPolicy {
   void recordShown(DateTime now) {
     _lastShown = now;
     _shown++;
+    _actions = 0;
   }
 }

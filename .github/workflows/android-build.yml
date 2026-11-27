@@ -118,7 +118,7 @@ jobs:
       - name: Build profile APK (sample AdMob ID, debug key)
         env:
           PROFILE_SAMPLE: "true"
-        run: flutter build apk --profile
+        run: flutter build apk --profile --dart-define=ADMOB_REWARDED_UNIT_ID=ca-app-pub-3940256099942544/5224354917 --dart-define=ADMOB_INTERSTITIAL_UNIT_ID=ca-app-pub-3940256099942544/1033173712
 
       # Fail loudly if the APK is missing or somewhere else: a green run with
       # no artifact is a failed run.

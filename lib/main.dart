@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'src/data/supabase_pricing_config_source.dart';
+import 'src/data/interstitial_ad.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'src/features/admin/admin_status_screen.dart';
@@ -65,7 +67,7 @@ Future<void> main() async {
     overrides: [
       freshnessTickerEnabledProvider.overrideWithValue(true),
       // SDK الإعلانات: كسول (لا تهيئة عند الإقلاع) ويبقى «غير متاح» في release بلا معرّف وحدة حقيقي.
-      adConsentPlatformProvider.overrideWithValue(admobRewardedUnitConfigured ? UmpAdConsentPlatform() : null),
+      adConsentPlatformProvider.overrideWithValue((admobRewardedUnitConfigured || admobInterstitialUnitConfigured) ? UmpAdConsentPlatform() : null),
       rewardedAdGatewayProvider.overrideWith((ref) => ConsentGatedRewardedGateway(
             inner: AdMobRewardedGateway(),
             gate: FnAdConsentGate(
@@ -74,6 +76,14 @@ Future<void> main() async {
             ),
             configured: () => admobRewardedUnitConfigured,
           )),
+      if (supabaseConfigured) pricingConfigSourceProvider.overrideWithValue(SupabasePricingConfigSource(Supabase.instance.client)),
+      if (admobInterstitialUnitConfigured) ...[
+        interstitialGatewayProvider.overrideWithValue(AdMobInterstitialGateway()),
+        interstitialConsentGateProvider.overrideWith((ref) => FnAdConsentGate(
+              () => ref.read(adConsentProvider.notifier).canRequestAds(),
+              () => ref.read(adConsentProvider.notifier).canRequestNow(),
+            )),
+      ],
       priceHistoryRecorderProvider.overrideWithValue(history),
       priceHistoryProvider.overrideWithValue(history),
       authGatewayProvider.overrideWithValue(gateway),

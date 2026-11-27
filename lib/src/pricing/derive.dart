@@ -11,7 +11,15 @@ class PricingConfig {
     Decimal? buyPremiumPct,
     Decimal? scrapDiscountPct,
     Decimal? reservePremiumPct,
-  })  : buyPremiumPct = buyPremiumPct ?? Decimal.zero,
+    Decimal? fxPremiumPct,
+    Decimal? goldSpreadEgpPerGram,
+    Decimal? poundFactor,
+    Decimal? poundSpreadEgp,
+  })  : fxPremiumPct = fxPremiumPct ?? Decimal.zero,
+        goldSpreadEgpPerGram = goldSpreadEgpPerGram ?? Decimal.zero,
+        poundFactor = poundFactor ?? Decimal.one,
+        poundSpreadEgp = poundSpreadEgp ?? Decimal.zero,
+        buyPremiumPct = buyPremiumPct ?? Decimal.zero,
         scrapDiscountPct = scrapDiscountPct ?? Decimal.zero,
         reservePremiumPct = reservePremiumPct ?? Decimal.zero;
 
@@ -19,7 +27,32 @@ class PricingConfig {
   final Decimal scrapDiscountPct;
   final Decimal reservePremiumPct;
 
+  /// فرق سعر الدولار بالجنيه في السوق المحلي عن سعر البنك (Frankfurter)، بالنسبة المئوية.
+  /// يُطبَّق على سعر الشراء فقط، فتبقى القيمة الخام وسجل التغير اليومي على أساس واحد.
+  /// الافتراضي 3.2 من مقارنة 27 نوفمبر 2026 بتاجر محلي؛ تقدير وليس سعر تاجر حي.
+  final Decimal fxPremiumPct;
+
+  /// فرق ثابت بالجنيه للجرام بين الشراء والبيع في الذهب (البيع = الشراء − الفرق).
+  final Decimal goldSpreadEgpPerGram;
+
+  /// الجنيه الذهب = 8 جرام عيار 21 (شراء) × المعامل (أقل قليلًا من 8 × عيار 21).
+  final Decimal poundFactor;
+
+  /// فرق ثابت بالجنيه بين شراء وبيع الجنيه الذهب.
+  final Decimal poundSpreadEgp;
+
+  /// محايد: بلا علاوة ولا فرق (سلوك الخادم والاختبارات المرجعية، تطابق الخادم).
   static final defaults = PricingConfig();
+
+  /// القيم المدمجة في التطبيق لتقريب سعر تاجر محلي (تقدير، وليس سعر تاجر حي):
+  /// علاوة دولار 3.2% وفرق ذهب ثابت 20 جنيه للجرام وجنيه ذهب 0.9975 بفرق 45.36.
+  /// مصدرها مقارنة 27 نوفمبر 2026 بموقع تاجر؛ تتغير عن بُعد من app_config دون تحديث التطبيق.
+  static final dealerEstimate = PricingConfig(
+    fxPremiumPct: Decimal.parse('3.2'),
+    goldSpreadEgpPerGram: Decimal.fromInt(20),
+    poundFactor: Decimal.parse('0.9975'),
+    poundSpreadEgp: Decimal.parse('45.36'),
+  );
 }
 
 /// محرك الاشتقاق — الفصول 9.3 و9.4 و9.1أ. دوال نقية قابلة للاختبار.
@@ -34,6 +67,18 @@ class PriceDeriver {
   Decimal _buy(Decimal raw) => raw * (one + (config.buyPremiumPct / hundred).toDecimal(scaleOnInfinitePrecision: 28));
 
   Decimal _sell(Decimal raw) => raw * (one - (config.scrapDiscountPct / hundred).toDecimal(scaleOnInfinitePrecision: 28));
+
+  Decimal get _fx => one + (config.fxPremiumPct / hundred).toDecimal(scaleOnInfinitePrecision: 28);
+
+  /// شراء الذهب بالجرام: الخام × علاوة الدولار المحلي × علاوة الشراء (إن وُجدت).
+  Decimal _goldBuy(Decimal raw) => _buy(raw) * _fx;
+
+  /// بيع الذهب = (الخام بعد خصم الكسر) × علاوة الدولار − فرق ثابت (لا يقل عن صفر).
+  /// بلا خصم كسر ولا علاوة شراء يساوي الشراء − الفرق تمامًا؛ وبلا علاوة ولا فرق يطابق السلوك القديم.
+  Decimal _goldSell(Decimal raw, Decimal factor, Decimal spread) {
+    final v = _sell(raw) * _fx * factor - spread;
+    return v < zero ? zero : v;
+  }
 
   /// جرام عيار K الخام بالجنيه: XAU_USD ÷ الأوقية × USD_EGP × (K÷24) ثم علاوة السلامة.
   Decimal goldGramRaw(Decimal xauUsd, Decimal usdEgp, int karat) {
@@ -72,8 +117,8 @@ class PriceDeriver {
           q = AssetQuote(
             asset: asset,
             rawEgpPerGram: raw,
-            buyEgp: _buy(raw),
-            sellEgp: _sell(raw),
+            buyEgp: _goldBuy(raw),
+            sellEgp: _goldSell(raw, one, config.goldSpreadEgpPerGram),
             changePct: changePctOf(asset.code, raw),
             isEstimated: true,
             stale: staleLevelOf(spot.capturedAt, ts),
@@ -102,8 +147,10 @@ class PriceDeriver {
           q = AssetQuote(
             asset: asset,
             rawEgp: piece,
-            buyEgp: _buy(piece),
-            sellEgp: _sell(piece),
+            buyEgp: asset.code == 'GOLD_POUND' ? _buy(piece) * _fx * config.poundFactor : _buy(piece),
+            sellEgp: asset.code == 'GOLD_POUND'
+                ? _goldSell(piece, config.poundFactor, config.poundSpreadEgp)
+                : _sell(piece),
             changePct: changePctOf(asset.code, piece),
             equivalentGramPrice: gramRaw,
             globalUsd: asset.code == 'GOLD_OUNCE' ? spot.xauUsd : null,
