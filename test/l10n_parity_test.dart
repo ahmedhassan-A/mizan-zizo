@@ -58,7 +58,7 @@ void main() {
     // count, so swapping an exempted line's content also fails. Update the hash in the same reviewed
     // change that adds, removes or edits an exemption.
     const manifest = <String, String>{
-      'lib/src/app.dart': '0c480ddb050ca7ad',
+      'lib/src/app.dart': '52499f9a0dba662d',
       'lib/src/core/assets/catalog.dart': '6bbecdba2a2b26ae',
       'lib/src/core/format/numfmt.dart': '22552f2ff323ee3e',
       'lib/src/core/money/money.dart': '7ef69c0d5770e139',

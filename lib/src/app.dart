@@ -113,10 +113,7 @@ class _MizanAppState extends ConsumerState<MizanApp>
         ..showSnackBar(
           SnackBar(
             content: Text(
-              tr(
-                'رابط الاسترجاع ده مش شغال (يمكن انتهت صلاحيته أو اتفتح قبل كده). اطلب رابط جديد.',
-                'This recovery link is not working (it may have expired or been opened before). Request a new link.',
-              ),
+              tr('رابط الاسترجاع ده مش شغال (يمكن انتهت صلاحيته أو اتفتح قبل كده). اطلب رابط جديد.', 'This recovery link is not working (it may have expired or been opened before). Request a new link.'),
             ),
             action: SnackBarAction(
               label: tr('طلب رابط جديد', 'Request new link'),

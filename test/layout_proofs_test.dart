@@ -158,6 +158,8 @@ void main() {
         matchesGoldenFile('goldens/proof_login_2x_register.png'));
 
     // Back to login mode, then a real tap on recovery navigates to ForgotPasswordScreen.
+    await tester.ensureVisible(find.widgetWithText(TextButton, 'سجل الدخول'));
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.widgetWithText(TextButton, 'سجل الدخول'));
     for (var i = 0; i < 12; i++) {
       await tester.pump(const Duration(milliseconds: 120));
@@ -287,6 +289,8 @@ void main() {
     await expectLater(find.byType(Scaffold).first,
         matchesGoldenFile('goldens/proof_login_en_2x_register.png'));
 
+    await tester.ensureVisible(find.widgetWithText(TextButton, 'Sign in'));
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.widgetWithText(TextButton, 'Sign in'));
     for (var i = 0; i < 12; i++) {
       await tester.pump(const Duration(milliseconds: 120));

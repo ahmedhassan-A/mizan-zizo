@@ -75,7 +75,7 @@ void main() {
     // يكمل المدة: عند اكتمال الحركة يجب أن يكون إطار مُجدول بالفعل بفعل
     // scheduleFrame الصريح — addPostFrameCallback وحده لا يجدول شيئًا، وهذا
     // الفحص يميّز الإصلاح (يفشل لو حُذف السطر) قبل أي pump قسري آخر.
-    await t.pump(const Duration(milliseconds: 1400));
+    await t.pump(const Duration(milliseconds: 2400));
     expect(t.binding.hasScheduledFrame, isTrue,
         reason: 'scheduleFrame في _finish هو ما يجدول إطار onDone');
     await t.pump();

@@ -344,7 +344,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
                 children: [
                   Flexible(
                     child: Text(_register ? tr('إنشاء حساب', 'Create account') : tr('تسجيل الدخول', 'Sign in'),
-                        overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: MizanType.s16)),
+                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: MizanType.s16)),
                   ),
                   const SizedBox(width: 8),
                   Icon(UiLang.english ? Icons.arrow_forward : Icons.arrow_back, size: 18),
@@ -377,7 +377,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
               children: [
                 const _GoogleG(),
                 const SizedBox(width: 10),
-                Flexible(child: Text(tr('الدخول بجوجل', 'Continue with Google'), overflow: TextOverflow.ellipsis)),
+                Flexible(child: Text(tr('الدخول بجوجل', 'Continue with Google'), textAlign: TextAlign.center)),
               ],
             ),
           ),
