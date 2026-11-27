@@ -4,12 +4,19 @@ name: android-build
 # real device. Uses only the GitHub Free included compute allowance.
 on:
   workflow_dispatch:
+    inputs:
+      compare_run_id:
+        description: "Run id to compare debug vs profile APK contents (leave empty to build)"
+        required: false
+        default: ""
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   build-apk:
+    if: ${{ inputs.compare_run_id == '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -71,6 +78,7 @@ jobs:
   # Profile APK for judging smoothness: Google sample AdMob test ID, debug key,
   # never published. Same commit as the debug job above.
   build-profile-apk:
+    if: ${{ inputs.compare_run_id == '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -130,3 +138,20 @@ jobs:
       # SHA256 in the log so the file can be checked after download.
       - name: Hash APK
         run: sha256sum build/app/outputs/flutter-apk/app-profile.apk
+
+  compare-apks:
+    if: ${{ inputs.compare_run_id != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Download both artifacts of the given run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.compare_run_id }}
+        run: |
+          gh run download "$RUN_ID" -R "$GITHUB_REPOSITORY" -n app-debug-apk -D /tmp/d
+          gh run download "$RUN_ID" -R "$GITHUB_REPOSITORY" -n app-profile-apk -D /tmp/p
+          ls -l /tmp/d /tmp/p
+      - name: Compare APK contents
+        run: python3 tool/apk_compare.py /tmp/d/app-debug.apk /tmp/p/app-profile.apk
