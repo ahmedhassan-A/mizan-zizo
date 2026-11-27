@@ -1,10 +1,12 @@
 import 'dart:math' as math;
 
 import '../../core/ui_lang.dart';
+
 import 'package:flutter/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../theme/app_theme.dart';
+import '../auth/login_screen.dart' show GoldRibbonPainter;
 
 /// افتتاحية الإطلاق: ميزان ذهبي يدخل مائلًا ويستوي، ثم يظهر الاسم.
 /// خفيفة بالكامل (رسم متجهي بلا أصول)، لا تؤخر جاهزية التطبيق — تُرسم فوقه
@@ -22,8 +24,9 @@ class LaunchIntro extends StatefulWidget {
   State<LaunchIntro> createState() => _LaunchIntroState();
 }
 
-class _LaunchIntroState extends State<LaunchIntro> with SingleTickerProviderStateMixin {
-  static const Duration _duration = Duration(milliseconds: 1600);
+class _LaunchIntroState extends State<LaunchIntro>
+    with SingleTickerProviderStateMixin {
+  static const Duration _duration = Duration(milliseconds: 2600);
 
   late final AnimationController _controller;
   bool _finished = false;
@@ -44,7 +47,8 @@ class _LaunchIntroState extends State<LaunchIntro> with SingleTickerProviderStat
       _finish();
       return;
     }
-    if (_controller.status == AnimationStatus.dismissed && LaunchIntro.startDelay == Duration.zero) {
+    if (_controller.status == AnimationStatus.dismissed &&
+        LaunchIntro.startDelay == Duration.zero) {
       _controller.forward().whenComplete(_finish);
     } else if (_controller.status == AnimationStatus.dismissed && !_scheduled) {
       _scheduled = true;
@@ -54,8 +58,10 @@ class _LaunchIntroState extends State<LaunchIntro> with SingleTickerProviderStat
           .then((_) => WidgetsBinding.instance.endOfFrame)
           .then((_) => Future<void>.delayed(LaunchIntro.startDelay))
           .then((_) {
-        if (mounted && !_finished) _controller.forward().whenComplete(_finish);
-      });
+            if (mounted && !_finished) {
+              _controller.forward().whenComplete(_finish);
+            }
+          });
     }
   }
 
@@ -90,37 +96,75 @@ class _LaunchIntroState extends State<LaunchIntro> with SingleTickerProviderStat
           animation: _controller,
           builder: (context, _) {
             final t = _controller.value;
-            final exit = 1.0 - const Interval(0.85, 1.0).transform(t);
+            final exit = 1.0 - const Interval(0.9, 1.0).transform(t);
+            final bt = (t / 0.62).clamp(
+              0.0,
+              1.0,
+            ); // الميزان يستوي في أول 62% ثم يبقى للّمعة والاسم
             return Opacity(
               opacity: exit,
               child: ColoredBox(
                 color: p.bg,
-                child: Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      SizedBox(
-                        width: 220,
-                        height: 200,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    // خلفية الشرائط الذهبية تظهر تدريجيًا ببطء، ثم تتحرك.
+                    ExcludeSemantics(
+                      child: Opacity(
+                        opacity:
+                            Curves.easeOut.transform(
+                              const Interval(0.0, 0.5).transform(t),
+                            ) *
+                            0.9,
                         child: CustomPaint(
-                          painter: _BalancePainter(t: t, gold: p.gold, goldBright: p.goldBright, goldDeep: p.goldDeep, bg: p.bg),
+                          painter: GoldRibbonPainter(0.1 + t * 0.35),
                         ),
                       ),
-                      const SizedBox(height: 12),
-                      Opacity(
-                        opacity: const Interval(0.45, 0.72, curve: Curves.easeOut).transform(t),
-                        child: Text(
-                          'ميزان',  // l10n-ok: app brand name
-                          style: TextStyle(
-                            color: p.gold,
-                            fontSize: 40,
-                            fontWeight: FontWeight.w600,
-                            height: 1.2,
+                    ),
+                    // تعتيم الأطراف (فينيت) يركّز النظر على الميزان.
+                    ExcludeSemantics(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: RadialGradient(
+                            radius: 0.95,
+                            colors: [
+                              const Color(0x00000000),
+                              p.bg.withValues(alpha: 0.82),
+                            ],
+                            stops: const [0.45, 1.0],
                           ),
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                    // غبار ذهبي يلمع حول الميزان.
+                    ExcludeSemantics(
+                      child: CustomPaint(
+                        painter: _GlintPainter(t: t, color: p.goldBright),
+                      ),
+                    ),
+                    Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          SizedBox(
+                            width: 220,
+                            height: 200,
+                            child: CustomPaint(
+                              painter: _BalancePainter(
+                                t: bt,
+                                gold: p.gold,
+                                goldBright: p.goldBright,
+                                goldDeep: p.goldDeep,
+                                bg: p.bg,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          _Wordmark(t: t, gold: p.gold, bright: p.goldBright),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ),
             );
@@ -136,7 +180,13 @@ class _LaunchIntroState extends State<LaunchIntro> with SingleTickerProviderStat
 /// وتوهّج خلف المفصل. الدخول يدور قليلًا حول المحور الرأسي بمنظور خفيف.
 /// كل الألوان من الرموز المعتمدة فقط، وبلا مكتبات ثلاثية الأبعاد.
 class _BalancePainter extends CustomPainter {
-  _BalancePainter({required this.t, required this.gold, required this.goldBright, required this.goldDeep, required this.bg});
+  _BalancePainter({
+    required this.t,
+    required this.gold,
+    required this.goldBright,
+    required this.goldDeep,
+    required this.bg,
+  });
 
   final double t;
   final Color gold;
@@ -144,7 +194,10 @@ class _BalancePainter extends CustomPainter {
   final Color goldDeep;
   final Color bg;
 
-  static const Offset _depth = Offset(4.5, 5.5); // إزاحة الوجه الجانبي نحو أسفل اليسار
+  static const Offset _depth = Offset(
+    4.5,
+    5.5,
+  ); // إزاحة الوجه الجانبي نحو أسفل اليسار
 
   Paint _face(Rect bounds, double opacity) => Paint()
     ..shader = LinearGradient(
@@ -162,7 +215,9 @@ class _BalancePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final entrance = Curves.easeOutCubic.transform(const Interval(0.0, 0.3).transform(t));
+    final entrance = Curves.easeOutCubic.transform(
+      const Interval(0.0, 0.3).transform(t),
+    );
     if (entrance <= 0) return;
     final cx = size.width / 2;
     final baseY = size.height - 14;
@@ -173,7 +228,8 @@ class _BalancePainter extends CustomPainter {
     final settle = (t / 0.7).clamp(0.0, 1.0);
     final angle = (1 - settle) * 12 * math.pi / 180 * math.cos(3 * math.pi * t);
     // دوران دخول حول المحور الرأسي بمنظور خفيف: من ٢٠ درجة إلى صفر.
-    final tiltY = (1 - Curves.easeOut.transform((t / 0.38).clamp(0.0, 1.0))) * -0.35;
+    final tiltY =
+        (1 - Curves.easeOut.transform((t / 0.38).clamp(0.0, 1.0))) * -0.35;
 
     canvas.save();
     canvas.translate(cx, baseY + rise);
@@ -198,9 +254,15 @@ class _BalancePainter extends CustomPainter {
       const Offset(0, -122),
       88,
       Paint()
-        ..shader = RadialGradient(
-          colors: [gold.withValues(alpha: 0.16 * opacity), gold.withValues(alpha: 0.0)],
-        ).createShader(Rect.fromCircle(center: const Offset(0, -122), radius: 88)),
+        ..shader =
+            RadialGradient(
+              colors: [
+                gold.withValues(alpha: 0.16 * opacity),
+                gold.withValues(alpha: 0.0),
+              ],
+            ).createShader(
+              Rect.fromCircle(center: const Offset(0, -122), radius: 88),
+            ),
     );
 
     // القاعدة: طبقتان بوجهين — سطح علوي مائل مضاء وواجهة أمامية أغمق.
@@ -218,8 +280,14 @@ class _BalancePainter extends CustomPainter {
       ..close();
     canvas.drawPath(baseTop.shift(_depth), _sidePaint);
     canvas.drawPath(baseFront.shift(_depth), _sidePaint);
-    canvas.drawPath(baseFront, Paint()..color = goldDeep.withValues(alpha: opacity));
-    canvas.drawPath(baseTop, _face(const Rect.fromLTWH(-30, -24, 60, 12), opacity));
+    canvas.drawPath(
+      baseFront,
+      Paint()..color = goldDeep.withValues(alpha: opacity),
+    );
+    canvas.drawPath(
+      baseTop,
+      _face(const Rect.fromLTWH(-30, -24, 60, 12), opacity),
+    );
     // لمعة حافة القاعدة العليا (جهة الضوء).
     canvas.drawLine(
       const Offset(-19, -23),
@@ -251,11 +319,19 @@ class _BalancePainter extends CustomPainter {
         ..shader = RadialGradient(
           center: const Alignment(0.45, -0.45),
           radius: 1.1,
-          colors: [goldBright.withValues(alpha: opacity), gold.withValues(alpha: opacity), goldDeep.withValues(alpha: opacity)],
+          colors: [
+            goldBright.withValues(alpha: opacity),
+            gold.withValues(alpha: opacity),
+            goldDeep.withValues(alpha: opacity),
+          ],
           stops: const [0.0, 0.55, 1.0],
         ).createShader(Rect.fromCircle(center: pivot, radius: 7.5)),
     );
-    canvas.drawCircle(pivot + const Offset(2.6, -2.6), 1.6, Paint()..color = goldBright.withValues(alpha: opacity));
+    canvas.drawCircle(
+      pivot + const Offset(2.6, -2.6),
+      1.6,
+      Paint()..color = goldBright.withValues(alpha: opacity),
+    );
 
     // مجموعة العارضة والكفّتين تدور حول المفصل.
     canvas.save();
@@ -291,7 +367,10 @@ class _BalancePainter extends CustomPainter {
         ..quadraticBezierTo(0, 54, 21, 32)
         ..close();
       canvas.drawPath(bowl.shift(const Offset(2.5, 3)), _sidePaint);
-      canvas.drawPath(bowl, _face(const Rect.fromLTWH(-21, 32, 42, 20), opacity));
+      canvas.drawPath(
+        bowl,
+        _face(const Rect.fromLTWH(-21, 32, 42, 20), opacity),
+      );
       canvas.drawPath(
         Path()
           ..moveTo(-14, 33.5)
@@ -318,4 +397,96 @@ class _BalancePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_BalancePainter old) => old.t != t;
+}
+
+/// الاسم: يظهر بنعومة ثم يمرّ عليه شعاع ضوء ذهبي مرة واحدة (تلوين فقط، النص مسطّح بلا ميل).
+class _Wordmark extends StatelessWidget {
+  const _Wordmark({required this.t, required this.gold, required this.bright});
+  final double t;
+  final Color gold;
+  final Color bright;
+
+  @override
+  Widget build(BuildContext context) {
+    final show = const Interval(0.5, 0.68, curve: Curves.easeOut).transform(t);
+    final sweep = const Interval(
+      0.66,
+      0.9,
+      curve: Curves.easeInOut,
+    ).transform(t);
+    return Opacity(
+      opacity: show,
+      child: ShaderMask(
+        blendMode: BlendMode.srcIn,
+        shaderCallback: (r) => LinearGradient(
+          colors: [
+            gold,
+            gold,
+            bright,
+            const Color(0xFFFFF4C8),
+            bright,
+            gold,
+            gold,
+          ],
+          stops: [
+            0,
+            (sweep - 0.28).clamp(0.0, 1.0),
+            (sweep - 0.1).clamp(0.0, 1.0),
+            sweep.clamp(0.0, 1.0),
+            (sweep + 0.1).clamp(0.0, 1.0),
+            (sweep + 0.28).clamp(0.0, 1.0),
+            1,
+          ],
+        ).createShader(r),
+        child: const Text(
+          'ميزان', // l10n-ok: app brand name
+          style: TextStyle(
+            color: Color(0xFFFFFFFF),
+            fontSize: 44,
+            fontWeight: FontWeight.w600,
+            height: 1.2,
+            letterSpacing: 1.0,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// شرارات ذهبية ثابتة المواضع (حتمية، بلا عشوائية) تلمع وتخفت بأطوار مختلفة.
+class _GlintPainter extends CustomPainter {
+  _GlintPainter({required this.t, required this.color});
+  final double t;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cx = size.width / 2, cy = size.height / 2 - 20;
+    final fade =
+        const Interval(0.2, 0.4).transform(t) *
+        (1 - const Interval(0.88, 1.0).transform(t));
+    if (fade <= 0) return;
+    for (var i = 0; i < 22; i++) {
+      final a = i * 2.399963; // الزاوية الذهبية
+      final r = 70 + (i * 37 % 150) + 18 * math.sin(t * 5 + i);
+      final x = cx + math.cos(a) * r * 1.1;
+      final y = cy + math.sin(a) * r * 1.0 - t * 18 * (0.4 + (i % 5) * 0.15);
+      final tw = (math.sin(t * 14 + i * 1.7) * 0.5 + 0.5);
+      final rad = 1.2 + (i % 3) * 0.7;
+      final al = fade * tw * 0.85;
+      canvas.drawCircle(
+        Offset(x, y),
+        rad * 3.2,
+        Paint()..color = color.withValues(alpha: al * 0.18),
+      );
+      canvas.drawCircle(
+        Offset(x, y),
+        rad,
+        Paint()..color = color.withValues(alpha: al),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_GlintPainter old) => old.t != t;
 }

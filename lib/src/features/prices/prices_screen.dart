@@ -12,6 +12,7 @@ import '../../data/settings.dart';
 import '../../pricing/models.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
+import '../../data/banner_ad.dart';
 import '../widgets/mizan_segmented.dart';
 import '../widgets/mizan_widgets.dart';
 
@@ -105,6 +106,7 @@ class _PricesScreenState extends ConsumerState<PricesScreen> {
                 onTap: () => context.push('/jewelry'),
               ),
             ),
+            const SlimBanner(),
           ],
         ));
       },

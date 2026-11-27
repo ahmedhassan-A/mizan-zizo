@@ -2,6 +2,9 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
+import 'nav/mizan_transitions.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'data/alerts_providers.dart';
@@ -46,7 +49,8 @@ class MizanApp extends ConsumerStatefulWidget {
   ConsumerState<MizanApp> createState() => _MizanAppState();
 }
 
-class _MizanAppState extends ConsumerState<MizanApp> with WidgetsBindingObserver {
+class _MizanAppState extends ConsumerState<MizanApp>
+    with WidgetsBindingObserver {
   DateTime? _backgroundedAt;
   bool _introShowing = true;
   final _messengerKey = GlobalKey<ScaffoldMessengerState>();
@@ -55,7 +59,9 @@ class _MizanAppState extends ConsumerState<MizanApp> with WidgetsBindingObserver
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    if (ref.read(freshnessTickerEnabledProvider)) ref.read(freshnessClockProvider.notifier).startTicker();
+    if (ref.read(freshnessTickerEnabledProvider)) {
+      ref.read(freshnessClockProvider.notifier).startTicker();
+    }
     // مزامنة عند فتح التطبيق لو فيه حساب مسجل (الضيف: لا شيء).
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) unawaited(ref.read(syncProvider.notifier).syncNow());
@@ -77,7 +83,9 @@ class _MizanAppState extends ConsumerState<MizanApp> with WidgetsBindingObserver
       case AppLifecycleState.inactive:
         _backgroundedAt ??= DateTime.now();
       case AppLifecycleState.resumed:
-        final away = _backgroundedAt == null ? Duration.zero : DateTime.now().difference(_backgroundedAt!);
+        final away = _backgroundedAt == null
+            ? Duration.zero
+            : DateTime.now().difference(_backgroundedAt!);
         _backgroundedAt = null;
         ref.read(freshnessClockProvider.notifier).touch();
         ref.read(lockProvider.notifier).onResumedAfterBackground(away);
@@ -102,23 +110,30 @@ class _MizanAppState extends ConsumerState<MizanApp> with WidgetsBindingObserver
       if (next is! AsyncData) return;
       _messengerKey.currentState
         ?..clearSnackBars()
-        ..showSnackBar(SnackBar(
-          content: Text(
-              tr('رابط الاسترجاع ده مش شغال (يمكن انتهت صلاحيته أو اتفتح قبل كده). اطلب رابط جديد.', 'This recovery link is not working (it may have expired or been opened before). Request a new link.')),
-          action: SnackBarAction(
-            label: tr('طلب رابط جديد', 'Request new link'),
-            onPressed: () => router.go('/forgot-password'),
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              tr(
+                'رابط الاسترجاع ده مش شغال (يمكن انتهت صلاحيته أو اتفتح قبل كده). اطلب رابط جديد.',
+                'This recovery link is not working (it may have expired or been opened before). Request a new link.',
+              ),
+            ),
+            action: SnackBarAction(
+              label: tr('طلب رابط جديد', 'Request new link'),
+              onPressed: () => router.go('/forgot-password'),
+            ),
           ),
-        ));
+        );
     });
     UiLang.english = switch (settings.language) {
       MizanLanguage.ar => false,
       MizanLanguage.en => true,
-      MizanLanguage.system => WidgetsBinding.instance.platformDispatcher.locale.languageCode == 'en',
+      MizanLanguage.system =>
+        WidgetsBinding.instance.platformDispatcher.locale.languageCode == 'en',
     };
     return MaterialApp.router(
       scaffoldMessengerKey: _messengerKey,
-      title: 'ميزان',  // l10n-ok: app brand name
+      title: 'ميزان', // l10n-ok: app brand name
       debugShowCheckedModeBanner: false,
       theme: MizanTheme.light(),
       darkTheme: MizanTheme.dark(),
@@ -133,9 +148,14 @@ class _MizanAppState extends ConsumerState<MizanApp> with WidgetsBindingObserver
         MizanLanguage.system => null,
       },
       supportedLocales: AppStrings.supportedLocales,
-      localeResolutionCallback: (l, supported) =>
-          supported.firstWhere((s) => s.languageCode == l?.languageCode, orElse: () => const Locale('ar')),
-      localizationsDelegates: [AppStrings.delegate, ...GlobalMaterialLocalizations.delegates],
+      localeResolutionCallback: (l, supported) => supported.firstWhere(
+        (s) => s.languageCode == l?.languageCode,
+        orElse: () => const Locale('ar'),
+      ),
+      localizationsDelegates: [
+        AppStrings.delegate,
+        ...GlobalMaterialLocalizations.delegates,
+      ],
       routerConfig: router,
       // بوّابة القفل فوق التطبيق كله: تغطي كل المحتوى والأرقام والمسارات حتى الفتح (19.5).
       // PopScope يمنع زر الرجوع من تجاوز البوّابة للمحتوى خلفها.
@@ -148,8 +168,12 @@ class _MizanAppState extends ConsumerState<MizanApp> with WidgetsBindingObserver
               child: NotificationListener<ScrollNotification>(
                 onNotification: (n) {
                   if (n.depth == 0) {
-                    if (n is ScrollStartNotification) MizanTilt.instance.scrolling = true;
-                    if (n is ScrollEndNotification) MizanTilt.instance.scrolling = false;
+                    if (n is ScrollStartNotification) {
+                      MizanTilt.instance.scrolling = true;
+                    }
+                    if (n is ScrollEndNotification) {
+                      MizanTilt.instance.scrolling = false;
+                    }
                   }
                   return false;
                 },
@@ -166,7 +190,9 @@ class _MizanAppState extends ConsumerState<MizanApp> with WidgetsBindingObserver
             // جاهزية التطبيق تحتها، تُتخطى بلمسة، ولا تظهر لمن يقلّل الحركة.
             if (_introShowing)
               Positioned.fill(
-                child: LaunchIntro(onDone: () => setState(() => _introShowing = false)),
+                child: LaunchIntro(
+                  onDone: () => setState(() => _introShowing = false),
+                ),
               ),
           ],
         ),
@@ -176,55 +202,141 @@ class _MizanAppState extends ConsumerState<MizanApp> with WidgetsBindingObserver
 }
 
 /// يُستعمل لتوجيه نقر الإشعار (main.dart).
-final appRouterProvider = Provider<GoRouter>((ref) => ref.watch(_routerProvider));
+final appRouterProvider = Provider<GoRouter>(
+  (ref) => ref.watch(_routerProvider),
+);
 
 final _routerProvider = Provider<GoRouter>((ref) {
   return GoRouter(
     initialLocation: '/',
     errorBuilder: (c, s) => const NotFoundScreen(),
     routes: [
-      StatefulShellRoute.indexedStack(
+      StatefulShellRoute(
         builder: (context, state, shell) => _Shell(shell: shell),
+        navigatorContainerBuilder: (context, shell, children) =>
+            MizanTabSwitcher(index: shell.currentIndex, children: children),
         branches: [
-          StatefulShellBranch(routes: [
-            GoRoute(path: '/', builder: (c, s) => const HomeScreen()),
-          ]),
-          StatefulShellBranch(routes: [
-            GoRoute(path: '/prices', builder: (c, s) => const PricesScreen()),
-          ]),
-          StatefulShellBranch(routes: [
-            GoRoute(
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/',
+                pageBuilder: (c, s) => mizanPage(s, const HomeScreen()),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/prices',
+                pageBuilder: (c, s) => mizanPage(s, const PricesScreen()),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
                 path: '/wallet',
-                builder: (c, s) => WalletScreen(fromWeekly: s.uri.queryParameters['from'] == 'weekly')),
-          ]),
-          StatefulShellBranch(routes: [
-            GoRoute(path: '/alerts', builder: (c, s) => AlertsScreen(initialFired: s.uri.queryParameters['tab'] == 'fired')),
-          ]),
-          StatefulShellBranch(routes: [
-            GoRoute(path: '/more', builder: (c, s) => const MoreScreen()),
-          ]),
+                builder: (c, s) => WalletScreen(
+                  fromWeekly: s.uri.queryParameters['from'] == 'weekly',
+                ),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/alerts',
+                pageBuilder: (c, s) => mizanPage(
+                  s,
+                  AlertsScreen(
+                    initialFired: s.uri.queryParameters['tab'] == 'fired',
+                  ),
+                ),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/more',
+                pageBuilder: (c, s) => mizanPage(s, const MoreScreen()),
+              ),
+            ],
+          ),
         ],
       ),
-      GoRoute(path: '/prices/:asset', builder: (c, s) => AssetScreen(code: s.pathParameters['asset']!)),
-      GoRoute(path: '/converter', builder: (c, s) => const ConverterScreen()),
-      GoRoute(path: '/zakat', builder: (c, s) => const ZakatScreen()),
-      GoRoute(path: '/compare', builder: (c, s) => const CompareScreen()),
-      GoRoute(path: '/jewelry', builder: (c, s) => const JewelryScreen()),
-      GoRoute(path: '/sync-conflicts', builder: (c, s) => const SyncConflictsScreen()),
-      GoRoute(path: '/reset-password', builder: (c, s) => const ResetPasswordScreen()),
+      GoRoute(
+        path: '/prices/:asset',
+        pageBuilder: (c, s) =>
+            mizanPage(s, AssetScreen(code: s.pathParameters['asset']!)),
+      ),
+      GoRoute(
+        path: '/converter',
+        pageBuilder: (c, s) => mizanPage(s, const ConverterScreen()),
+      ),
+      GoRoute(
+        path: '/zakat',
+        pageBuilder: (c, s) => mizanPage(s, const ZakatScreen()),
+      ),
+      GoRoute(
+        path: '/compare',
+        pageBuilder: (c, s) => mizanPage(s, const CompareScreen()),
+      ),
+      GoRoute(
+        path: '/jewelry',
+        pageBuilder: (c, s) => mizanPage(s, const JewelryScreen()),
+      ),
+      GoRoute(
+        path: '/sync-conflicts',
+        pageBuilder: (c, s) => mizanPage(s, const SyncConflictsScreen()),
+      ),
+      GoRoute(
+        path: '/reset-password',
+        pageBuilder: (c, s) => mizanPage(s, const ResetPasswordScreen()),
+      ),
       GoRoute(
         path: '/admin',
-        builder: (c, s) => ProviderScope.containerOf(c).read(adminAccessProvider)
-            ? const AdminStatusScreen()
-            : const NotFoundScreen(),
+        pageBuilder: (c, s) => mizanPage(
+          s,
+          ProviderScope.containerOf(c).read(adminAccessProvider)
+              ? const AdminStatusScreen()
+              : const NotFoundScreen(),
+        ),
       ),
       GoRoute(path: '/reset-callback', redirect: (c, s) => '/reset-password'),
-      GoRoute(path: '/login', builder: (c, s) => const LoginScreen()),
-      GoRoute(path: '/register', builder: (c, s) => const LoginScreen(startRegister: true)),
-      GoRoute(path: '/forgot-password', builder: (c, s) => const ForgotPasswordScreen()),
-      GoRoute(path: '/settings', builder: (c, s) => Scaffold(appBar: AppBar(title: Text(c.t.settings)), body: const MoreScreen(settingsOnly: true))),
-      GoRoute(path: '/legal/privacy', builder: (c, s) => const LegalScreen(kind: LegalKind.privacy)),
-      GoRoute(path: '/legal/terms', builder: (c, s) => const LegalScreen(kind: LegalKind.terms)),
+      GoRoute(
+        path: '/login',
+        pageBuilder: (c, s) => mizanPage(s, const LoginScreen()),
+      ),
+      GoRoute(
+        path: '/register',
+        pageBuilder: (c, s) =>
+            mizanPage(s, const LoginScreen(startRegister: true)),
+      ),
+      GoRoute(
+        path: '/forgot-password',
+        pageBuilder: (c, s) => mizanPage(s, const ForgotPasswordScreen()),
+      ),
+      GoRoute(
+        path: '/settings',
+        pageBuilder: (c, s) => mizanPage(
+          s,
+          Scaffold(
+            appBar: AppBar(title: Text(c.t.settings)),
+            body: const MoreScreen(settingsOnly: true),
+          ),
+        ),
+      ),
+      GoRoute(
+        path: '/legal/privacy',
+        pageBuilder: (c, s) =>
+            mizanPage(s, const LegalScreen(kind: LegalKind.privacy)),
+      ),
+      GoRoute(
+        path: '/legal/terms',
+        pageBuilder: (c, s) =>
+            mizanPage(s, const LegalScreen(kind: LegalKind.terms)),
+      ),
     ],
   );
 });
@@ -238,7 +350,13 @@ class _Shell extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.palette;
     final t = context.t;
-    final titles = [t.tabHome, t.tabPrices, t.tabWallet, t.tabAlerts, t.tabMore];
+    final titles = [
+      t.tabHome,
+      t.tabPrices,
+      t.tabWallet,
+      t.tabAlerts,
+      t.tabMore,
+    ];
     final ltr = Directionality.of(context) == TextDirection.ltr;
     // عدّاد التنبيهات غير المقروءة على أيقونة «التنبيهات» (نفس مصدر صف الرئيسية).
     final unread = (ref.watch(alertEventsProvider).value ?? const [])
@@ -252,7 +370,8 @@ class _Shell extends ConsumerWidget {
           currentTab: shell.currentIndex,
           showAdmin: ref.watch(adminAccessProvider),
           unreadAlerts: unread,
-          onTab: (i) => shell.goBranch(i, initialLocation: i == shell.currentIndex),
+          onTab: (i) =>
+              shell.goBranch(i, initialLocation: i == shell.currentIndex),
         ),
         appBar: AppBar(
           backgroundColor: p.bg.withValues(alpha: 0.9),
@@ -270,7 +389,8 @@ class _Shell extends ConsumerWidget {
           mirrored: ltr,
           currentIndex: shell.currentIndex,
           unreadAlerts: unread,
-          onTap: (i) => shell.goBranch(i, initialLocation: i == shell.currentIndex),
+          onTap: (i) =>
+              shell.goBranch(i, initialLocation: i == shell.currentIndex),
         ),
       ),
     );

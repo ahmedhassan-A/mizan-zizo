@@ -43,9 +43,9 @@ void main() {
   testWidgets('تكتمل تلقائيًّا بعد مدتها وتستدعي onDone', (tester) async {
     var done = false;
     await tester.pumpWidget(_wrap(LaunchIntro(onDone: () => done = true)));
-    await tester.pump(const Duration(milliseconds: 800));
+    await tester.pump(const Duration(milliseconds: 1300));
     expect(done, isFalse);
-    await tester.pump(const Duration(milliseconds: 850));
+    await tester.pump(const Duration(milliseconds: 1350));
     await tester.pump();
     expect(done, isTrue);
     expect(find.byType(LaunchIntro), findsOneWidget);
@@ -79,7 +79,7 @@ void main() {
       addTearDown(tester.view.reset);
       await tester.pumpWidget(_wrap(LaunchIntro(onDone: () {})));
       // 75% من المدة: العارضة استوت والاسم ظهر تمامًا وقبل بدء الخفوت.
-      await tester.pump(const Duration(milliseconds: 1200));
+      await tester.pump(const Duration(milliseconds: 1900));
       await expectLater(find.byType(LaunchIntro), matchesGoldenFile('goldens/intro_settle.png'));
     });
 

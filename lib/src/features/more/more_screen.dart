@@ -20,6 +20,7 @@ import 'account_panel.dart';
 import 'backup_panel.dart';
 import 'push_panel.dart';
 import '../../data/push_service.dart';
+import '../../data/banner_ad.dart';
 
 /// شاشة المزيد (7.8): أقسام متتالية، كل قسم في بطاقة واحدة بفواصل رفيعة.
 class MoreScreen extends ConsumerWidget {
@@ -147,6 +148,7 @@ class MoreScreen extends ConsumerWidget {
             ),
           ],
         ),
+        const SlimBanner(),
       ],
     );
   }

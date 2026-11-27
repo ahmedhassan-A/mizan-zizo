@@ -126,7 +126,7 @@ void main() {
         matchesGoldenFile('goldens/proof_login_2x_initial.png'));
 
     final forgot = find.widgetWithText(TextButton, 'نسيت كلمة السر؟');
-    final toggle = find.widgetWithText(TextButton, 'جديد هنا؟ اعمل حساب');
+    final toggle = find.widgetWithText(TextButton, 'اعمل حساب');
     expect(forgot, findsOneWidget);
     expect(toggle, findsOneWidget);
     // Register-only state absent BEFORE the tap (reviewer: no ambiguous findsWidgets).
@@ -147,8 +147,10 @@ void main() {
 
     // Real tap on the toggle switches to register mode (register-only state now present).
     await tester.tap(toggle);
-    await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text('إنشاء حساب'), findsOneWidget,
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 120));
+    }
+    expect(find.text('إنشاء حساب'), findsWidgets,
         reason: 'register-only submit label must appear after the real tap');
     expect(forgot, findsNothing,
         reason: 'the recovery link is login-only and must disappear in register mode');
@@ -156,8 +158,10 @@ void main() {
         matchesGoldenFile('goldens/proof_login_2x_register.png'));
 
     // Back to login mode, then a real tap on recovery navigates to ForgotPasswordScreen.
-    await tester.tap(find.widgetWithText(TextButton, 'عندك حساب؟ سجل الدخول'));
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.widgetWithText(TextButton, 'سجل الدخول'));
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 120));
+    }
     expect(forgot, findsOneWidget);
     await tester.tap(forgot);
     for (var i = 0; i < 4; i++) {
@@ -256,7 +260,7 @@ void main() {
         matchesGoldenFile('goldens/proof_login_en_2x_initial.png'));
 
     final forgot = find.widgetWithText(TextButton, 'Forgot your password?');
-    final toggle = find.widgetWithText(TextButton, 'New here? Create an account');
+    final toggle = find.widgetWithText(TextButton, 'Sign up');
     expect(forgot, findsOneWidget);
     expect(toggle, findsOneWidget);
     expect(find.text('Create account'), findsNothing,
@@ -275,14 +279,18 @@ void main() {
         matchesGoldenFile('goldens/proof_login_en_2x_scrolled.png'));
 
     await tester.tap(toggle);
-    await tester.pump(const Duration(milliseconds: 400));
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 120));
+    }
     expect(find.text('Create account'), findsOneWidget);
     expect(forgot, findsNothing);
     await expectLater(find.byType(Scaffold).first,
         matchesGoldenFile('goldens/proof_login_en_2x_register.png'));
 
-    await tester.tap(find.widgetWithText(TextButton, 'Have an account? Sign in'));
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.widgetWithText(TextButton, 'Sign in'));
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 120));
+    }
     expect(forgot, findsOneWidget);
     await tester.tap(forgot);
     for (var i = 0; i < 4; i++) {

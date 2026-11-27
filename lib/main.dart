@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'src/data/supabase_pricing_config_source.dart';
+import 'src/data/banner_ad.dart';
 import 'src/data/interstitial_ad.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -18,6 +19,7 @@ import 'src/data/auth_state.dart';
 import 'src/data/local_price_history.dart';
 import 'src/data/price_history.dart';
 import 'src/data/pricing_service.dart';
+import 'src/pricing/derive.dart' show PricingConfig;
 import 'src/data/supabase_config.dart';
 import 'src/data/supabase_remote_store.dart';
 import 'src/data/secure_session_storage.dart';
@@ -67,7 +69,7 @@ Future<void> main() async {
     overrides: [
       freshnessTickerEnabledProvider.overrideWithValue(true),
       // SDK الإعلانات: كسول (لا تهيئة عند الإقلاع) ويبقى «غير متاح» في release بلا معرّف وحدة حقيقي.
-      adConsentPlatformProvider.overrideWithValue((admobRewardedUnitConfigured || admobInterstitialUnitConfigured) ? UmpAdConsentPlatform() : null),
+      adConsentPlatformProvider.overrideWithValue((admobRewardedUnitConfigured || admobInterstitialUnitConfigured || admobBannerUnitConfigured) ? UmpAdConsentPlatform() : null),
       rewardedAdGatewayProvider.overrideWith((ref) => ConsentGatedRewardedGateway(
             inner: AdMobRewardedGateway(),
             gate: FnAdConsentGate(
@@ -76,10 +78,18 @@ Future<void> main() async {
             ),
             configured: () => admobRewardedUnitConfigured,
           )),
+      pricingBaseConfigProvider.overrideWithValue(PricingConfig.dealerEstimate),
       if (supabaseConfigured) pricingConfigSourceProvider.overrideWithValue(SupabasePricingConfigSource(Supabase.instance.client)),
       if (admobInterstitialUnitConfigured) ...[
         interstitialGatewayProvider.overrideWithValue(AdMobInterstitialGateway()),
         interstitialConsentGateProvider.overrideWith((ref) => FnAdConsentGate(
+              () => ref.read(adConsentProvider.notifier).canRequestAds(),
+              () => ref.read(adConsentProvider.notifier).canRequestNow(),
+            )),
+      ],
+      if (admobBannerUnitConfigured) ...[
+        bannerGatewayProvider.overrideWithValue(AdMobBannerGateway()),
+        bannerConsentGateProvider.overrideWith((ref) => FnAdConsentGate(
               () => ref.read(adConsentProvider.notifier).canRequestAds(),
               () => ref.read(adConsentProvider.notifier).canRequestNow(),
             )),

@@ -20,7 +20,11 @@ void main() {
     }
   });
   test('لا توقيع للإصدار بمفتاح debug', () {
-    expect(gradle.contains('getByName("debug")'), isFalse);
+    // مفتاح debug مسموح في موضع واحد فقط: بناء profile التجريبي (PROFILE_SAMPLE)، ولا يمسّ release أبدًا.
+    expect('getByName("debug")'.allMatches(gradle).length, 1);
+    final i = gradle.indexOf('getByName("debug")');
+    expect(gradle.lastIndexOf('getByName("profile")', i), greaterThan(gradle.indexOf('release {')));
+    expect(gradle.lastIndexOf('if (profileSampleBuild)', i), greaterThan(gradle.lastIndexOf('getByName("profile")', i)));
     expect(gradle, contains('key.properties'));
   });
   test('لا مكوّن مُصدَّر غير المشغّل الرئيسي', () {

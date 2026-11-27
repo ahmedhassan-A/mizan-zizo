@@ -23,6 +23,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 final spotProviderProvider = Provider<SpotProvider>((ref) => MockProvider());
 
 /// مصدر الإعدادات عن بُعد: null (الافتراضي) = القيم الافتراضية المدمجة فقط.
+/// القيمة الابتدائية/الاحتياطية للتسعير. الافتراضي محايد (للاختبارات ومطابقة الخادم)؛
+/// التطبيق الحقيقي يضبطها على تقدير سعر التاجر من main.dart.
+final pricingBaseConfigProvider = Provider<PricingConfig>((ref) => PricingConfig.defaults);
+
 final pricingConfigSourceProvider = Provider<PricingConfigSource?>((ref) => null);
 
 const _pricingConfigPrefsKey = 'pricing_config_v1';
@@ -34,7 +38,7 @@ class PricingConfigNotifier extends Notifier<PricingConfig> {
   PricingConfig build() {
     final src = ref.watch(pricingConfigSourceProvider);
     if (src != null) Future<void>.microtask(() => _load(src));
-    return PricingConfig.dealerEstimate;
+    return ref.watch(pricingBaseConfigProvider);
   }
 
   Future<void> _load(PricingConfigSource src) async {

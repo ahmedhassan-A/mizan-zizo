@@ -24,7 +24,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pump(const Duration(milliseconds: 800));
     expect(done, isFalse, reason: 'still animating about 0.8 s after the delayed start');
-    await tester.pump(const Duration(milliseconds: 1200));
+    await tester.pump(const Duration(milliseconds: 2600));
     await tester.pump();
     expect(done, isTrue);
   });

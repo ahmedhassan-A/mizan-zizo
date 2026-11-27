@@ -27,6 +27,16 @@ class SignUpOutcome {
 /// AndroidManifest.xml (iOS Info.plist لسه). رجوع الرابط للتطبيق نفسه لم يُجرَّب على جهاز.
 const kRecoveryRedirect = 'app.mizan.mizan://reset-callback';
 
+/// وجهة رجوع تسجيل الدخول بجوجل: لازم تتضاف في Redirect URLs في لوحة Supabase، ومسجلة في AndroidManifest.xml.
+const kOAuthRedirect = 'app.mizan.mizan://login-callback';
+
+/// تسجيل الدخول بجوجل عبر Supabase (متصفح خارجي ثم رجوع بالرابط). غير مفعّل على الخادم حتى
+/// يفعّله المالك (عميل OAuth في Google Cloud + مزوّد Google في Supabase)؛ لا يعمل بدونهما.
+abstract class OAuthSignIn {
+  /// يفتح صفحة جوجل. الجلسة تصل لاحقًا عبر [AuthGateway.changes] لما يرجع الرابط.
+  Future<void> signInWithGoogle();
+}
+
 abstract class AuthGateway {
   AuthIdentity? get current;
   Stream<AuthIdentity?> get changes;
@@ -49,7 +59,7 @@ abstract class AccountDeleter {
   Future<void> deleteMyAccount();
 }
 
-class SupabaseAuthGateway implements AuthGateway, AccountDeleter {
+class SupabaseAuthGateway implements AuthGateway, AccountDeleter, OAuthSignIn {
   SupabaseAuthGateway(this._client);
   final SupabaseClient _client;
 
@@ -82,6 +92,20 @@ class SupabaseAuthGateway implements AuthGateway, AccountDeleter {
       final r = await _client.auth.signUp(email: email, password: password);
       final hasSession = r.session != null;
       return SignUpOutcome(identity: hasSession ? _id(r.user) : null, needsEmailConfirmation: !hasSession);
+    } on AuthException catch (e) {
+      _fail(e);
+    }
+  }
+
+  @override
+  Future<void> signInWithGoogle() async {
+    try {
+      final ok = await _client.auth.signInWithOAuth(
+        OAuthProvider.google,
+        redirectTo: kOAuthRedirect,
+        authScreenLaunchMode: LaunchMode.externalApplication,
+      );
+      if (!ok) throw AuthFailure(tr('تعذر فتح صفحة جوجل', 'Could not open the Google page'), code: 'oauth_launch_failed');
     } on AuthException catch (e) {
       _fail(e);
     }

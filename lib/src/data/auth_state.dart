@@ -65,6 +65,15 @@ class AuthController extends Notifier<AuthState> {
     return o.needsEmailConfirmation;
   }
 
+  /// هل البناء يقدر يبدأ دخول جوجل (بوابة Supabase فقط؛ الخادم لازم يكون مفعّل المزوّد).
+  bool get googleAvailable => ref.read(authGatewayProvider) is OAuthSignIn;
+
+  Future<void> signInWithGoogle() async {
+    final g = _g;
+    if (g is! OAuthSignIn) throw AuthFailure(tr('الدخول بجوجل مش متاح في النسخة دي', 'Google sign-in is not available in this version'), code: 'oauth_unavailable');
+    await (g as OAuthSignIn).signInWithGoogle();
+  }
+
   Future<void> _runSignOutHooks() async {
     for (final h in ref.read(signOutHooksProvider)) {
       try {

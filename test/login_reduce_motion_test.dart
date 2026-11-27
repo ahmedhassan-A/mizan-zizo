@@ -25,8 +25,9 @@ class _Gw implements AuthGateway {
   Future<AuthIdentity> updatePassword(String newPassword) async => throw UnimplementedError();
 }
 
-Finder get _wave => find.byWidgetPredicate(
-    (w) => w is CustomPaint && w.painter != null && w.painter.runtimeType.toString() == '_GoldWavePainter');
+Finder get _wave => find.byWidgetPredicate((w) => w is CustomPaint && w.painter is GoldRibbonPainter);
+
+double _phase(WidgetTester t) => (t.widget<CustomPaint>(_wave).painter as GoldRibbonPainter).t;
 
 void main() {
   final reduce = ValueNotifier<bool>(false);
@@ -48,21 +49,25 @@ void main() {
   testWidgets('تقليل الحركة: الموجات المتحركة غير مرسومة، والشاشة تعمل، وعند الإلغاء تعود', (t) async {
     reduce.value = true;
     await show(t);
-    expect(_wave, findsNothing);
-    expect(find.byType(TextField), findsWidgets);
+    // تحت تقليل الحركة: الشرائط ثابتة (نفس الطور مهما مر الزمن)، والشاشة تعمل.
+    expect(_wave, findsOneWidget);
+    final frozen = _phase(t);
     await t.pump(const Duration(seconds: 3));
-    expect(_wave, findsNothing);
+    expect(_phase(t), frozen);
+    expect(find.byType(TextField), findsWidgets);
     expect(t.takeException(), isNull);
-    // الحركة العادية: الموجات موجودة وتتغير مع الزمن (القيمة المرسومة تتقدم).
+    // الحركة العادية: الطور يتقدم مع الزمن.
     reduce.value = false;
     await t.pump(const Duration(milliseconds: 100));
-    expect(_wave, findsOneWidget);
-    final before = (t.widget<CustomPaint>(_wave).painter as dynamic).toString();
-    expect(before, isNotEmpty);
-    // التبديل مرة أخرى يُجمّد فورًا بلا إعادة بناء الشاشة.
+    final a = _phase(t);
+    await t.pump(const Duration(seconds: 2));
+    expect(_phase(t), isNot(a));
+    // التبديل مرة أخرى يجمّد فورًا.
     reduce.value = true;
     await t.pump(const Duration(milliseconds: 100));
-    expect(_wave, findsNothing);
+    final b = _phase(t);
+    await t.pump(const Duration(seconds: 2));
+    expect(_phase(t), b);
     expect(find.byType(TextField), findsWidgets);
   });
 }
