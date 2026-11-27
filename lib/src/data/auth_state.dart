@@ -107,6 +107,18 @@ class AuthController extends Notifier<AuthState> {
     state = const AuthState();
   }
 
+  /// هل البناء يقدر يسترجع كلمة السر بكود الإيميل (بوابة Supabase فقط).
+  /// مقفول افتراضيًّا: قالب إيميل الاسترجاع الافتراضي في Supabase (الخطة المجانية بلا SMTP خاص) فيه رابط فقط
+  /// بلا كود، فنفتح الكود فقط لما تتفعّل البوابة (`--dart-define=RECOVERY_BY_CODE=true`) بعد إعداد SMTP وقالب فيه {{ .Token }}.
+  bool get codeResetAvailable => ref.read(recoveryByCodeProvider) && ref.read(authGatewayProvider) is RecoveryCodeAuth;
+
+  /// كود الإيميل + كلمة سر جديدة؛ عند النجاح يبقى المستخدم داخلًا.
+  Future<void> resetWithCode(String email, String code, String newPassword) async {
+    final g = _g;
+    if (g is! RecoveryCodeAuth) throw AuthFailure(tr('الاسترجاع بالكود مش متاح في النسخة دي', 'Code recovery is not available in this version'), code: 'code_unavailable');
+    state = _from(await (g as RecoveryCodeAuth).resetWithCode(email.trim(), code.trim(), newPassword));
+  }
+
   Future<void> sendReset(String email) => _g.sendPasswordReset(email.trim());
 
   /// كلمة سر جديدة لجلسة الاسترجاع (بعد فتح الرابط)؛ عند النجاح يبقى المستخدم داخلًا.
@@ -117,6 +129,8 @@ class AuthController extends Notifier<AuthState> {
 
 /// خطافات تعمل قبل الخروج/الحذف وما زالت الجلسة قائمة (مثل إزالة توكن الإشعارات). أفضل جهد.
 final signOutHooksProvider = Provider<List<Future<void> Function()>>((ref) => const []);
+
+final recoveryByCodeProvider = Provider<bool>((ref) => const bool.fromEnvironment('RECOVERY_BY_CODE'));
 
 final authProvider = NotifierProvider<AuthController, AuthState>(AuthController.new);
 

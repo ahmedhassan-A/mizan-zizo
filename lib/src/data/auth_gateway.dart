@@ -37,6 +37,12 @@ abstract class OAuthSignIn {
   Future<void> signInWithGoogle();
 }
 
+/// استرجاع كلمة السر بكود يوصل بالإيميل: الكود (٦ أرقام عادةً) + كلمة السر الجديدة. يتحقق الخادم من الكود
+/// (verifyOTP type=recovery) فتتأسس جلسة، ثم نغيّر كلمة السر. قالب إيميل الاسترجاع في Supabase لازم يحتوي {{ .Token }}.
+abstract class RecoveryCodeAuth {
+  Future<AuthIdentity> resetWithCode(String email, String code, String newPassword);
+}
+
 abstract class AuthGateway {
   AuthIdentity? get current;
   Stream<AuthIdentity?> get changes;
@@ -59,7 +65,7 @@ abstract class AccountDeleter {
   Future<void> deleteMyAccount();
 }
 
-class SupabaseAuthGateway implements AuthGateway, AccountDeleter, OAuthSignIn {
+class SupabaseAuthGateway implements AuthGateway, AccountDeleter, OAuthSignIn, RecoveryCodeAuth {
   SupabaseAuthGateway(this._client);
   final SupabaseClient _client;
 
@@ -131,6 +137,20 @@ class SupabaseAuthGateway implements AuthGateway, AccountDeleter, OAuthSignIn {
   Future<void> sendPasswordReset(String email) async {
     try {
       await _client.auth.resetPasswordForEmail(email, redirectTo: kRecoveryRedirect);
+    } on AuthException catch (e) {
+      _fail(e);
+    }
+  }
+
+  @override
+  Future<AuthIdentity> resetWithCode(String email, String code, String newPassword) async {
+    try {
+      final r = await _client.auth.verifyOTP(email: email, token: code, type: OtpType.recovery);
+      if (r.session == null) throw AuthFailure(tr('الكود غلط أو منتهي', 'The code is wrong or expired'), code: 'otp_invalid');
+      final u = await _client.auth.updateUser(UserAttributes(password: newPassword));
+      final id = _id(u.user);
+      if (id == null) throw AuthFailure(tr('تعذر تغيير كلمة السر', 'Could not change the password'));
+      return id;
     } on AuthException catch (e) {
       _fail(e);
     }
