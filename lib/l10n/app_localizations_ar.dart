@@ -412,4 +412,11 @@ class AppStringsAr extends AppStrings {
   @override
   String get favNote =>
       'بتتحكم في اللي يظهر في بطاقة الرئيسية بس. الأسعار كلها بالجنيه المصري.';
+
+  @override
+  String get tilt3d => 'ميل المجسّمات مع الجهاز';
+
+  @override
+  String get tilt3dSub =>
+      'المجسّمات الذهبية تميل وتلمع مع حركة الموبايل. أوقفها لتوفير البطارية.';
 }

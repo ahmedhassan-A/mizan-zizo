@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../../theme/app_theme.dart';
+import '../../theme/tilt.dart';
 
 /// علامة سبائك ميزان — رسم أصيل خفيف بالفرشاة فقط (بلا أصول خارجية):
 /// سبيكتان متراكبتان بأوجه ثلاثية بسيطة ودرجات من ذهب اللوحة الحالية.
@@ -24,7 +25,7 @@ class MizanIngotMark extends StatelessWidget {
     return SizedBox.square(
       dimension: size,
       child: ExcludeSemantics(
-        child: Image.asset(
+        child: MizanTiltLayer(child: Image.asset(
           'assets/3d/ingots.png',
           width: size,
           height: size,
@@ -33,7 +34,7 @@ class MizanIngotMark extends StatelessWidget {
           frameBuilder: (context, child, frame, sync) =>
               (frame == null && !sync) ? fallback : child,
           errorBuilder: (context, e, s) => fallback,
-        ),
+        )),
       ),
     );
   }
@@ -222,7 +223,7 @@ class MizanCoinsMark extends StatelessWidget {
         );
     return IgnorePointer(
       child: ExcludeSemantics(
-        child: reflect
+        child: MizanTiltLayer(child: reflect
             ? SizedBox(
                 width: size,
                 height: size,
@@ -254,7 +255,7 @@ class MizanCoinsMark extends StatelessWidget {
                   ],
                 ),
               )
-            : img(),
+            : img()),
       ),
     );
   }
@@ -308,7 +309,7 @@ class Mizan3dIcon extends StatelessWidget {
     return SizedBox.square(
       dimension: size,
       child: ExcludeSemantics(
-        child: Image.asset(
+        child: MizanTiltLayer(child: Image.asset(
           'assets/3d/$name.png',
           width: size,
           height: size,
@@ -316,7 +317,7 @@ class Mizan3dIcon extends StatelessWidget {
           filterQuality: FilterQuality.medium,
           frameBuilder: (context, child, frame, sync) => (frame == null && !sync) ? fallback : child,
           errorBuilder: (context, e, s) => fallback,
-        ),
+        )),
       ),
     );
   }

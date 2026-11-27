@@ -420,4 +420,11 @@ class AppStringsEn extends AppStrings {
   @override
   String get favNote =>
       'This only controls what shows in the Home card. All prices are in Egyptian pounds.';
+
+  @override
+  String get tilt3d => 'Tilt 3D with device';
+
+  @override
+  String get tilt3dSub =>
+      'Gold objects tilt and shine as you move the phone. Turn off to save battery.';
 }

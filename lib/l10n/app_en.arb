@@ -214,5 +214,7 @@
   "enableLock": "Turn on lock",
   "favKarats": "Karats and metals",
   "favCurrencies": "Currencies",
-  "favNote": "This only controls what shows in the Home card. All prices are in Egyptian pounds."
+  "favNote": "This only controls what shows in the Home card. All prices are in Egyptian pounds.",
+  "tilt3d": "Tilt 3D with device",
+  "tilt3dSub": "Gold objects tilt and shine as you move the phone. Turn off to save battery."
 }

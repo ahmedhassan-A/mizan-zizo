@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../theme/tilt_switch.dart';
 import '../../core/ui_lang.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -304,6 +305,7 @@ class _LockSection extends ConsumerWidget {
           value: settings.hideAmounts,
           onChanged: (v) => ref.read(settingsProvider.notifier).setHideAmounts(v),
         ),
+        const TiltSwitchTile(),
         SwitchListTile(
           title: Text(context.t.weeklySummary, style: TextStyle(color: p.text)),
           subtitle: Text(context.t.weeklySummarySub,

@@ -805,6 +805,18 @@ abstract class AppStrings {
   /// In ar, this message translates to:
   /// **'بتتحكم في اللي يظهر في بطاقة الرئيسية بس. الأسعار كلها بالجنيه المصري.'**
   String get favNote;
+
+  /// No description provided for @tilt3d.
+  ///
+  /// In ar, this message translates to:
+  /// **'ميل المجسّمات مع الجهاز'**
+  String get tilt3d;
+
+  /// No description provided for @tilt3dSub.
+  ///
+  /// In ar, this message translates to:
+  /// **'المجسّمات الذهبية تميل وتلمع مع حركة الموبايل. أوقفها لتوفير البطارية.'**
+  String get tilt3dSub;
 }
 
 class _AppStringsDelegate extends LocalizationsDelegate<AppStrings> {
