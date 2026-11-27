@@ -29,6 +29,8 @@ import 'src/pricing/live_provider.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // أول إطار فورًا (نفس خلفية وسبيكة شاشة الإقلاع الأصلية) قبل أي انتظار للتهيئة: لا شاشة بيضاء ولا فراغ.
+  runApp(const _BootSplash());
   AuthGateway? gateway;
   RemoteStore? remote;
   GoldOhlcSource? ohlc;
@@ -106,4 +108,23 @@ Future<void> main() async {
     }, fireImmediately: true);
   }
   runApp(UncontrolledProviderScope(container: container, child: const MizanApp()));
+}
+
+/// شاشة إقلاع خفيفة تُرسم قبل تهيئة Supabase وقاعدة الأسعار، وتتطابق مع الشاشة الأصلية.
+class _BootSplash extends StatelessWidget {
+  const _BootSplash();
+
+  @override
+  Widget build(BuildContext context) {
+    final dpr = WidgetsBinding.instance.platformDispatcher.views.first.devicePixelRatio;
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: ColoredBox(
+        color: const Color(0xFF14110C),
+        child: Center(
+          child: Image.asset('assets/3d/ingots.png', width: 373 / dpr, height: 373 / dpr),
+        ),
+      ),
+    );
+  }
 }

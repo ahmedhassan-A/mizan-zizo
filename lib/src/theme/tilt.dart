@@ -32,8 +32,17 @@ class MizanTilt {
   static const double fullScale = 4.0;
   static const double _fast = 0.25;
   static const double _slow = 0.01;
-  static const double _minStep = 0.02;
+  /// عتبة النشر: رعشة اليد وحدها (أقل من هذا) لا تعيد رسم شيء.
+  static const double _minStep = 0.07;
+  static const double _deadZone = 0.06;
+  static const Duration _minGap = Duration(milliseconds: 80);
 
+  /// أثناء التمرير لا نعيد رسم المجسمات (يبقى آخر وضع) فلا تنافس التمرير على الإطارات.
+  bool scrolling = false;
+
+  @visibleForTesting
+  DateTime Function() clock = DateTime.now;
+  DateTime _lastPublish = DateTime.fromMillisecondsSinceEpoch(0);
   int _users = 0;
   StreamSubscription<List<double>>? _sub;
   double _bx = 0, _by = 0, _fx = 0, _fy = 0;
@@ -108,10 +117,18 @@ class MizanTilt {
     _fy += (v[1] - _fy) * _fast;
     _bx += (_fx - _bx) * _slow;
     _by += (_fy - _by) * _slow;
-    final dx = ((_fx - _bx) / fullScale).clamp(-1.0, 1.0);
-    final dy = ((_fy - _by) / fullScale).clamp(-1.0, 1.0);
-    final next = Offset(dx, dy);
-    if ((next - offset.value).distance >= _minStep) offset.value = next;
+    double q(double v) {
+      final c = (v / fullScale).clamp(-1.0, 1.0);
+      if (c.abs() < _deadZone) return 0.0;
+      return (c * 12).roundToDouble() / 12; // درجات منفصلة: أقل تغيّرات ممكنة
+    }
+    final next = Offset(q(_fx - _bx), q(_fy - _by));
+    if (scrolling) return;
+    if ((next - offset.value).distance < _minStep) return;
+    final now = clock();
+    if (now.difference(_lastPublish) < _minGap) return;
+    _lastPublish = now;
+    offset.value = next;
   }
 
   @visibleForTesting
@@ -123,6 +140,9 @@ class MizanTilt {
     _users = 0;
     _seeded = false;
     source = _defaultSource;
+    scrolling = false;
+    clock = DateTime.now;
+    _lastPublish = DateTime.fromMillisecondsSinceEpoch(0);
     enabled.value = true;
   }
 }

@@ -14,6 +14,10 @@ class LaunchIntro extends StatefulWidget {
 
   final VoidCallback onDone;
 
+  /// مهلة قبل بدء الحركة (بعد إطارين مرسومين) كي لا تضيع الحركة في إطارات الإقلاع الثقيلة.
+  /// الاختبارات تضبطها على صفر فتبدأ فورًا كما كانت.
+  static Duration startDelay = const Duration(milliseconds: 250);
+
   @override
   State<LaunchIntro> createState() => _LaunchIntroState();
 }
@@ -23,6 +27,7 @@ class _LaunchIntroState extends State<LaunchIntro> with SingleTickerProviderStat
 
   late final AnimationController _controller;
   bool _finished = false;
+  bool _scheduled = false;
 
   @override
   void initState() {
@@ -39,8 +44,18 @@ class _LaunchIntroState extends State<LaunchIntro> with SingleTickerProviderStat
       _finish();
       return;
     }
-    if (_controller.status == AnimationStatus.dismissed) {
+    if (_controller.status == AnimationStatus.dismissed && LaunchIntro.startDelay == Duration.zero) {
       _controller.forward().whenComplete(_finish);
+    } else if (_controller.status == AnimationStatus.dismissed && !_scheduled) {
+      _scheduled = true;
+      // لا نبدأ الحركة أثناء بناء أول شاشات التطبيق تحتها (إطارات الإقلاع الثقيلة كانت تستهلك الحركة كلها):
+      // ننتظر إطارين مرسومين ثم لحظة قصيرة، فتجري الافتتاحية على إطارات سلسة.
+      WidgetsBinding.instance.endOfFrame
+          .then((_) => WidgetsBinding.instance.endOfFrame)
+          .then((_) => Future<void>.delayed(LaunchIntro.startDelay))
+          .then((_) {
+        if (mounted && !_finished) _controller.forward().whenComplete(_finish);
+      });
     }
   }
 

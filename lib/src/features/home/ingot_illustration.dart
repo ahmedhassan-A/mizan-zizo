@@ -7,7 +7,8 @@ import '../../theme/tilt.dart';
 /// سبيكتان متراكبتان بأوجه ثلاثية بسيطة ودرجات من ذهب اللوحة الحالية.
 /// زخرفة صرفة داخل بطاقة المحفظة، لا تحمل بيانات ولا توحي برقم.
 /// عتبة تكبير الخط الموحّدة للزخارف المجسّمة: فوق ×1.3 تُسقَط الزخرفة لتبقى المساحة للنص.
-bool mizanLargeText(BuildContext context) => MediaQuery.textScalerOf(context).scale(14) / 14 > 1.3;
+bool mizanLargeText(BuildContext context) =>
+    MediaQuery.textScalerOf(context).scale(14) / 14 > 1.3;
 
 class MizanIngotMark extends StatelessWidget {
   const MizanIngotMark({super.key, this.size = 56});
@@ -25,16 +26,18 @@ class MizanIngotMark extends StatelessWidget {
     return SizedBox.square(
       dimension: size,
       child: ExcludeSemantics(
-        child: MizanTiltLayer(child: Image.asset(
-          'assets/3d/ingots.png',
-          width: size,
-          height: size,
-          fit: BoxFit.contain,
-          filterQuality: FilterQuality.medium,
-          frameBuilder: (context, child, frame, sync) =>
-              (frame == null && !sync) ? fallback : child,
-          errorBuilder: (context, e, s) => fallback,
-        )),
+        child: MizanTiltLayer(
+          child: Image.asset(
+            'assets/3d/ingots.png',
+            width: size,
+            height: size,
+            fit: BoxFit.contain,
+            filterQuality: FilterQuality.medium,
+            frameBuilder: (context, child, frame, sync) =>
+                (frame == null && !sync) ? fallback : child,
+            errorBuilder: (context, e, s) => fallback,
+          ),
+        ),
       ),
     );
   }
@@ -65,7 +68,11 @@ class IngotPainter extends CustomPainter {
 
     // ظل ملامسة ناعم تحت السبيكة يعطي وزنًا وعمقًا.
     canvas.drawOval(
-      Rect.fromCenter(center: Offset(center.dx + depth * 0.6, center.dy + 2), width: w * 1.05, height: h * 0.34),
+      Rect.fromCenter(
+        center: Offset(center.dx + depth * 0.6, center.dy + 2),
+        width: w * 1.05,
+        height: h * 0.34,
+      ),
       Paint()
         ..color = const Color(0xFF000000).withValues(alpha: 0.55)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
@@ -84,7 +91,11 @@ class IngotPainter extends CustomPainter {
         ..shader = LinearGradient(
           begin: Alignment.bottomCenter,
           end: Alignment.topCenter,
-          colors: [_shade(gold, 0.50), _shade(gold, 0.86), _lighten(gold, 0.04)],
+          colors: [
+            _shade(gold, 0.50),
+            _shade(gold, 0.86),
+            _lighten(gold, 0.04),
+          ],
           stops: const [0, 0.6, 1],
         ).createShader(bounds),
     );
@@ -182,8 +193,20 @@ class IngotPainter extends CustomPainter {
         ).createShader(Offset.zero & size),
     );
     // سبيكة سفلى عريضة وأخرى أصغر فوقها بإزاحة خفيفة.
-    _ingot(canvas, Offset(cx - 2, size.height * 0.78), size.width * 0.74, size.height * 0.26, 5);
-    _ingot(canvas, Offset(cx + 3, size.height * 0.48), size.width * 0.56, size.height * 0.22, 4);
+    _ingot(
+      canvas,
+      Offset(cx - 2, size.height * 0.78),
+      size.width * 0.74,
+      size.height * 0.26,
+      5,
+    );
+    _ingot(
+      canvas,
+      Offset(cx + 3, size.height * 0.48),
+      size.width * 0.56,
+      size.height * 0.22,
+      4,
+    );
   }
 
   @override
@@ -214,48 +237,55 @@ class MizanCoinsMark extends StatelessWidget {
   Widget build(BuildContext context) {
     if (mizanLargeText(context)) return fallback;
     Widget img() => Image.asset(
-          asset,
-          width: size,
-          height: size,
-          fit: BoxFit.contain,
-          filterQuality: FilterQuality.medium,
-          errorBuilder: (context, e, s) => fallback,
-        );
-    return IgnorePointer(
-      child: ExcludeSemantics(
-        child: MizanTiltLayer(child: reflect
-            ? SizedBox(
-                width: size,
-                height: size,
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Positioned(
-                      left: 0,
-                      top: size * 0.9,
-                      width: size,
-                      height: size * 0.38,
-                      child: ShaderMask(
-                        blendMode: BlendMode.dstIn,
-                        shaderCallback: (r) => const LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [Color(0xB3FFFFFF), Color(0x00FFFFFF)],
-                        ).createShader(r),
-                        child: ClipRect(
-                          child: Align(
-                            alignment: Alignment.topCenter,
-                            heightFactor: 0.38,
-                            child: Transform.flip(flipY: true, child: img()),
+      asset,
+      width: size,
+      height: size,
+      fit: BoxFit.contain,
+      filterQuality: FilterQuality.medium,
+      errorBuilder: (context, e, s) => fallback,
+    );
+    return RepaintBoundary(
+      child: IgnorePointer(
+        child: ExcludeSemantics(
+          child: MizanTiltLayer(
+            child: reflect
+                ? SizedBox(
+                    width: size,
+                    height: size,
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Positioned(
+                          left: 0,
+                          top: size * 0.9,
+                          width: size,
+                          height: size * 0.38,
+                          child: ShaderMask(
+                            blendMode: BlendMode.dstIn,
+                            shaderCallback: (r) => const LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [Color(0xB3FFFFFF), Color(0x00FFFFFF)],
+                            ).createShader(r),
+                            child: ClipRect(
+                              child: Align(
+                                alignment: Alignment.topCenter,
+                                heightFactor: 0.38,
+                                child: Transform.flip(
+                                  flipY: true,
+                                  child: img(),
+                                ),
+                              ),
+                            ),
                           ),
                         ),
-                      ),
+                        img(),
+                      ],
                     ),
-                    img(),
-                  ],
-                ),
-              )
-            : img()),
+                  )
+                : img(),
+          ),
+        ),
       ),
     );
   }
@@ -309,15 +339,16 @@ class Mizan3dIcon extends StatelessWidget {
     return SizedBox.square(
       dimension: size,
       child: ExcludeSemantics(
-        child: MizanTiltLayer(child: Image.asset(
+        child: Image.asset(
           'assets/3d/$name.png',
           width: size,
           height: size,
           fit: BoxFit.contain,
           filterQuality: FilterQuality.medium,
-          frameBuilder: (context, child, frame, sync) => (frame == null && !sync) ? fallback : child,
+          frameBuilder: (context, child, frame, sync) =>
+              (frame == null && !sync) ? fallback : child,
           errorBuilder: (context, e, s) => fallback,
-        )),
+        ),
       ),
     );
   }

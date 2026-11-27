@@ -17,6 +17,7 @@ import 'features/compare/compare_screen.dart';
 import 'features/auth/login_screen.dart';
 import 'features/home/home_screen.dart';
 import 'features/intro/launch_intro.dart';
+import 'theme/tilt.dart';
 import 'features/jewelry/jewelry_screen.dart';
 import 'features/auth/forgot_screen.dart';
 import 'features/widgets/offline_banner.dart';
@@ -144,7 +145,16 @@ class _MizanAppState extends ConsumerState<MizanApp> with WidgetsBindingObserver
           children: [
             KeyedSubtree(
               key: ValueKey(UiLang.english),
-              child: ContentWidth(child: child ?? const SizedBox.shrink()),
+              child: NotificationListener<ScrollNotification>(
+                onNotification: (n) {
+                  if (n.depth == 0) {
+                    if (n is ScrollStartNotification) MizanTilt.instance.scrolling = true;
+                    if (n is ScrollEndNotification) MizanTilt.instance.scrolling = false;
+                  }
+                  return false;
+                },
+                child: ContentWidth(child: child ?? const SizedBox.shrink()),
+              ),
             ),
             if (locked)
               const Positioned.fill(

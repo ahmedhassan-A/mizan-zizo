@@ -35,6 +35,8 @@ void main() {
   });
 
   test('filter: steady phone gives zero, a lean gives a clamped signed offset', () {
+    var ms = 0;
+    t.clock = () => DateTime.fromMillisecondsSinceEpoch(1000000 + (ms += 100));
     for (var i = 0; i < 20; i++) {
       t.feed([0, 6, 7]);
     }
@@ -42,11 +44,14 @@ void main() {
     for (var i = 0; i < 40; i++) {
       t.feed([9.8, 6, 0]);
     }
-    expect(t.offset.value.dx, closeTo(1.0, 0.05));
+    expect(t.offset.value.dx, closeTo(1.0, 0.1));
     expect(t.offset.value.dx, lessThanOrEqualTo(1.0));
     expect(t.offset.value.dy.abs(), lessThan(0.1));
+    // الرعشة الصغيرة داخل المنطقة الميتة لا تنشر شيئًا
+    final held = t.offset.value;
     t.feed([double.nan, 1, 1]);
     t.feed([1]);
+    expect(t.offset.value, held);
     expect(t.offset.value.dx.isFinite, isTrue);
   });
 
