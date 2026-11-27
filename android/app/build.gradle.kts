@@ -23,6 +23,8 @@ val hasReleaseKey = listOf("storeFile", "storePassword", "keyAlias", "keyPasswor
 // معرّف تطبيق AdMob. debug: المعرّف التجريبي الرسمي من Google فقط (إعلانات اختبار موسومة).
 // release/profile: من -PADMOB_APP_ID أو متغير بيئة، والبناء يفشل إن غاب أو كان تجريبيًا
 // (لا معرّف فارغ ولا مخترع ولا تجريبي في الإصدار؛ فالغياب يُسقط التطبيق عند الإقلاع).
+// -PPROFILE_SAMPLE=true: profile builds may use the sample ID (debug-signed). Release is never exempt.
+val profileSampleBuild: Boolean = ((project.findProperty("PROFILE_SAMPLE") as String?) ?: System.getenv("PROFILE_SAMPLE")) == "true"
 val admobSampleAppId = "ca-app-pub-3940256099942544~3347511713"
 val admobRealAppId: String = (project.findProperty("ADMOB_APP_ID") as String?)
     ?: System.getenv("ADMOB_APP_ID") ?: ""
@@ -76,12 +78,18 @@ android {
         }
         // AGP 9 ينشئ profile مدمجًا (مُهيّأ من release) — نضبطه فقط ولا ننشئه.
         getByName("profile") {
-            manifestPlaceholders["admobAppId"] = admobRealAppId
+            if (profileSampleBuild) {
+                // Smoothness-test build only: Google's public sample ID, debug key, never published.
+                manifestPlaceholders["admobAppId"] = admobSampleAppId
+                signingConfig = signingConfigs.getByName("debug")
+            } else {
+                manifestPlaceholders["admobAppId"] = admobRealAppId
+            }
         }
     }
     gradle.taskGraph.whenReady {
         val releaseLike = allTasks.any { t ->
-            t.project == project && (t.name.contains("Release") || t.name.contains("Profile"))
+            t.project == project && (t.name.contains("Release") || (t.name.contains("Profile") && !profileSampleBuild))
         }
         if (releaseLike) {
             val ok = Regex("^ca-app-pub-[0-9]{16}~[0-9]{10}$").matches(admobRealAppId)
