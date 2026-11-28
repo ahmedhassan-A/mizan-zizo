@@ -132,6 +132,25 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
     }
   }
 
+  Future<void> _facebook() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final auth = ref.read(authProvider.notifier);
+    if (!auth.isConfigured) {
+      messenger.showSnackBar(SnackBar(content: Text(tr('تسجيل الدخول مش متفعل في النسخة دي', 'Sign-in is not enabled in this version'))));
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      await auth.signInWithFacebook();
+    } on AuthFailure catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.code == 'oauth_unavailable' ? e.message : _arabic(e))));
+    } catch (_) {
+      messenger.showSnackBar(SnackBar(content: Text(tr('حصلت مشكلة في الاتصال — جرب تاني', 'Connection problem. Try again'))));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _toggle() async {
     if (_switching || _busy) return;
     final reduce = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
@@ -381,6 +400,29 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
               ],
             ),
           ),
+          if (ref.read(authProvider.notifier).facebookAvailable) ...[
+            const SizedBox(height: MizanSpacing.x2),
+            OutlinedButton(
+              key: const Key('login-facebook'),
+              onPressed: _busy ? null : _facebook,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Colors.white,
+                minimumSize: const Size(0, 48),
+                backgroundColor: Colors.white.withValues(alpha: 0.05),
+                side: BorderSide(color: Colors.white.withValues(alpha: 0.2)),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(MizanRadii.md)),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const ExcludeSemantics(child: Text('f', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, height: 1, color: Color(0xFF4C8DFF)))),
+                  const SizedBox(width: 10),
+                  Flexible(child: Text(tr('الدخول بفيسبوك', 'Continue with Facebook'), textAlign: TextAlign.center)),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: MizanSpacing.x4),
           Center(
             child: Wrap(

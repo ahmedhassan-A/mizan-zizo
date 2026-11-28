@@ -68,6 +68,16 @@ class AuthController extends Notifier<AuthState> {
   /// هل البناء يقدر يبدأ دخول جوجل (بوابة Supabase فقط؛ الخادم لازم يكون مفعّل المزوّد).
   bool get googleAvailable => ref.read(authGatewayProvider) is OAuthSignIn;
 
+  /// مقفول افتراضيًّا: زرار فيسبوك يظهر فقط مع `--dart-define=FACEBOOK_LOGIN=true` بعد ما المالك يجهّز تطبيق Meta
+  /// ويفعّل المزوّد في Supabase (غير كده الضغط عليه يفشل عند الخادم).
+  bool get facebookAvailable => ref.read(facebookLoginProvider) && ref.read(authGatewayProvider) is OAuthSignIn;
+
+  Future<void> signInWithFacebook() async {
+    final g = _g;
+    if (g is! OAuthSignIn) throw AuthFailure(tr('الدخول بفيسبوك مش متاح في النسخة دي', 'Facebook sign-in is not available in this version'), code: 'oauth_unavailable');
+    await (g as OAuthSignIn).signInWithFacebook();
+  }
+
   Future<void> signInWithGoogle() async {
     final g = _g;
     if (g is! OAuthSignIn) throw AuthFailure(tr('الدخول بجوجل مش متاح في النسخة دي', 'Google sign-in is not available in this version'), code: 'oauth_unavailable');
@@ -129,6 +139,8 @@ class AuthController extends Notifier<AuthState> {
 
 /// خطافات تعمل قبل الخروج/الحذف وما زالت الجلسة قائمة (مثل إزالة توكن الإشعارات). أفضل جهد.
 final signOutHooksProvider = Provider<List<Future<void> Function()>>((ref) => const []);
+
+final facebookLoginProvider = Provider<bool>((ref) => const bool.fromEnvironment('FACEBOOK_LOGIN'));
 
 final recoveryByCodeProvider = Provider<bool>((ref) => const bool.fromEnvironment('RECOVERY_BY_CODE'));
 
