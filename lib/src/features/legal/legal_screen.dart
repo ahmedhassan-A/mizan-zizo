@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../core/contact.dart';
 import '../../core/ui_lang.dart';
 
 import '../../theme/app_theme.dart';
@@ -69,6 +70,19 @@ class LegalScreen extends StatelessWidget {
                     'Global gold and silver prices come from gold-api.com, and the dollar and currency rates from Frankfurter (reference rates from central banks). Local jeweller prices are not from a licensed source, so all buy and sell numbers are estimates.'),
                     key: const ValueKey('legal-sources'),
                     style: TextStyle(color: p.muted, fontSize: MizanType.s14, height: 1.7),
+                  ),
+                  const SizedBox(height: MizanSpacing.x3),
+                  Text(tr('تواصل معنا', 'Contact us'), style: TextStyle(color: p.text, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 6),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: SelectableText(kSupportEmail,
+                          key: const ValueKey('legal-contact-email'),
+                          textDirection: TextDirection.ltr,
+                          style: TextStyle(color: p.muted, fontSize: MizanType.s14, height: 1.7)),
+                    ),
                   ),
                 ],
               ),
