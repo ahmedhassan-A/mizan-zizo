@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/strings_ext.dart';
-import 'package:flutter/services.dart';
 import '../../core/assets/catalog.dart';
 import '../../core/contact.dart';
 import '../../core/format/numfmt.dart';
@@ -153,11 +152,8 @@ class MoreScreen extends ConsumerWidget {
               leading: Icon(Icons.mail_outline, color: p.gold, size: 20),
               title: Text(tr('تواصل معنا', 'Contact us'), style: TextStyle(color: p.text)),
               subtitle: Text(kSupportEmail, style: TextStyle(color: p.faint, fontSize: MizanType.s12)),
-              trailing: Icon(Icons.copy_outlined, color: p.faint, size: 18),
-              onTap: () {
-                Clipboard.setData(const ClipboardData(text: kSupportEmail));
-                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('تم نسخ البريد', 'Email copied'))));
-              },
+              trailing: Icon(UiLang.chevron, color: p.faint, size: 20),
+              onTap: () => openSupportEmail(context),
             ),
           ],
         ),

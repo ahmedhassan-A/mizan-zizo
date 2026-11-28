@@ -78,10 +78,13 @@ class LegalScreen extends StatelessWidget {
                     alignment: AlignmentDirectional.centerStart,
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
-                      child: SelectableText(kSupportEmail,
-                          key: const ValueKey('legal-contact-email'),
-                          textDirection: TextDirection.ltr,
-                          style: TextStyle(color: p.muted, fontSize: MizanType.s14, height: 1.7)),
+                      child: InkWell(
+                        key: const ValueKey('legal-contact-email'),
+                        onTap: () => openSupportEmail(context),
+                        child: Text(kSupportEmail,
+                            textDirection: TextDirection.ltr,
+                            style: TextStyle(color: p.gold, fontSize: MizanType.s14, height: 1.7, decoration: TextDecoration.underline)),
+                      ),
                     ),
                   ),
                 ],
