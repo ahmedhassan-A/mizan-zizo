@@ -39,3 +39,9 @@ Gates false (drive backup, account deletion, push sender); manifest: allowBackup
 - Reviewed: push_display.dart (recipient isolation by uid marker, payload allow-list, length cap on rule id), live_provider.dart (HTTPS only, hosts fixed, 1 MB cap, timeouts, 429 cooldown, response shape checks).
 - Finding (low, fixed): upstream price values had no sanity range, so a corrupted reply (for example gold near zero) would be shown as live. Added wide plausibility bounds (gold 300-50000 USD/oz, silver 3-2000, FX 0.001-5000 per USD). A rejected value keeps the last good snapshot. 5 new tests, test/live_provider_test.dart 18 pass, exit 0, log /tmp/audit/live.txt.
 - Still not reviewed: sync_engine, portfolio_db, alerts_db, drive_backup, features screens, remaining migrations, live RLS run, on-device.
+
+## Pass 4 (grep-level review, not line by line)
+- sync_engine / portfolio_db / alerts_db: every query binds values with `?`; only constant table names are interpolated. Owner scoping (owner_id) on conflicts, sale recovery, restore; `_guardOwner` blocks writing another owner's id; sync RPCs use auth.uid() on the server.
+- Ads: debug uses Google test units; CI passes test unit IDs; release/profile Gradle refuses sample or missing app ID (so no real ads without an explicit real ID).
+- Public keys only in CI defines (Supabase publishable key, Google web client ID). No secrets.
+- Still not reviewed line by line: sync_engine merge logic, drive_backup, features screens, remaining migrations, live RLS run, on-device.

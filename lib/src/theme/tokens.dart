@@ -67,16 +67,16 @@ class MizanPalette {
 
   /// الثيم الفاتح — الفصل 5.3.
   static const light = MizanPalette._(
-    bg: Color(0xFFF7F4EC),
+    bg: Color(0xFFFDFAF1),
     surface: Color(0xFFFFFFFF),
-    surface2: Color(0xFFF1EDE2),
-    hairline: Color(0x1A2B2416), // أسود دافئ 10%
+    surface2: Color(0xFFF8F0DE),
+    hairline: Color(0x1A2A2618), // أسود دافئ 10%
     text: Color(0xFF17140E),
-    muted: Color(0xFF6F6A5C),
+    muted: Color(0xFF6C6A60),
     faint: Color(0xFF6D6A61),
-    gold: Color(0xFF896419),
-    goldBright: Color(0xFFC9981F),
-    goldDeep: Color(0xFF6F5112),
+    gold: Color(0xFF8A691E),
+    goldBright: Color(0xFFC49C28),
+    goldDeep: Color(0xFF685020),
     silver: Color(0xFF616B76),
     up: Color(0xFF0F7950),
     down: Color(0xFFC03939),

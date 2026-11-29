@@ -93,7 +93,7 @@ void main() {
       await expectLater(find.byType(LaunchIntro), matchesGoldenFile('goldens/intro_enter.png'));
     });
 
-    for (final (ms, name) in [(650, 'intro_coin_mid_fall'), (850, 'intro_coin_landing'), (1150, 'intro_coin_bounce')]) {
+    for (final (ms, name) in [(450, 'intro_gem_appear'), (820, 'intro_gem_flare'), (1300, 'intro_gem_name'), (2100, 'intro_gem_final')]) {
       testWidgets('الجنيه عند $ms ms', (tester) async {
         await tester.binding.setSurfaceSize(const Size(390, 700));
         tester.view.physicalSize = const Size(390, 700);
