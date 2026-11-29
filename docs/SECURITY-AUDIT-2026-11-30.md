@@ -34,3 +34,8 @@ Gates false (drive backup, account deletion, push sender); manifest: allowBackup
 - migrations 0002, 0004-0006, 0008, 0014-0018, 0021-0023 and supabase/pending/0023; and all migrations run against rls_check.sql on a real database (needs a live DB; not run)
 - supabase/functions/push-alerts helpers (evaluate, eval_runner, recipients, spot, decimal, derive)
 - Runtime/device testing (not possible from here)
+
+## Pass 3
+- Reviewed: push_display.dart (recipient isolation by uid marker, payload allow-list, length cap on rule id), live_provider.dart (HTTPS only, hosts fixed, 1 MB cap, timeouts, 429 cooldown, response shape checks).
+- Finding (low, fixed): upstream price values had no sanity range, so a corrupted reply (for example gold near zero) would be shown as live. Added wide plausibility bounds (gold 300-50000 USD/oz, silver 3-2000, FX 0.001-5000 per USD). A rejected value keeps the last good snapshot. 5 new tests, test/live_provider_test.dart 18 pass, exit 0, log /tmp/audit/live.txt.
+- Still not reviewed: sync_engine, portfolio_db, alerts_db, drive_backup, features screens, remaining migrations, live RLS run, on-device.

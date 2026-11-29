@@ -196,4 +196,21 @@ void main() {
     await expectLater(defaultHttpGetText(Uri.parse('http://127.0.0.1:${server.port}/')), throwsA(isA<SpotUnavailable>()));
     expect(sw.elapsed, lessThan(const Duration(seconds: 5)));
   });
+
+  group('implausible upstream values are rejected, not shown as live', () {
+    for (final c in [
+      ('gold near zero', () => fake(xau: metal('XAU', '0.5'))),
+      ('gold 100x', () => fake(xau: metal('XAU', '354000.0'))),
+      ('silver near zero', () => fake(xag: metal('XAG', '0.01', at: '2026-11-22T20:32:39Z'))),
+      ('usd/egp absurd', () => fake(fx: _fx.replaceAll('53.856', '53856000'))),
+    ]) {
+      test(c.$1, () {
+        expect(() => LiveSpotProvider(get: c.$2(), now: () => _now).fetch(), throwsA(isA<SpotUnavailable>()));
+      });
+    }
+    test('current-market values still pass', () async {
+      final b = await LiveSpotProvider(get: fake(xau: metal('XAU', '3668.5')), now: () => _now).fetch();
+      expect(b.xauUsd, d('3668.5'));
+    });
+  });
 }

@@ -80,6 +80,17 @@ Decimal _positive(Object? v, String what) {
   return d;
 }
 
+/// حدود معقولة واسعة جدًا تكشف رد المصدر المعطوب (صفر تقريبًا أو أضعاف مضاعفة)، ولا تمثل سعرًا ولا توقعًا للسوق:
+/// قيمة خارجها تُرفض فتبقى آخر لقطة سليمة بدل عرض رقم خاطئ كأنه حي.
+const kXauUsdPlausible = (min: 300, max: 50000);
+const kXagUsdPlausible = (min: 3, max: 2000);
+const kFxPerUsdPlausible = (min: 0.001, max: 5000);
+
+void _inRange(Decimal d, ({num min, num max}) r, String what) {
+  final v = d.toDouble();
+  if (v < r.min || v > r.max) throw SpotUnavailable('implausible value: $what');
+}
+
 /// مزود الأسعار العالمية الحية (docs/PRICE-SOURCES.md):
 /// المعادن من gold-api.com (دولار للأوقية التروي)، والدولار والعملات من Frankfurter
 /// (أسعار مرجعية يومية). الناتج موسوم global (مشتق عالمي × دولار)، لا سوق محلي.
@@ -125,6 +136,7 @@ class LiveSpotProvider implements SpotProvider {
       throw SpotUnavailable('mismatched response for $symbol');
     }
     final price = _positive(j['price'], symbol);
+    _inRange(price, symbol == 'XAU' ? kXauUsdPlausible : kXagUsdPlausible, symbol);
     final ts = DateTime.tryParse('${j['updatedAt']}');
     if (ts == null || !ts.isUtc && !'${j['updatedAt']}'.endsWith('Z')) {
       throw SpotUnavailable('invalid timestamp for $symbol');
@@ -171,6 +183,7 @@ class LiveSpotProvider implements SpotProvider {
     for (final e in fx) {
       if (e is Map && e['base'] == 'USD' && e['quote'] is String && _fxQuotes.contains(e['quote'])) {
         perUsd[e['quote'] as String] = _positive(e['rate'], 'USD/${e['quote']}');
+        _inRange(perUsd[e['quote'] as String]!, kFxPerUsdPlausible, 'USD/${e['quote']}');
         final d = DateTime.tryParse('${e['date']}');
         if (d == null) throw SpotUnavailable('invalid date for ${e['quote']}');
         final du = DateTime.utc(d.year, d.month, d.day);
