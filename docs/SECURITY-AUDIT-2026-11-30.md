@@ -9,21 +9,28 @@ Scope honesty: this is NOT a completed line-by-line review of the whole app. 111
 - Secret scan of all tracked files (regex set in test + manual grep)
 - pubspec dependency freshness (flutter pub outdated)
 
+## REVIEWED in pass 2 (read in full)
+- lib/src/data/auth_callback.dart (only our 2 hosts, exactly one code, raw tokens/malformed fragments rejected), lib/src/data/secure_session_storage.dart (Keystore storage, fail-closed on read errors, sign-out marker)
+- lib/src/data/backup_service.dart decodeBackup (size cap 12M chars, format/version/checksum, per-field type and range checks, id regex, asset whitelist), backup_crypto header bounds
+- migrations 0001, 0003 (sync_pull/sync_push: invoker rights so RLS applies, table whitelist, columns from information_schema through quote_ident, values bound), 0007, 0009, 0010 to 0013 (device tokens: possession secret, ownership), 0019, 0020 (grant hygiene)
+- .github/workflows/android-build.yml (workflow_dispatch only, permissions contents/actions read, actions pinned by SHA, no secrets used)
+
 ## Findings
 1. INFO: PIN hash comparison in verifyPinHash uses `==` on strings (not constant time). Local-only, attacker needs the device and the secure-storage value; PBKDF2 100k iterations plus lockout apply. Low. Not changed.
 2. INFO: gold-ohlc-daily has verify_jwt=true but the JWT is the public anon key, so any holder of the app can call it. Bounded by design: server-computed day, one upstream call per UTC day, atomic claim. Residual: someone can trigger the one daily call early. Accepted in config.toml comments.
 3. INFO: custom-scheme deep links (app.mizan.mizan://) can be claimed by another installed app. Mitigated by PKCE (single code, raw tokens and unknown hosts rejected, tested). Residual risk: a malicious app could receive the code but not the PKCE verifier.
 4. INFO: pinned debug keystore (android/ci/mizan-debug.keystore, password "android") is committed on purpose in the private repo. It is a debug key only; release builds never use it (tested). Anyone with the repo can sign a debug-key APK that Google's Android OAuth client would accept for this package. Acceptable while the repo stays private and the consent screen stays in Testing.
 5. INFO: 3 direct deps have newer patch versions (decimal 3.2.7, sqlite3 3.9.2, cupertino_icons 2.0.0 major). No known advisory checked (no advisory database available offline). Not upgraded (no new dependency changes without review).
-6. INFO: flutter analyze: 0 errors, 57 info/warnings, one is invalid_use_of_visible_for_testing_member in tool/ (not shipped).
+6. INFO: plain (unencrypted) backups are integrity-checked with an unkeyed SHA-256, so a crafted file with a matching checksum is accepted if every field passes validation. This is user-initiated import and fields are bounded, so the effect is limited to the user's own local data. Encrypted backups are authenticated (Poly1305).
+7. INFO: Supabase `authenticated` role includes anonymous-sign-in users if anonymous sign-in were ever enabled on the project; the app never calls signInAnonymously, and push-alerts rejects anonymous users. Keep anonymous sign-ins disabled in the Supabase dashboard (not verified live in this pass).
+8. INFO: flutter analyze: 0 errors, 57 info/warnings, one is invalid_use_of_visible_for_testing_member in tool/ (not shipped).
 
 ## Verified by test (test/security_invariants_test.dart, 17 tests)
 Gates false (drive backup, account deletion, push sender); manifest: allowBackup false, no cleartext, not debuggable, only INTERNET + POST_NOTIFICATIONS, one exported activity, no services/receivers/providers, deep links limited to two hosts; backup rules exclude all domains; release build never falls back to debug key; no http:// URLs, no key/secret patterns, debug prints only under kDebugMode; SQL string interpolation only for fixed table identifiers with values bound by ?; launchUrl only external; every public table in migrations has RLS enabled; every SECURITY DEFINER function pins search_path.
 
 ## NOT YET REVIEWED (still to do)
-- lib/src/data: auth_gateway, auth_callback, auth_state, secure_session_storage, sync_engine, portfolio_db, alerts_db, backup_service, drive_backup, push_service, push_display, live pricing providers
+- lib/src/data: auth_gateway (partly), auth_state, sync_engine, portfolio_db, alerts_db, rest of backup_service, drive_backup, push_service, push_display, pricing providers, ad_consent, rewarded_ad
 - lib/src/features/* screens (input validation, error messages leaking details, account deletion flow, backup import path: file_picker -> parse)
-- supabase migrations 0001-0023 line by line against rls_check.sql on a real database (the repo's RLS check needs a live DB; not run in this pass)
+- migrations 0002, 0004-0006, 0008, 0014-0018, 0021-0023 and supabase/pending/0023; and all migrations run against rls_check.sql on a real database (needs a live DB; not run)
 - supabase/functions/push-alerts helpers (evaluate, eval_runner, recipients, spot, decimal, derive)
-- CI workflow permissions, third-party Action pinning
 - Runtime/device testing (not possible from here)
