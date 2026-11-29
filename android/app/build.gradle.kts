@@ -59,6 +59,14 @@ android {
     }
 
     signingConfigs {
+        // مفتاح debug ثابت (عام ومش سر، للتجارب فقط) عشان بصمة SHA-1 تفضل واحدة بين البنايات
+        // وتشتغل معاها عميل Android OAuth بتاع جوجل. مش مفتاح إصدار ومينفعش يُنشر بيه.
+        getByName("debug") {
+            storeFile = rootProject.file("ci/mizan-debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
         if (hasReleaseKey) {
             create("release") {
                 storeFile = rootProject.file(keyProps.getProperty("storeFile"))
