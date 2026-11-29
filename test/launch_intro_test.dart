@@ -72,7 +72,7 @@ void main() {
   group('اللقطات الذهبية', () {
     setUpAll(_loadArabicFonts);
 
-    testWidgets('لحظة الاستواء: الميزان مستوٍ والاسم ظاهر', (tester) async {
+    testWidgets('لحظة الاستقرار: الجنيه مستوٍ عليه ميزان والاسم ظاهر', (tester) async {
       await tester.binding.setSurfaceSize(const Size(390, 700));
       tester.view.physicalSize = const Size(390, 700);
       tester.view.devicePixelRatio = 1.0;
@@ -83,7 +83,7 @@ void main() {
       await expectLater(find.byType(LaunchIntro), matchesGoldenFile('goldens/intro_settle.png'));
     });
 
-    testWidgets('لحظة الدخول: الميزان مائل والاسم لم يظهر', (tester) async {
+    testWidgets('لحظة الدخول: الجنيه لسه بيسقط والاسم لم يظهر', (tester) async {
       await tester.binding.setSurfaceSize(const Size(390, 700));
       tester.view.physicalSize = const Size(390, 700);
       tester.view.devicePixelRatio = 1.0;
@@ -92,5 +92,17 @@ void main() {
       await tester.pump(const Duration(milliseconds: 350));
       await expectLater(find.byType(LaunchIntro), matchesGoldenFile('goldens/intro_enter.png'));
     });
+
+    for (final (ms, name) in [(650, 'intro_coin_mid_fall'), (850, 'intro_coin_landing'), (1150, 'intro_coin_bounce')]) {
+      testWidgets('الجنيه عند $ms ms', (tester) async {
+        await tester.binding.setSurfaceSize(const Size(390, 700));
+        tester.view.physicalSize = const Size(390, 700);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(_wrap(LaunchIntro(onDone: () {})));
+        await tester.pump(Duration(milliseconds: ms));
+        await expectLater(find.byType(LaunchIntro), matchesGoldenFile('goldens/$name.png'));
+      });
+    }
   });
 }

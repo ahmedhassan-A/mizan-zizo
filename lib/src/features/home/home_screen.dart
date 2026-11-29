@@ -700,7 +700,7 @@ class _SparkPainter extends CustomPainter {
         final reflCurve = _monotone(reflPts);
         canvas.save();
         canvas.clipRect(Rect.fromLTWH(0, yb, size.width, reflBand));
-        if (!light) {
+        {
           canvas.drawPath(
             reflCurve,
             Paint()
@@ -711,7 +711,7 @@ class _SparkPainter extends CustomPainter {
               ..shader = LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                colors: [line.withValues(alpha: 0.28), line.withValues(alpha: 0)],
+                colors: [line.withValues(alpha: light ? 0.14 : 0.28), line.withValues(alpha: 0)],
               ).createShader(Rect.fromLTWH(0, yb, size.width, reflBand)));
         }
         canvas.restore();

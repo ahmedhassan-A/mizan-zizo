@@ -21,6 +21,20 @@ void main() {
     });
   });
 
+  group('login-callback (Google sign-in / signup confirm) is accepted with a single PKCE code', () {
+    test('code in query is safe', () {
+      expect(isSafeAuthCallbackUri(u('app.mizan.mizan://login-callback?code=abc123')), isTrue);
+      expect(classifyAuthCallbackUri(u('app.mizan.mizan://login-callback?code=abc123')), AuthCallbackKind.safeCode);
+    });
+    test('raw tokens on login-callback are still rejected', () {
+      expect(isSafeAuthCallbackUri(u('app.mizan.mizan://login-callback#access_token=a&refresh_token=b')), isFalse);
+      expect(classifyAuthCallbackUri(u('app.mizan.mizan://login-callback#access_token=a&refresh_token=b')), AuthCallbackKind.unsafe);
+    });
+    test('other hosts are still not ours', () {
+      expect(classifyAuthCallbackUri(u('app.mizan.mizan://evil?code=abc')), AuthCallbackKind.notOurs);
+    });
+  });
+
   group('rejected: implicit-token fixation attempts', () {
     test('recovery tokens in fragment (the reported attack)', () {
       expect(

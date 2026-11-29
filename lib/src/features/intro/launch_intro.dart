@@ -8,7 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../theme/app_theme.dart';
 import '../auth/login_screen.dart' show GoldRibbonPainter;
 
-/// افتتاحية الإطلاق: ميزان ذهبي يدخل مائلًا ويستوي، ثم يظهر الاسم.
+/// افتتاحية الإطلاق: جنيه ذهب يسقط ويلف ويستقر وعليه «ميزان»، ثم يظهر الاسم.
 /// خفيفة بالكامل (رسم متجهي بلا أصول)، لا تؤخر جاهزية التطبيق — تُرسم فوقه
 /// وهو جاهز تحتها، ولمسة واحدة تتخطاها. من يفضّل تقليل الحركة لا يراها أصلًا.
 class LaunchIntro extends StatefulWidget {
@@ -150,7 +150,7 @@ class _LaunchIntroState extends State<LaunchIntro>
                             width: 220,
                             height: 200,
                             child: CustomPaint(
-                              painter: _BalancePainter(
+                              painter: _CoinDropPainter(
                                 t: bt,
                                 gold: p.gold,
                                 goldBright: p.goldBright,
@@ -175,12 +175,12 @@ class _LaunchIntroState extends State<LaunchIntro>
   }
 }
 
-/// يرسم الميزان بحجم وعمق حقيقيين: وجهان لكل جزء (جانب داكن وأمامي متدرّج)،
-/// إضاءة من أعلى اليمين (لمعة على الحواف المقابلة)، ظل أرضي يتنفس مع الارتفاع،
-/// وتوهّج خلف المفصل. الدخول يدور قليلًا حول المحور الرأسي بمنظور خفيف.
-/// كل الألوان من الرموز المعتمدة فقط، وبلا مكتبات ثلاثية الأبعاد.
-class _BalancePainter extends CustomPainter {
-  _BalancePainter({
+/// افتتاحية الجنيه الذهب: يسقط من فوق وهو يلف حول محوره الرأسي، يرتد ارتدادة صغيرة
+/// ويستقر مستويًا وعليه «ميزان». الدوران مجسَّم بتضييق عرض القرص بجيب التمام،
+/// والنص على وجه القرص مسطح تمامًا وغير مائل عند الاستقرار (يُضغط أفقيًا فقط أثناء اللف).
+/// رسم متجهي بلا أصول، وكل الألوان من الرموز المعتمدة.
+class _CoinDropPainter extends CustomPainter {
+  _CoinDropPainter({
     required this.t,
     required this.gold,
     required this.goldBright,
@@ -189,215 +189,109 @@ class _BalancePainter extends CustomPainter {
   });
 
   final double t;
-  final Color gold;
-  final Color goldBright;
-  final Color goldDeep;
-  final Color bg;
+  final Color gold, goldBright, goldDeep, bg;
 
-  static const Offset _depth = Offset(
-    4.5,
-    5.5,
-  ); // إزاحة الوجه الجانبي نحو أسفل اليسار
-
-  Paint _face(Rect bounds, double opacity) => Paint()
-    ..shader = LinearGradient(
-      begin: Alignment.topCenter,
-      end: Alignment.bottomCenter,
-      colors: [
-        goldBright.withValues(alpha: opacity),
-        gold.withValues(alpha: opacity),
-        goldDeep.withValues(alpha: opacity),
-      ],
-      stops: const [0.0, 0.45, 1.0],
-    ).createShader(bounds);
-
-  Paint get _sidePaint => Paint()..color = goldDeep.withValues(alpha: 0.95);
+  static const double _r = 64;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final entrance = Curves.easeOutCubic.transform(
-      const Interval(0.0, 0.3).transform(t),
-    );
-    if (entrance <= 0) return;
     final cx = size.width / 2;
-    final baseY = size.height - 14;
-    final rise = (1 - entrance) * 46;
-    final opacity = entrance;
-
-    // العارضة: تبدأ مائلة ١٢ درجة وتتأرجح بتخميد حتى تستوي عند 0.7.
-    final settle = (t / 0.7).clamp(0.0, 1.0);
-    final angle = (1 - settle) * 12 * math.pi / 180 * math.cos(3 * math.pi * t);
-    // دوران دخول حول المحور الرأسي بمنظور خفيف: من ٢٠ درجة إلى صفر.
-    final tiltY =
-        (1 - Curves.easeOut.transform((t / 0.38).clamp(0.0, 1.0))) * -0.35;
-
-    canvas.save();
-    canvas.translate(cx, baseY + rise);
-    if (tiltY != 0) {
-      final m = Matrix4.identity()
-        ..setEntry(3, 2, 0.0012)
-        ..rotateY(tiltY);
-      canvas.transform(m.storage);
+    final groundY = size.height * 0.62;
+    // الارتفاع فوق الأرض (0 = ملامس) والزاوية حسب مرحلة الحركة.
+    double lift;
+    double angle;
+    if (t < 0.55) {
+      final k = t / 0.55;
+      lift = (1 - k * k) * 560;
+      angle = 5 * 2 * math.pi * Curves.easeOut.transform(k);
+    } else if (t < 0.78) {
+      final k = (t - 0.55) / 0.23;
+      lift = 26 * (1 - (2 * k - 1) * (2 * k - 1));
+      angle = 5 * 2 * math.pi + math.sin(k * math.pi) * 0.9;
+    } else {
+      final k = (t - 0.78) / 0.22;
+      lift = 0;
+      angle = 5 * 2 * math.pi + math.sin(k * math.pi * 3) * 0.25 * (1 - k);
     }
-
-    // ظل أرضي ناعم تحت القاعدة يخفت كلما ارتفع الميزان.
-    final shadowAlpha = 0.5 * opacity * (1 - (rise / 60).clamp(0.0, 1.0));
+    final cy = groundY - _r - lift;
+    final w = _r * math.cos(angle);
+    final aw = w.abs().clamp(2.0, _r);
+    // ظل أرضي: أصغر وأخف كلما ارتفع القرص.
+    final near = (1 - (lift / 560)).clamp(0.0, 1.0);
     canvas.drawOval(
-      Rect.fromCenter(center: const Offset(0, 8), width: 128, height: 15),
+      Rect.fromCenter(center: Offset(cx, groundY + 6), width: 150 * (0.45 + 0.55 * near) * (0.5 + 0.5 * (aw / _r)), height: 16 * (0.4 + 0.6 * near)),
       Paint()
-        ..color = bg.withValues(alpha: shadowAlpha)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7),
+        ..color = const Color(0xFF000000).withValues(alpha: 0.10 + 0.14 * near)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8),
     );
-
-    // توهّج الإضاءة خلف المفصل.
-    canvas.drawCircle(
-      const Offset(0, -122),
-      88,
-      Paint()
-        ..shader =
-            RadialGradient(
-              colors: [
-                gold.withValues(alpha: 0.16 * opacity),
-                gold.withValues(alpha: 0.0),
-              ],
-            ).createShader(
-              Rect.fromCircle(center: const Offset(0, -122), radius: 88),
-            ),
-    );
-
-    // القاعدة: طبقتان بوجهين — سطح علوي مائل مضاء وواجهة أمامية أغمق.
-    final baseTop = Path()
-      ..moveTo(-30, -14)
-      ..lineTo(30, -14)
-      ..lineTo(20, -24)
-      ..lineTo(-20, -24)
-      ..close();
-    final baseFront = Path()
-      ..moveTo(-30, -14)
-      ..lineTo(30, -14)
-      ..lineTo(30, 0)
-      ..lineTo(-30, 0)
-      ..close();
-    canvas.drawPath(baseTop.shift(_depth), _sidePaint);
-    canvas.drawPath(baseFront.shift(_depth), _sidePaint);
-    canvas.drawPath(
-      baseFront,
-      Paint()..color = goldDeep.withValues(alpha: opacity),
-    );
-    canvas.drawPath(
-      baseTop,
-      _face(const Rect.fromLTWH(-30, -24, 60, 12), opacity),
-    );
-    // لمعة حافة القاعدة العليا (جهة الضوء).
-    canvas.drawLine(
-      const Offset(-19, -23),
-      const Offset(19, -23),
-      Paint()
-        ..color = goldBright.withValues(alpha: 0.9 * opacity)
-        ..strokeWidth = 1.4,
-    );
-
-    // العمود: وجه جانبي ثم أمامي متدرّج، وحافة مضيئة يمينًا.
-    const pillar = Rect.fromLTWH(-5, -120, 10, 98);
-    canvas.drawRect(pillar.shift(_depth), _sidePaint);
-    canvas.drawRect(pillar, _face(pillar, opacity));
-    canvas.drawLine(
-      const Offset(4.2, -118),
-      const Offset(4.2, -26),
-      Paint()
-        ..color = goldBright.withValues(alpha: 0.65 * opacity)
-        ..strokeWidth = 1.2,
-    );
-
-    // المفصل: كرة بتدرّج قطري يوحي بالكروية، ولمعة صغيرة أعلى يمينه.
-    const pivot = Offset(0, -124);
-    canvas.drawCircle(pivot + _depth, 7.5, _sidePaint);
-    canvas.drawCircle(
-      pivot,
-      7.5,
+    if (cy + _r < -40) return;
+    // حافة القرص (سُمك): قرص أغمق مزاح قليلًا.
+    const edge = 7.0;
+    final rimRect = Rect.fromCenter(center: Offset(cx + (w >= 0 ? 1 : -1) * 0, cy + edge * 0.5), width: aw * 2 + 3, height: _r * 2);
+    canvas.drawOval(rimRect, Paint()..color = goldDeep);
+    final faceRect = Rect.fromCenter(center: Offset(cx, cy - edge * 0.25), width: aw * 2, height: _r * 2);
+    final front = w >= 0;
+    canvas.drawOval(
+      faceRect,
       Paint()
         ..shader = RadialGradient(
-          center: const Alignment(0.45, -0.45),
+          center: const Alignment(-0.4, -0.5),
           radius: 1.1,
-          colors: [
-            goldBright.withValues(alpha: opacity),
-            gold.withValues(alpha: opacity),
-            goldDeep.withValues(alpha: opacity),
-          ],
-          stops: const [0.0, 0.55, 1.0],
-        ).createShader(Rect.fromCircle(center: pivot, radius: 7.5)),
+          colors: [goldBright, gold, goldDeep],
+          stops: const [0.0, 0.6, 1.0],
+        ).createShader(faceRect),
     );
-    canvas.drawCircle(
-      pivot + const Offset(2.6, -2.6),
-      1.6,
-      Paint()..color = goldBright.withValues(alpha: opacity),
-    );
-
-    // مجموعة العارضة والكفّتين تدور حول المفصل.
-    canvas.save();
-    canvas.translate(0, -124);
-    canvas.rotate(angle);
-
-    const beam = Rect.fromLTWH(-94, -4.5, 188, 9);
-    final beamR = RRect.fromRectAndRadius(beam, const Radius.circular(4.5));
-    canvas.drawRRect(beamR.shift(_depth), _sidePaint);
-    canvas.drawRRect(beamR, _face(beam, opacity));
-    canvas.drawLine(
-      const Offset(-88, -3.2),
-      const Offset(88, -3.2),
+    // حلقة داخلية.
+    canvas.drawOval(
+      Rect.fromCenter(center: faceRect.center, width: aw * 2 * 0.82, height: _r * 2 * 0.82),
       Paint()
-        ..color = goldBright.withValues(alpha: 0.55 * opacity)
-        ..strokeWidth = 1.1,
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..color = goldDeep.withValues(alpha: 0.75),
     );
-
-    // الكفّتان: طبق مقعّر بحجم — حافة مضيئة وجسم متدرّج وداخل أغمق،
-    // وتبقى كل كفّة رأسية بالجاذبية مهما مالت العارضة.
-    for (final side in [-1.0, 1.0]) {
-      final x = 86 * side;
-      canvas.save();
-      canvas.translate(x, 0);
-      canvas.rotate(-angle);
-      final thread = Paint()
-        ..color = goldBright.withValues(alpha: 0.85 * opacity)
-        ..strokeWidth = 1.6;
-      canvas.drawLine(Offset.zero, const Offset(0, 32), thread);
-      // جسم الطبق (مملوء بتدرّج) فوق حوض داكن يوحي بالتقعر.
-      final bowl = Path()
-        ..moveTo(-21, 32)
-        ..quadraticBezierTo(0, 54, 21, 32)
-        ..close();
-      canvas.drawPath(bowl.shift(const Offset(2.5, 3)), _sidePaint);
-      canvas.drawPath(
-        bowl,
-        _face(const Rect.fromLTWH(-21, 32, 42, 20), opacity),
-      );
-      canvas.drawPath(
-        Path()
-          ..moveTo(-14, 33.5)
-          ..quadraticBezierTo(0, 46, 14, 33.5)
-          ..close(),
-        Paint()..color = goldDeep.withValues(alpha: 0.8 * opacity),
-      );
-      // الحافة المضيئة للطبق.
-      canvas.drawPath(
-        Path()
-          ..moveTo(-21, 32)
-          ..quadraticBezierTo(0, 54, 21, 32),
-        Paint()
-          ..color = goldBright.withValues(alpha: 0.7 * opacity)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.6
-          ..strokeCap = StrokeCap.round,
-      );
-      canvas.restore();
+    // النقش: «ميزان» على الوجه الأمامي، ونجمة بسيطة على الخلفي. الضغط الأفقي فقط، بلا ميل.
+    canvas.save();
+    canvas.translate(faceRect.center.dx, faceRect.center.dy);
+    canvas.scale(math.max(aw / _r, 0.02), 1);
+    if (front) {
+      final tp = TextPainter(
+        text: TextSpan(
+          text: tr('ميزان', 'Mizan'),
+          style: TextStyle(fontFamily: 'IBMPlexSansArabic', fontSize: 30, fontWeight: FontWeight.w600, color: goldDeep, height: 1.1),
+        ),
+        textDirection: TextDirection.rtl,
+      )..layout();
+      tp.paint(canvas, Offset(-tp.width / 2, -tp.height / 2));
+    } else {
+      final star = Path();
+      for (var i = 0; i < 10; i++) {
+        final rr = i.isEven ? 22.0 : 9.0;
+        final a = -math.pi / 2 + i * math.pi / 5;
+        final pt = Offset(rr * math.cos(a), rr * math.sin(a));
+        i == 0 ? star.moveTo(pt.dx, pt.dy) : star.lineTo(pt.dx, pt.dy);
+      }
+      star.close();
+      canvas.drawPath(star, Paint()..color = goldDeep);
     }
     canvas.restore();
-    canvas.restore();
+    // لمعة على الحافة العلوية اليسرى.
+    canvas.drawArc(
+      Rect.fromCenter(center: faceRect.center, width: aw * 2 * 0.92, height: _r * 2 * 0.92),
+      math.pi * 1.1,
+      math.pi * 0.35,
+      false,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3
+        ..strokeCap = StrokeCap.round
+        ..color = const Color(0xFFFFFFFF).withValues(alpha: 0.55),
+    );
   }
 
   @override
-  bool shouldRepaint(_BalancePainter old) => old.t != t;
+  bool shouldRepaint(_CoinDropPainter old) => old.t != t || old.gold != gold || old.goldDeep != goldDeep || old.goldBright != goldBright;
 }
+
 
 /// الاسم: يظهر بنعومة ثم يمرّ عليه شعاع ضوء ذهبي مرة واحدة (تلوين فقط، النص مسطّح بلا ميل).
 class _Wordmark extends StatelessWidget {

@@ -25,8 +25,12 @@ Map<String, String> _safeFragmentParams(Uri uri) {
   }
 }
 
+/// مضيفا الرجوع المسموحان: استرجاع كلمة السر، ورجوع الدخول بجوجل/تأكيد البريد (كلاهما PKCE بكود فقط).
+/// كان login-callback مرفوضًا هنا فيعود المستخدم للتطبيق بلا جلسة.
+bool _isOurCallbackHost(Uri uri) => uri.scheme == 'app.mizan.mizan' && (uri.host == 'reset-callback' || uri.host == 'login-callback');
+
 bool isSafeAuthCallbackUri(Uri uri) {
-  if (uri.scheme != 'app.mizan.mizan' || uri.host != 'reset-callback') return false;
+  if (!_isOurCallbackHost(uri)) return false;
   final qAll = uri.queryParametersAll;
   final frag = _safeFragmentParams(uri);
   const banned = ['access_token', 'refresh_token', '__malformed__'];
@@ -46,7 +50,7 @@ bool isSafeAuthCallbackUri(Uri uri) {
 enum AuthCallbackKind { notOurs, safeCode, errorLink, unsafe }
 
 AuthCallbackKind classifyAuthCallbackUri(Uri uri) {
-  if (uri.scheme != 'app.mizan.mizan' || uri.host != 'reset-callback') return AuthCallbackKind.notOurs;
+  if (!_isOurCallbackHost(uri)) return AuthCallbackKind.notOurs;
   final qAll = uri.queryParametersAll;
   final frag = _safeFragmentParams(uri);
   const banned = ['access_token', 'refresh_token', '__malformed__'];

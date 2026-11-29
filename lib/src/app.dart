@@ -25,6 +25,7 @@ import 'features/intro/launch_intro.dart';
 import 'theme/tilt.dart';
 import 'features/jewelry/jewelry_screen.dart';
 import 'features/auth/forgot_screen.dart';
+import 'features/widgets/account_menu_button.dart';
 import 'features/widgets/offline_banner.dart';
 import 'features/legal/legal_screen.dart';
 import 'features/more/more_screen.dart';
@@ -382,6 +383,7 @@ class _Shell extends ConsumerWidget {
           backgroundColor: p.bg.withValues(alpha: 0.9),
           title: Text(titles[shell.currentIndex]),
           centerTitle: false,
+          actions: const [AccountMenuButton()],
         ),
         body: Column(
           children: [
