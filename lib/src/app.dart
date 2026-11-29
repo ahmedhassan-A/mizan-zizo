@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -361,7 +363,13 @@ class _Shell extends ConsumerWidget {
         .length;
     return Directionality(
       textDirection: Directionality.of(context),
-      child: Scaffold(
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+       value: SystemUiOverlayStyle(
+        systemNavigationBarColor: Colors.transparent,
+        systemNavigationBarContrastEnforced: false,
+        systemNavigationBarIconBrightness: Theme.of(context).brightness == Brightness.light ? Brightness.dark : Brightness.light,
+       ),
+       child: Scaffold(
         extendBody: true,
         drawer: MizanDrawer(
           currentTab: shell.currentIndex,
@@ -389,6 +397,7 @@ class _Shell extends ConsumerWidget {
           onTap: (i) =>
               shell.goBranch(i, initialLocation: i == shell.currentIndex),
         ),
+       ),
       ),
     );
   }

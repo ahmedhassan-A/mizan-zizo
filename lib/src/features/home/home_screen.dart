@@ -492,15 +492,15 @@ class _HeroSparklineState extends State<HeroSparkline> with SingleTickerProvider
                 final t = reduce ? 1.0 : MizanMotion.ease.transform(_fade.value);
                 final prev = _prev;
                 if (t >= 1 || prev == null) {
-                  return CustomPaint(painter: _SparkPainter(widget.days, p.gold, p.hairline, axisStyle, k));
+                  return CustomPaint(painter: _SparkPainter(widget.days, p.gold, p.hairline, axisStyle, k, light: Theme.of(context).brightness == Brightness.light));
                 }
                 return Stack(
                   fit: StackFit.expand,
                   children: [
-                    Opacity(opacity: 1 - t, child: CustomPaint(painter: _SparkPainter(prev, p.gold, p.hairline, axisStyle, k, drawAxes: false))),
-                    Opacity(opacity: t, child: CustomPaint(painter: _SparkPainter(widget.days, p.gold, p.hairline, axisStyle, k, drawAxes: false))),
+                    Opacity(opacity: 1 - t, child: CustomPaint(painter: _SparkPainter(prev, p.gold, p.hairline, axisStyle, k, drawAxes: false, light: Theme.of(context).brightness == Brightness.light))),
+                    Opacity(opacity: t, child: CustomPaint(painter: _SparkPainter(widget.days, p.gold, p.hairline, axisStyle, k, drawAxes: false, light: Theme.of(context).brightness == Brightness.light))),
                     // المحاور فوق الطبقتين بعتامة كاملة دائمًا — لا تختفي التسميات عند بدء الانتقال.
-                    CustomPaint(painter: _SparkPainter(widget.days, p.gold, p.hairline, axisStyle, k, drawCurves: false)),
+                    CustomPaint(painter: _SparkPainter(widget.days, p.gold, p.hairline, axisStyle, k, drawCurves: false, light: Theme.of(context).brightness == Brightness.light)),
                   ],
                 );
               },
@@ -591,13 +591,13 @@ List<String> heroAxisLabels(List<double> v) {
 }
 
 class _SparkPainter extends CustomPainter {
-  _SparkPainter(this.days, this.line, this.base, this.labelStyle, this.k, {this.drawAxes = true, this.drawCurves = true});
+  _SparkPainter(this.days, this.line, this.base, this.labelStyle, this.k, {this.drawAxes = true, this.drawCurves = true, this.light = false});
   final List<(DateTime, double)> days;
   final Color line, base;
   final TextStyle labelStyle;
   final double k;
   // أثناء الانتقال: المحاور طبقة واحدة ثابتة كاملة العتامة (لا وميض تسميات)، والمنحنيات فقط تتلاشى.
-  final bool drawAxes, drawCurves;
+  final bool drawAxes, drawCurves, light;
 
   static int _dayNum(DateTime d) => DateTime.utc(d.year, d.month, d.day).millisecondsSinceEpoch ~/ 86400000;
 
@@ -700,7 +700,8 @@ class _SparkPainter extends CustomPainter {
         final reflCurve = _monotone(reflPts);
         canvas.save();
         canvas.clipRect(Rect.fromLTWH(0, yb, size.width, reflBand));
-        canvas.drawPath(
+        if (!light) {
+          canvas.drawPath(
             reflCurve,
             Paint()
               ..style = PaintingStyle.stroke
@@ -712,6 +713,7 @@ class _SparkPainter extends CustomPainter {
                 end: Alignment.bottomCenter,
                 colors: [line.withValues(alpha: 0.28), line.withValues(alpha: 0)],
               ).createShader(Rect.fromLTWH(0, yb, size.width, reflBand)));
+        }
         canvas.restore();
         final area = Path.from(curve)
           ..lineTo(pts.last.dx, top + plotH)
@@ -730,7 +732,7 @@ class _SparkPainter extends CustomPainter {
               ..strokeWidth = 3
               ..strokeCap = StrokeCap.round
               ..strokeJoin = StrokeJoin.round
-              ..color = const Color(0x66000000)
+              ..color = light ? const Color(0x1F000000) : const Color(0x66000000)
               ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3));
         canvas.drawPath(curve, glow);
         canvas.drawPath(curve, stroke);

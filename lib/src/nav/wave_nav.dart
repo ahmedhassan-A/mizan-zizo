@@ -94,11 +94,16 @@ class WaveNav extends StatelessWidget {
             ),
             border: Border.all(color: const Color(0x1FFFFFFF)),
             borderRadius: BorderRadius.circular(MizanRadii.pill),
-            boxShadow: const [
-              BoxShadow(color: Color(0x99000000), blurRadius: 3, offset: Offset(0, 2)),
-              BoxShadow(color: Color(0x66000000), blurRadius: 16, offset: Offset(0, 6)),
-              BoxShadow(color: Color(0x40000000), blurRadius: 32, offset: Offset(0, 14)),
-            ],
+            boxShadow: Theme.of(context).brightness == Brightness.light
+                ? const [
+                    BoxShadow(color: Color(0x33000000), blurRadius: 3, offset: Offset(0, 1)),
+                    BoxShadow(color: Color(0x26000000), blurRadius: 16, offset: Offset(0, 6)),
+                  ]
+                : const [
+                    BoxShadow(color: Color(0x99000000), blurRadius: 3, offset: Offset(0, 2)),
+                    BoxShadow(color: Color(0x66000000), blurRadius: 16, offset: Offset(0, 6)),
+                    BoxShadow(color: Color(0x40000000), blurRadius: 32, offset: Offset(0, 14)),
+                  ],
           ),
           clipBehavior: Clip.antiAlias,
           child: LayoutBuilder(

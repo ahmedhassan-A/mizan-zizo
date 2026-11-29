@@ -349,13 +349,13 @@ BoxDecoration mizanPanelDecoration(MizanPalette p) => BoxDecoration(
       // عمق: ظل ساقط ناعم يرفع اللوحة عن الخلفية (أخف في الوضع الفاتح).
       boxShadow: [
         BoxShadow(
-          color: const Color(0xFF000000).withValues(alpha: p.surface.computeLuminance() < 0.2 ? 0.50 : 0.17),
+          color: const Color(0xFF000000).withValues(alpha: p.surface.computeLuminance() < 0.2 ? 0.50 : 0.07),
           blurRadius: 18,
           offset: const Offset(0, 8),
         ),
         // ظل تلامس ضيق تحت الحافة السفلية: يعطي اللوحة سمكًا (extrusion) لا مجرد ظل منتشر.
         BoxShadow(
-          color: const Color(0xFF000000).withValues(alpha: p.surface.computeLuminance() < 0.2 ? 0.55 : 0.24),
+          color: const Color(0xFF000000).withValues(alpha: p.surface.computeLuminance() < 0.2 ? 0.55 : 0.08),
           blurRadius: 2,
           offset: const Offset(0, 3),
         ),
@@ -394,8 +394,8 @@ class MizanLayeredPanel extends StatelessWidget {
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        layer(24, 24, -10, 0.40),
-        layer(12, 12, -5, 0.22),
+        layer(24, 24, -10, p.surface.computeLuminance() < 0.2 ? 0.40 : 0.04),
+        layer(12, 12, -5, p.surface.computeLuminance() < 0.2 ? 0.22 : 0.025),
         Padding(
           padding: const EdgeInsets.only(bottom: _stackDepth),
           child: Stack(
