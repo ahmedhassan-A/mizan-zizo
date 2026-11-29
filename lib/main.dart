@@ -1,3 +1,4 @@
+import 'src/data/google_id_token.dart';
 import 'dart:async';
 import 'src/data/supabase_pricing_config_source.dart';
 import 'src/data/banner_ad.dart';
@@ -52,7 +53,8 @@ Future<void> main() async {
         pkceAsyncStorage: SecurePkceStorage(),
       ),
     );
-    gateway = SupabaseAuthGateway(Supabase.instance.client);
+    gateway = SupabaseAuthGateway(Supabase.instance.client,
+        googleIdToken: kGoogleWebClientId.isEmpty ? null : googleIdTokenFromDevice);
     remote = SupabaseRemoteStore(Supabase.instance.client);
     ohlc = SupabaseGoldOhlcSource(Supabase.instance.client);
   }

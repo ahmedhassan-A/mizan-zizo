@@ -1,3 +1,4 @@
+import 'google_id_token.dart';
 import '../core/ui_lang.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -69,8 +70,11 @@ abstract class AccountDeleter {
 }
 
 class SupabaseAuthGateway implements AuthGateway, AccountDeleter, OAuthSignIn, RecoveryCodeAuth {
-  SupabaseAuthGateway(this._client);
+  SupabaseAuthGateway(this._client, {this.googleIdToken});
   final SupabaseClient _client;
+
+  /// لو موجود: دخول جوجل الأصلي (نافذة حسابات الجهاز) ثم signInWithIdToken. لو null: طريقة المتصفح.
+  final GoogleIdTokenSource? googleIdToken;
 
   static AuthIdentity? _id(User? u) => u == null ? null : AuthIdentity(userId: u.id, email: u.email);
 
@@ -108,6 +112,17 @@ class SupabaseAuthGateway implements AuthGateway, AccountDeleter, OAuthSignIn, R
 
   @override
   Future<void> signInWithGoogle() async {
+    final src = googleIdToken;
+    if (src != null) {
+      try {
+        final idToken = await src();
+        if (idToken == null) return; // المستخدم لغى
+        await _client.auth.signInWithIdToken(provider: OAuthProvider.google, idToken: idToken);
+        return;
+      } on AuthException catch (e) {
+        _fail(e);
+      }
+    }
     try {
       final ok = await _client.auth.signInWithOAuth(
         OAuthProvider.google,
