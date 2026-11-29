@@ -98,7 +98,7 @@ class SupabaseAuthGateway implements AuthGateway, AccountDeleter, OAuthSignIn, R
   @override
   Future<SignUpOutcome> signUp(String email, String password) async {
     try {
-      final r = await _client.auth.signUp(email: email, password: password);
+      final r = await _client.auth.signUp(email: email, password: password, emailRedirectTo: kOAuthRedirect);
       final hasSession = r.session != null;
       return SignUpOutcome(identity: hasSession ? _id(r.user) : null, needsEmailConfirmation: !hasSession);
     } on AuthException catch (e) {

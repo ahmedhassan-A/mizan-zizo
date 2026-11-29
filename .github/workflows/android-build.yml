@@ -50,11 +50,11 @@ jobs:
       - name: Pub get
         run: flutter pub get
 
-      # No secrets: Supabase URL/key are compile-time String.fromEnvironment
-      # constants that default to empty when not passed; the APK builds without
-      # them. Runtime backend access is not part of this build check.
+      # Supabase URL and publishable key are compile-time constants. The
+      # publishable key is public by design (row-level security protects data),
+      # not a secret. FACEBOOK_LOGIN stays off; RECOVERY_BY_CODE is on.
       - name: Build debug APK
-        run: flutter build apk --debug
+        run: flutter build apk --debug --dart-define=SUPABASE_URL=https://lbonmgjnmdqcfabdregt.supabase.co --dart-define=SUPABASE_PUBLISHABLE_KEY=sb_publishable_4NoSZPintLhB7LEPE6y-Eg_WJv8_eZV --dart-define=RECOVERY_BY_CODE=true
 
       # Fail loudly if the APK is missing or somewhere else: a green run with
       # no artifact is a failed run.
@@ -112,13 +112,13 @@ jobs:
       - name: Pub get
         run: flutter pub get
 
-      # No secrets: Supabase URL/key are compile-time String.fromEnvironment
-      # constants that default to empty when not passed; the APK builds without
-      # them. Runtime backend access is not part of this build check.
+      # Supabase URL and publishable key are compile-time constants. The
+      # publishable key is public by design (row-level security protects data),
+      # not a secret. FACEBOOK_LOGIN stays off; RECOVERY_BY_CODE is on.
       - name: Build profile APK (sample AdMob ID, debug key)
         env:
           PROFILE_SAMPLE: "true"
-        run: flutter build apk --profile --dart-define=ADMOB_REWARDED_UNIT_ID=ca-app-pub-3940256099942544/5224354917 --dart-define=ADMOB_INTERSTITIAL_UNIT_ID=ca-app-pub-3940256099942544/1033173712 --dart-define=ADMOB_BANNER_UNIT_ID=ca-app-pub-3940256099942544/6300978111
+        run: flutter build apk --profile --dart-define=ADMOB_REWARDED_UNIT_ID=ca-app-pub-3940256099942544/5224354917 --dart-define=ADMOB_INTERSTITIAL_UNIT_ID=ca-app-pub-3940256099942544/1033173712 --dart-define=ADMOB_BANNER_UNIT_ID=ca-app-pub-3940256099942544/6300978111 --dart-define=SUPABASE_URL=https://lbonmgjnmdqcfabdregt.supabase.co --dart-define=SUPABASE_PUBLISHABLE_KEY=sb_publishable_4NoSZPintLhB7LEPE6y-Eg_WJv8_eZV --dart-define=RECOVERY_BY_CODE=true
 
       # Fail loudly if the APK is missing or somewhere else: a green run with
       # no artifact is a failed run.
