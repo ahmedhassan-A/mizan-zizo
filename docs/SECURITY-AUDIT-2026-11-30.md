@@ -45,3 +45,9 @@ Gates false (drive backup, account deletion, push sender); manifest: allowBackup
 - Ads: debug uses Google test units; CI passes test unit IDs; release/profile Gradle refuses sample or missing app ID (so no real ads without an explicit real ID).
 - Public keys only in CI defines (Supabase publishable key, Google web client ID). No secrets.
 - Still not reviewed line by line: sync_engine merge logic, drive_backup, features screens, remaining migrations, live RLS run, on-device.
+
+## Pass 5 (migrations, scripted + targeted read)
+- All 24 SQL files scanned for: security definer without `set search_path`, RLS enabled, grants to anon/public, `using (true)` policies.
+- Every security definer function sets search_path. Only anon-executable function left is release_device (needs a 32+ char secret matching a stored hash). unregister_device_token (anon, token only) was dropped in 0013.
+- Only world-readable tables: gold_ohlc_daily (public price history) and pending app_config (not applied; select only, no write policies).
+- Not done: running rls_check.sql on a real database (none available without approval), 0004-0006, 0008, 0014-0018, 0021-0022 not read line by line.
