@@ -75,3 +75,10 @@ ad_consent.dart (pass 6, read line by line)
 - Fails closed: any error, timeout or busy native call yields "cannot request ads"; ad loading re-checks consent fresh before `prepare()`; unconfigured ad IDs return notConfigured. Technical failure is reported separately from "no consent".
 - Native consent calls are serialized with a cap, and the privacy-options entry does not disappear on a transient failure.
 - No findings. Test ad IDs only remain in place (no real ad unit used in this review).
+
+## Pass 7 (2026-12-01): sync_engine.dart (partial: apply/pull/push paths read; planner and conflict-recovery internals only skimmed)
+- Table and column names interpolated into SQL come only from the fixed `_tables` definitions; remote data supplies values only and every value is a bound parameter. Remote JSON cannot add columns (`_fromRemote` iterates the fixed column map).
+- `_writeLocal` refuses to overwrite a row owned by another local owner; the id collision is reported, not pulled.
+- Pull is all-or-nothing: an incomplete server snapshot changes nothing ("missing is not deleted"); local apply runs in `BEGIN IMMEDIATE` with rollback on any error (a malformed remote value throws and rolls back).
+- Push is chunked and atomic per chunk server-side, with a bounded retry loop (3 attempts); user-facing messages never include raw server exception text.
+- No findings that need a code change. Not reviewed line by line: `planPushChunks`, sale recovery, conflict saving, `_reconcileTable` internals (covered by existing sync tests, not by this audit).
