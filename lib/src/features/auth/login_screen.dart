@@ -195,6 +195,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
     _confirmFocus.dispose();
     super.dispose();
   }
+  bool get _light => Theme.of(context).brightness == Brightness.light;
+  Color _fg(double a) => (_light ? const Color(0xFF1B1608) : Colors.white).withValues(alpha: a);
+  Color get _accent => _light ? MizanPalette.light.gold : const Color(0xFFFFD84A);
 
   @override
   Widget build(BuildContext context) {
@@ -209,14 +212,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
       }
     });
     return Scaffold(
-      backgroundColor: const Color(0xFF07080A),
+      backgroundColor: _light ? MizanPalette.light.bg : const Color(0xFF07080A),
       body: Stack(
         children: [
           Positioned.fill(
             child: RepaintBoundary(
               child: AnimatedBuilder(
                 animation: _wave,
-                builder: (context, _) => CustomPaint(painter: GoldRibbonPainter(reduceMotion ? 0.18 : _wave.value)),
+                builder: (context, _) => _light ? const SizedBox.shrink() : CustomPaint(painter: GoldRibbonPainter(reduceMotion ? 0.18 : _wave.value)),
               ),
             ),
           ),
@@ -235,7 +238,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
             child: Align(
               alignment: AlignmentDirectional.topStart,
               child: IconButton(
-                icon: Icon(Icons.close, color: Colors.white.withValues(alpha: 0.7)),
+                icon: Icon(Icons.close, color: _fg(0.7)),
                 onPressed: () => Navigator.of(context).maybePop(),
               ),
             ),
@@ -251,7 +254,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
       builder: (context, _) {
         final t = _content.value;
         return CustomPaint(
-          foregroundPainter: _CardEdgePainter(glow: 1 - t),
+          foregroundPainter: _CardEdgePainter(glow: 1 - t, light: _light),
           child: ClipPath(
             clipper: const ChamferClipper(),
             child: BackdropFilter(
@@ -261,7 +264,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
                   gradient: LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: [Colors.white.withValues(alpha: 0.10), Colors.white.withValues(alpha: 0.04)],
+                    colors: _light ? [Colors.white.withValues(alpha: 0.95), MizanPalette.light.surface2.withValues(alpha: 0.9)] : [_fg(0.10), _fg(0.04)],
                   ),
                 ),
                 child: AnimatedSize(
@@ -307,11 +310,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
           Text.rich(
             TextSpan(
               text: _register ? tr('إنشاء ', 'Create ') : tr('أهلًا ', 'Welcome '),
-              style: TextStyle(color: Colors.white, fontSize: MizanType.s28, fontWeight: FontWeight.w600),
+              style: TextStyle(color: _fg(1), fontSize: MizanType.s28, fontWeight: FontWeight.w600),
               children: [
                 TextSpan(
                   text: _register ? tr('حساب', 'Account') : tr('بعودتك', 'Back'), // الكلمة الذهبية
-                  style: const TextStyle(color: yellowA),
+                  style: TextStyle(color: _accent),
                 ),
               ],
             ),
@@ -321,7 +324,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
             _register
                 ? tr('احفظ محفظتك وتنبيهاتك على كل أجهزتك', 'Keep your wallet and alerts on all your devices')
                 : tr('ادخل لحسابك وكمّل من حيث وقفت', 'Sign in to pick up where you left off'),
-            style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: MizanType.s14),
+            style: TextStyle(color: _fg(0.6), fontSize: MizanType.s14),
           ),
           const SizedBox(height: MizanSpacing.x5),
           _field(Icons.mail_outline, tr('البريد الإلكتروني', 'Email'), controller: _email, focus: _emailFocus, error: _emailError, keyboard: TextInputType.emailAddress, onChanged: () => setState(() => _emailError = null)),
@@ -336,7 +339,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
               alignment: AlignmentDirectional.centerEnd,
               child: TextButton(
                 onPressed: () => context.push('/forgot-password'),
-                child: Text(tr('نسيت كلمة السر؟', 'Forgot your password?'), style: const TextStyle(color: yellowA, fontSize: MizanType.s12)),
+                child: Text(tr('نسيت كلمة السر؟', 'Forgot your password?'), style: TextStyle(color: _accent, fontSize: MizanType.s12)),
               ),
             )
           else
@@ -373,21 +376,21 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
           ),
           const SizedBox(height: MizanSpacing.x4),
           Row(children: [
-            Expanded(child: Divider(color: Colors.white.withValues(alpha: 0.14))),
+            Expanded(child: Divider(color: _fg(0.14))),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Text(tr('أو كمّل بـ', 'or continue with'), style: TextStyle(color: Colors.white.withValues(alpha: 0.5), fontSize: MizanType.s12)),
+              child: Text(tr('أو كمّل بـ', 'or continue with'), style: TextStyle(color: _fg(0.5), fontSize: MizanType.s12)),
             ),
-            Expanded(child: Divider(color: Colors.white.withValues(alpha: 0.14))),
+            Expanded(child: Divider(color: _fg(0.14))),
           ]),
           const SizedBox(height: MizanSpacing.x3),
           OutlinedButton(
             onPressed: _busy ? null : _google,
             style: OutlinedButton.styleFrom(
-              foregroundColor: Colors.white,
+              foregroundColor: _fg(1),
               minimumSize: const Size(0, 48),
-              backgroundColor: Colors.white.withValues(alpha: 0.05),
-              side: BorderSide(color: Colors.white.withValues(alpha: 0.2)),
+              backgroundColor: _fg(0.05),
+              side: BorderSide(color: _fg(0.2)),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(MizanRadii.md)),
             ),
             child: Row(
@@ -406,10 +409,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
               key: const Key('login-facebook'),
               onPressed: _busy ? null : _facebook,
               style: OutlinedButton.styleFrom(
-                foregroundColor: Colors.white,
+                foregroundColor: _fg(1),
                 minimumSize: const Size(0, 48),
-                backgroundColor: Colors.white.withValues(alpha: 0.05),
-                side: BorderSide(color: Colors.white.withValues(alpha: 0.2)),
+                backgroundColor: _fg(0.05),
+                side: BorderSide(color: _fg(0.2)),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(MizanRadii.md)),
               ),
               child: Row(
@@ -431,14 +434,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
               children: [
                 Text(
                   _register ? tr('عندك حساب؟ ', 'Already have an account? ') : tr('جديد هنا؟ ', 'New here? '),
-                  style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: MizanType.s14),
+                  style: TextStyle(color: _fg(0.6), fontSize: MizanType.s14),
                 ),
                 TextButton(
                   onPressed: _toggle,
                   style: TextButton.styleFrom(minimumSize: const Size(48, 48), padding: const EdgeInsets.symmetric(horizontal: 6)),
                   child: Text(
                     _register ? tr('سجل الدخول', 'Sign in') : tr('اعمل حساب', 'Sign up'),
-                    style: const TextStyle(color: yellowA, fontSize: MizanType.s14, fontWeight: FontWeight.w600),
+                    style: TextStyle(color: _accent, fontSize: MizanType.s14, fontWeight: FontWeight.w600),
                   ),
                 ),
               ],
@@ -451,7 +454,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
 
   Widget _eye() => IconButton(
         tooltip: tr('إظهار كلمة السر', 'Show password'),
-        icon: Icon(_showPassword ? Icons.visibility_off_outlined : Icons.visibility_outlined, color: Colors.white.withValues(alpha: 0.45), size: 20),
+        icon: Icon(_showPassword ? Icons.visibility_off_outlined : Icons.visibility_outlined, color: _fg(0.45), size: 20),
         onPressed: () => setState(() => _showPassword = !_showPassword),
       );
 
@@ -464,20 +467,20 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
       obscureText: obscure,
       keyboardType: keyboard,
       textDirection: TextDirection.ltr,
-      style: const TextStyle(color: Colors.white),
-      cursorColor: const Color(0xFFFFD84A),
+      style: TextStyle(color: _fg(1)),
+      cursorColor: _accent,
       decoration: InputDecoration(
         hintText: label,
         errorText: error,
         errorStyle: TextStyle(color: context.palette.down),
-        hintStyle: TextStyle(color: Colors.white.withValues(alpha: 0.4)),
-        prefixIcon: Icon(icon, color: Colors.white.withValues(alpha: 0.45), size: 20),
+        hintStyle: TextStyle(color: _fg(0.4)),
+        prefixIcon: Icon(icon, color: _fg(0.45), size: 20),
         suffixIcon: suffix,
         filled: true,
-        fillColor: Colors.black.withValues(alpha: 0.28),
-        border: _border(Colors.white.withValues(alpha: 0.14)),
-        enabledBorder: _border(Colors.white.withValues(alpha: 0.14)),
-        focusedBorder: _border(const Color(0xFFFFD84A).withValues(alpha: 0.8)),
+        fillColor: (_light ? Colors.white.withValues(alpha: 0.85) : Colors.black.withValues(alpha: 0.28)),
+        border: _border(_fg(0.14)),
+        enabledBorder: _border(_fg(0.14)),
+        focusedBorder: _border(_accent.withValues(alpha: 0.8)),
       ),
     );
   }
@@ -507,8 +510,9 @@ Path chamferPath(Size s, double c) => Path()
   ..close();
 
 class _CardEdgePainter extends CustomPainter {
-  _CardEdgePainter({required this.glow});
+  _CardEdgePainter({required this.glow, this.light = false});
   final double glow;
+  final bool light;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -517,16 +521,16 @@ class _CardEdgePainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.2
       ..shader = ui.Gradient.linear(Offset.zero, Offset(size.width, size.height), [
-        const Color(0xFFFFD84A).withValues(alpha: 0.55 + 0.4 * glow),
-        Colors.white.withValues(alpha: 0.10),
-        Colors.white.withValues(alpha: 0.10),
-        const Color(0xFFFFD84A).withValues(alpha: 0.45 + 0.4 * glow),
+        (light ? MizanPalette.light.gold : const Color(0xFFFFD84A)).withValues(alpha: 0.55 + 0.4 * glow),
+        (light ? MizanPalette.light.gold : Colors.white).withValues(alpha: 0.18),
+        (light ? MizanPalette.light.gold : Colors.white).withValues(alpha: 0.18),
+        (light ? MizanPalette.light.gold : const Color(0xFFFFD84A)).withValues(alpha: 0.45 + 0.4 * glow),
       ], const [0.0, 0.35, 0.65, 1.0]);
     canvas.drawPath(path, edge);
   }
 
   @override
-  bool shouldRepaint(_CardEdgePainter old) => old.glow != glow;
+  bool shouldRepaint(_CardEdgePainter old) => old.glow != glow || old.light != light;
 }
 
 class _CornerBadge extends StatelessWidget {
