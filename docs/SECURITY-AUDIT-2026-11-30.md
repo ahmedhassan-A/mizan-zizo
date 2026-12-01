@@ -136,3 +136,13 @@ Not changed, noted:
 - Shares (zakat card, PDF, price card) are built in memory, user initiated, and carry no email or account id.
 
 Still not read line by line: home_screen, prices screens and chart, compare_screen, converter, wallet_home display code, more_screen, sync_conflicts_screen, intro. Grep-checked only.
+
+## Pass 13 (2026-12-01): remaining screens (host read; nothing run on a device)
+Read line by line: more_screen.dart (whole), contact.dart, sync_conflicts_screen.dart (labels, row rendering, confirm and recovery dialogs), converter_screen.dart and amount_parse.dart, compare_screen.dart (inputs and compare path), home_screen.dart (build, hero card, asset rows), asset_screen route handling. Skimmed for logic and data paths only: chart painters (home sparkline, history_chart, gold_ohlc_card), prices_screen, ingot_illustration (drawing code), wallet_home display half, intro (paused).
+Fixed, with a test that fails on the old code:
+- compare_screen: the optional weight used `Decimal.tryParse` and dropped an unreadable value silently (for example "1,5" or "2e3" showed a result with no weight effect and no message). It now shows the field error and does not compare until fixed; the value uses the strict gate (above zero, at most 100,000 g, 6 decimals). Test in test/compare_test.dart.
+Findings NOT changed (need a decision, small):
+- Turning the app lock OFF (`LockNotifier.disable`) needs no PIN or biometric. Anyone holding the phone with the app open can remove the lock, and it also clears the failed-attempt lockout. Entry is still protected by the lock screen. Suggested fix: ask for the current PIN (or biometric) before disabling. Trade-off: with a forgotten PIN the user can't turn it off from inside the app either, which matches the existing "no PIN recovery" text.
+- PIN fields use a number keyboard but do not restrict characters, so some keyboards allow "." or "-" in a PIN. Not a weakness (the PIN is hashed with a salt), only inconsistent.
+- Goal and alert delete are immediate with an Undo snackbar (a piece asks for confirmation). Acceptable.
+Checked and fine: converter input is character filtered and length limited (18) with an ambiguity gate; unknown asset codes in `/prices/:asset` show "not found"; chart code guards short series (hero needs 2 or more points, OHLC card returns empty on none); support email opens via mailto and falls back to copying the address; sync-conflict screens render stored text only and every recovery action goes through the checked engine paths.
