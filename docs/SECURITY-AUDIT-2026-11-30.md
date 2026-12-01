@@ -89,3 +89,9 @@ ad_consent.dart (pass 6, read line by line)
 - `deleteMyAccount` calls the `delete_my_account` RPC then clears the local session; the UI flow stays gated off (`accountDeletionEnabledProvider = false`).
 - Low: `AuthFailure(e.message)` forwards Supabase's own auth error text to the UI. Those strings are generic (invalid credentials, rate limit) and carry no secrets, but a mapped message list would be tidier.
 - No findings that need an immediate code change.
+
+auth_state.dart (pass 8, read line by line)
+- Data ownership key is `u:<userId>` when signed in, `local` otherwise; guest and pending-setup count as not signed in.
+- Account deletion (gated off) re-authenticates with the password first, deletes on the server before any local cleanup, then clears hooks and session. Note for when it is enabled: Google-only accounts have no password, so this flow cannot work for them; decide the re-auth method before enabling.
+- Low: `signOut()` runs the sign-out hooks first (push marker cleared) and then `_g.signOut()`; if that call throws, the state stays signed in while push is already off for the account. Harmless, but worth a try/finally.
+- Facebook and code-recovery buttons depend on compile-time flags (FACEBOOK_LOGIN off, RECOVERY_BY_CODE on per Ahmed's decisions).
