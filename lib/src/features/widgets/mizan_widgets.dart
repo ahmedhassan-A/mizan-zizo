@@ -351,13 +351,13 @@ BoxDecoration mizanPanelDecoration(MizanPalette p) => BoxDecoration(
       // عمق: ظل ساقط ناعم يرفع اللوحة عن الخلفية (أخف في الوضع الفاتح).
       boxShadow: [
         BoxShadow(
-          color: const Color(0xFF000000).withValues(alpha: p.surface.computeLuminance() < 0.2 ? 0.50 : 0.07),
+          color: const Color(0xFF000000).withValues(alpha: p.surface.computeLuminance() < 0.2 ? 0.50 : 0.05),
           blurRadius: 18,
           offset: const Offset(0, 8),
         ),
         // ظل تلامس ضيق تحت الحافة السفلية: يعطي اللوحة سمكًا (extrusion) لا مجرد ظل منتشر.
         BoxShadow(
-          color: const Color(0xFF000000).withValues(alpha: p.surface.computeLuminance() < 0.2 ? 0.55 : 0.08),
+          color: const Color(0xFF000000).withValues(alpha: p.surface.computeLuminance() < 0.2 ? 0.55 : 0.0),
           blurRadius: 2,
           offset: const Offset(0, 3),
         ),
@@ -380,6 +380,10 @@ class MizanLayeredPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final r = BorderRadius.circular(MizanRadii.lg);
+    // الوضع الفاتح: لوحة نظيفة بظل واحد ناعم؛ الطبقات الخلفية المكدسة كانت تبدو حوافّ متسخة على الكريمي.
+    if (p.surface.computeLuminance() >= 0.2) {
+      return DecoratedBox(decoration: mizanPanelDecoration(p), child: SizedBox(width: double.infinity, child: child));
+    }
     Widget layer(double inset, double top, double bottom, double shade) => Positioned(
           left: inset,
           right: inset,
@@ -475,8 +479,8 @@ class _GroovePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final y = size.height - 1;
-    canvas.drawLine(Offset(16, y - 0.5), Offset(size.width - 16, y - 0.5), Paint()..color = Color(dark ? 0x40000000 : 0x26000000)..strokeWidth = 1);
-    canvas.drawLine(Offset(16, y + 0.5), Offset(size.width - 16, y + 0.5), Paint()..color = Color(dark ? 0x10FFFFFF : 0xCCFFFFFF)..strokeWidth = 1);
+    canvas.drawLine(Offset(16, y - 0.5), Offset(size.width - 16, y - 0.5), Paint()..color = Color(dark ? 0x40000000 : 0x1F2A2618)..strokeWidth = 1);
+    if (dark) canvas.drawLine(Offset(16, y + 0.5), Offset(size.width - 16, y + 0.5), Paint()..color = const Color(0x10FFFFFF)..strokeWidth = 1);
   }
 
   @override
