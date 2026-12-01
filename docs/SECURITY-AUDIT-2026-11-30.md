@@ -82,3 +82,10 @@ ad_consent.dart (pass 6, read line by line)
 - Pull is all-or-nothing: an incomplete server snapshot changes nothing ("missing is not deleted"); local apply runs in `BEGIN IMMEDIATE` with rollback on any error (a malformed remote value throws and rolls back).
 - Push is chunked and atomic per chunk server-side, with a bounded retry loop (3 attempts); user-facing messages never include raw server exception text.
 - No findings that need a code change. Not reviewed line by line: `planPushChunks`, sale recovery, conflict saving, `_reconcileTable` internals (covered by existing sync tests, not by this audit).
+
+## Pass 8 (2026-12-01): auth_gateway.dart (read line by line)
+- Google sign-in prefers native ID token via `signInWithIdToken` (no secrets in the app), falls back to the browser OAuth flow with the fixed app redirect scheme. Facebook method exists but its UI is gated by the FACEBOOK_LOGIN flag (off).
+- Recovery-by-code: `verifyOTP(recovery)` then `updateUser(password)`; failure paths return fixed messages. Brute-force protection of the 6-digit code depends on Supabase auth rate limits (server setting, not verified in this pass; check in the dashboard before relying on it).
+- `deleteMyAccount` calls the `delete_my_account` RPC then clears the local session; the UI flow stays gated off (`accountDeletionEnabledProvider = false`).
+- Low: `AuthFailure(e.message)` forwards Supabase's own auth error text to the UI. Those strings are generic (invalid credentials, rate limit) and carry no secrets, but a mapped message list would be tidier.
+- No findings that need an immediate code change.
