@@ -496,3 +496,18 @@ test("runner: 10k oversized head + normal tail — capped all-oversized windows 
   assert.equal(sim.skipped(), 10001, "every oversized row reported, none claimed served");
   assert.equal(sim.state.stored, null, "wrapped after the completed pass");
 });
+
+test("runWindow: a throwing rule is counted, does not abort the run, and the cursor moves past it", async () => {
+  const mk = (id: string): Rule => ({ ...fireRule, id });
+  const rules = [mk("a"), mk("b"), mk("c")];
+  const seen: string[] = [];
+  const out = await runWindow(rules, 0, () => 0, async (r) => {
+    seen.push(r.id);
+    if (r.id === "b") throw new Error("network down");
+  });
+  assert.deepEqual(seen, ["a", "b", "c"], "rules behind the thrower are still visited");
+  assert.equal(out.errors, 1);
+  assert.equal(out.evaluated, 3);
+  assert.equal(out.timedOut, false);
+  assert.deepEqual(out.lastKey, { ownerId: "owner-1", ruleId: "c" });
+});

@@ -213,19 +213,20 @@ function nextCursor(lastEvaluated: EvalCursor | null, completedPass: boolean): E
 /** One run over the given ordered rules: evaluates in order until the budget is exhausted.
  *  Returns how many were actually evaluated and the last evaluated key, so the caller can persist
  *  a resume cursor. The caller decides rule order and which rules are in the window. */
-interface RunOutcome { evaluated: number; timedOut: boolean; lastKey: EvalCursor | null }
+interface RunOutcome { evaluated: number; timedOut: boolean; lastKey: EvalCursor | null; errors: number }
 async function runWindow(
   rules: Rule[], t0Ms: number, nowMs: () => number,
   visit: (r: Rule, now: number) => Promise<void>,
 ): Promise<RunOutcome> {
-  let evaluated = 0, lastKey: EvalCursor | null = null;
+  let evaluated = 0, errors = 0, lastKey: EvalCursor | null = null;
   for (const r of rules) {
-    if (budgetExhausted(t0Ms, nowMs())) return { evaluated, timedOut: true, lastKey };
-    await visit(r, nowMs());
+    if (budgetExhausted(t0Ms, nowMs())) return { evaluated, timedOut: true, lastKey, errors };
+    // One throwing rule must not abort the run or pin the cursor in front of it (it would starve the rules behind it).
+    try { await visit(r, nowMs()); } catch (_) { errors++; }
     evaluated++;
     lastKey = { ownerId: r.owner_id, ruleId: r.id };
   }
-  return { evaluated, timedOut: false, lastKey };
+  return { evaluated, timedOut: false, lastKey, errors };
 }
 
 /** A pass is complete only when nothing stopped it early: no budget exhaustion AND no read cap. */
@@ -670,7 +671,7 @@ async function evaluate() {
   });
   const cursorWrite = await persistCursor(client, sel, step.next);
   await c.rpc("device_purge_stale");
-  return json({ ok: true, rules: rules.data.length, evaluated: outcome.evaluated, capped: sel.read.capped, fired, sent, dropped, reverted, noDevice, claimLost, why, timedOut, resumedFrom: sel.prevCursor, nextCursor: (cursorWrite === "written" || cursorWrite === "reset-oversize") ? step.next.cursor : "not-written", scanOffset: step.next.offset, scanNote: step.note, cursorRead: sel.cursorRead, cursorWrite, skippedOversize });
+  return json({ ok: true, rules: rules.data.length, evaluated: outcome.evaluated, capped: sel.read.capped, fired, sent, dropped, reverted, noDevice, claimLost, why, timedOut, errors: outcome.errors, resumedFrom: sel.prevCursor, nextCursor: (cursorWrite === "written" || cursorWrite === "reset-oversize") ? step.next.cursor : "not-written", scanOffset: step.next.offset, scanNote: step.note, cursorRead: sel.cursorRead, cursorWrite, skippedOversize });
 }
 
 Deno.serve(async (req: Request) => {

@@ -185,7 +185,7 @@ async function evaluate() {
   });
   const cursorWrite = await persistCursor(client, sel, step.next);
   await c.rpc("device_purge_stale");
-  return json({ ok: true, rules: rules.data.length, evaluated: outcome.evaluated, capped: sel.read.capped, fired, sent, dropped, reverted, noDevice, claimLost, why, timedOut, resumedFrom: sel.prevCursor, nextCursor: (cursorWrite === "written" || cursorWrite === "reset-oversize") ? step.next.cursor : "not-written", scanOffset: step.next.offset, scanNote: step.note, cursorRead: sel.cursorRead, cursorWrite, skippedOversize });
+  return json({ ok: true, rules: rules.data.length, evaluated: outcome.evaluated, capped: sel.read.capped, fired, sent, dropped, reverted, noDevice, claimLost, why, timedOut, errors: outcome.errors, resumedFrom: sel.prevCursor, nextCursor: (cursorWrite === "written" || cursorWrite === "reset-oversize") ? step.next.cursor : "not-written", scanOffset: step.next.offset, scanNote: step.note, cursorRead: sel.cursorRead, cursorWrite, skippedOversize });
 }
 
 Deno.serve(async (req: Request) => {
