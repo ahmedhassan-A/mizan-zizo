@@ -47,22 +47,27 @@ class AlertRule {
 
   /// نسخة بحد جديد فقط؛ يبقى الباقي كما هو (7.5 تعديل الحد).
   AlertRule withLimit(Decimal value) => AlertRule(
-        id: id,
-        assetCode: assetCode,
-        kind: kind,
-        direction: direction,
-        thresholdEgp: kind == AlertKind.threshold ? value : thresholdEgp,
-        changePct: kind == AlertKind.changePct ? value : changePct,
-        basis: basis,
-        cooldownMin: cooldownMin,
-        lastTriggeredAt: lastTriggeredAt,
-        active: active,
-        createdAt: createdAt,
-      );
+    id: id,
+    assetCode: assetCode,
+    kind: kind,
+    direction: direction,
+    thresholdEgp: kind == AlertKind.threshold ? value : thresholdEgp,
+    changePct: kind == AlertKind.changePct ? value : changePct,
+    basis: basis,
+    cooldownMin: cooldownMin,
+    lastTriggeredAt: lastTriggeredAt,
+    active: active,
+    createdAt: createdAt,
+  );
 }
 
 class AlertEvaluation {
-  const AlertEvaluation({required this.rule, required this.fired, this.reason, this.priceEgp});
+  const AlertEvaluation({
+    required this.rule,
+    required this.fired,
+    this.reason,
+    this.priceEgp,
+  });
 
   final AlertRule rule;
   final bool fired;
@@ -97,10 +102,12 @@ class AlertEngine {
     DateTime? now,
   }) {
     final ts = now ?? mizanNow();
-    if (!rule.active) return AlertEvaluation(rule: rule, fired: false, reason: 'inactive');
+    if (!rule.active)
+      return AlertEvaluation(rule: rule, fired: false, reason: 'inactive');
 
     final quote = board[rule.assetCode];
-    if (quote == null) return AlertEvaluation(rule: rule, fired: false, reason: 'unknown-asset');
+    if (quote == null)
+      return AlertEvaluation(rule: rule, fired: false, reason: 'unknown-asset');
 
     // يتوقف عند القِدم: لا إشعار مبني على رقم مضلل (9.9).
     if (quote.stale == StaleLevel.outdated) {
@@ -115,28 +122,54 @@ class AlertEngine {
 
     switch (rule.kind) {
       case AlertKind.threshold:
+        // A row pulled from the server can be incomplete (the DB allows kind=threshold with no limit):
+        // skip it instead of throwing and stopping every other alert.
+        final limit = rule.thresholdEgp;
+        if (limit == null || rule.direction == null) {
+          return AlertEvaluation(rule: rule, fired: false, reason: 'bad-rule');
+        }
         final price = _basisPrice(rule, quote);
         if (price == null) {
-          return AlertEvaluation(rule: rule, fired: false, reason: 'basis-unavailable');
+          return AlertEvaluation(
+            rule: rule,
+            fired: false,
+            reason: 'basis-unavailable',
+          );
         }
         final fired = rule.direction == AlertDirection.above
-            ? price >= rule.thresholdEgp!
-            : price <= rule.thresholdEgp!;
+            ? price >= limit
+            : price <= limit;
         return AlertEvaluation(rule: rule, fired: fired, priceEgp: price);
 
       case AlertKind.changePct:
         // مرجع المقارنة: إغلاق أمس بتوقيت القاهرة؛ غيابه = لا إطلاق (مثال 14).
         if (prevCloseEgp == null || prevCloseEgp == zero) {
-          return AlertEvaluation(rule: rule, fired: false, reason: 'reference-missing');
+          return AlertEvaluation(
+            rule: rule,
+            fired: false,
+            reason: 'reference-missing',
+          );
         }
+        final limitPct = rule.changePct;
+        if (limitPct == null)
+          return AlertEvaluation(rule: rule, fired: false, reason: 'bad-rule');
         final price = _basisPrice(rule, quote);
         if (price == null) {
-          return AlertEvaluation(rule: rule, fired: false, reason: 'basis-unavailable');
+          return AlertEvaluation(
+            rule: rule,
+            fired: false,
+            reason: 'basis-unavailable',
+          );
         }
-        final change = (((price - prevCloseEgp) / prevCloseEgp).toDecimal(scaleOnInfinitePrecision: 28) * hundred).abs();
+        final change =
+            (((price - prevCloseEgp) / prevCloseEgp).toDecimal(
+                      scaleOnInfinitePrecision: 28,
+                    ) *
+                    hundred)
+                .abs();
         return AlertEvaluation(
           rule: rule,
-          fired: change >= rule.changePct!,
+          fired: change >= limitPct,
           priceEgp: price,
         );
     }
