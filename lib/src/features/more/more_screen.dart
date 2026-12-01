@@ -186,7 +186,10 @@ class _LockSection extends ConsumerWidget {
         await ref.read(lockProvider.notifier).setPinAndEnable(pin);
       }
     } else {
-      await ref.read(lockProvider.notifier).disable();
+      // Removing the lock needs the current PIN, so a borrowed unlocked phone cannot switch it off.
+      // verifyPin shares the lockout counter with the lock screen, so this is not a way to guess the PIN.
+      final ok = await showDialog<bool>(context: context, builder: (_) => const DisableLockDialog()) ?? false;
+      if (ok) await ref.read(lockProvider.notifier).disable();
     }
   }
 
@@ -406,6 +409,89 @@ class FavoriteAssetsPanel extends ConsumerWidget {
         Text(context.t.favNote,
             style: TextStyle(color: p.faint, fontSize: MizanType.s12)),
       ]),
+    );
+  }
+}
+
+/// Asks for the current PIN before the app lock is turned off. Pops true only after the PIN is verified.
+class DisableLockDialog extends ConsumerStatefulWidget {
+  const DisableLockDialog({super.key});
+
+  @override
+  ConsumerState<DisableLockDialog> createState() => _DisableLockDialogState();
+}
+
+class _DisableLockDialogState extends ConsumerState<DisableLockDialog> {
+  final _pin = TextEditingController();
+  String? _error;
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _pin.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final pin = _pin.text.trim();
+    if (pin.length < 4) {
+      setState(() => _error = tr('الرقم السري 4 أرقام على الأقل', 'The PIN must be at least 4 digits'));
+      return;
+    }
+    setState(() => _busy = true);
+    final ok = await ref.read(lockProvider.notifier).verifyPin(pin);
+    if (!mounted) return;
+    if (ok) {
+      Navigator.of(context).pop(true);
+      return;
+    }
+    final lockedOut = ref.read(lockProvider).isLockedOut;
+    setState(() {
+      _busy = false;
+      _pin.clear();
+      _error = lockedOut
+          ? tr('محاولات كتير غلط. استنى شوية وجرّب تاني.', 'Too many wrong tries. Wait a bit and try again.')
+          : tr('الرقم السري غلط', 'Wrong PIN');
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(tr('وقف القفل', 'Turn the lock off')),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(tr('اكتب الرقم السري الحالي علشان توقف القفل.', 'Enter the current PIN to turn the lock off.')),
+          TextField(
+            key: const Key('disable-lock-pin'),
+            controller: _pin,
+            keyboardType: TextInputType.number,
+            obscureText: true,
+            maxLength: 8,
+            autofocus: true,
+            textDirection: TextDirection.ltr,
+            decoration: InputDecoration(
+              counterText: '',
+              errorText: _error,
+              errorMaxLines: 3,
+            ),
+            onSubmitted: (_) => _busy ? null : _submit(),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: Text(tr('إلغاء', 'Cancel')),
+        ),
+        TextButton(
+          key: const Key('disable-lock-confirm'),
+          onPressed: _busy ? null : _submit,
+          child: Text(tr('وقف القفل', 'Turn off')),
+        ),
+      ],
     );
   }
 }
