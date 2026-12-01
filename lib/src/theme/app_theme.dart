@@ -5,7 +5,14 @@ import 'tokens.dart';
 /// ثيمات ميزان من رموز التصميم — الفصل 5.
 /// الخط الوحيد IBM Plex Sans Arabic بأوزان 400/500/600 يُخدَم من أصول التطبيق (5.5).
 class MizanTheme {
-  static ThemeData from(MizanPalette p, Brightness brightness) {
+  // ThemeData مع خصائص WidgetStateProperty لا يتساوى مع نفسه إذا أُعيد بناؤه،
+  // فيُشغّل AnimatedTheme انتقالًا عند كل إعادة بناء. نخزّنه مرة لكل (لوحة، سطوع).
+  static final Map<(MizanPalette, Brightness), ThemeData> _cache = {};
+
+  static ThemeData from(MizanPalette p, Brightness brightness) =>
+      _cache.putIfAbsent((p, brightness), () => _build(p, brightness));
+
+  static ThemeData _build(MizanPalette p, Brightness brightness) {
     final base = ThemeData(
       useMaterial3: true,
       brightness: brightness,
