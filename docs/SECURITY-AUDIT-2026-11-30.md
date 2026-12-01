@@ -120,3 +120,19 @@ Read line by line: admin_status_screen.dart (top 140 lines), lock_screen.dart (l
 - No `print`/`debugPrint`/Clipboard use in lib/src/features.
 - Low: account deletion and login failure snackbars show `AuthFailure.message`, which for Supabase errors is the server's English text inside an Arabic message. Not a leak of secrets (it is Supabase's public auth error text), but not localized. Not changed.
 - Low: AuthFailure text of the deletion flow could say "Invalid login credentials" for a wrong password; acceptable.
+
+## Pass 12 (2026-12-01): wallet/zakat/alert input paths, engines, sync planner and reconciler (read line by line; host only)
+Read: zakat_engine, sale_engine, goal_engine, portfolio_engine, compare_engine, jewelry_engine, alert_engine, alert_evaluator, money.dart parsing gate, entry_hint, wallet_home and wallet_goals_sales form validators, alerts_home validators, sync_engine lines 200 to 870 (planner, unit keys, quarantine, reconcile helpers, restore and sale-recovery paths, row conversion).
+Money math: Decimal with 28-digit division throughout, no float in the money path. Zakat pooling follows the owner's 22 Nov decision as coded; the rulings themselves are not audited (not my call).
+
+Findings, FIXED this pass (each with a test; the first fails on the old code):
+1. Unbounded money inputs. Server columns are numeric(18,6). Bag price and making, alert limit, goal target, sale grams, gross and fees had no upper bound (and the goal and sale forms used `Decimal.tryParse`, which also accepted scientific notation and more than 6 decimals). A value of 1e12 or more is accepted locally, then Postgres rejects it with a generic error, which the sync treats as a fatal push failure, so every later sync would stop at that row until the user edited it. Fix: `parseMoneyInput` (below 999,999,999, 6 decimals) and `parseGramsInput` (above 0, at most 100,000) in money.dart; used on all those forms. Arabic digits now work on goal and sale forms too. Test: test/input_bounds_test.dart.
+2. Alert engine threw on an incomplete threshold or percent rule (null limit or direction; the server column allows it), which would stop evaluating every other alert. Now returns `bad-rule`. Test: test/alert_incomplete_rule_test.dart (fails on the old engine, passes now).
+3. push-alerts: per-rule try/catch (pass 10 item), test in supabase/functions/push-alerts/test/push.test.ts (36 of 36).
+
+Not changed, noted:
+- Zakat and jewelry calculators have no maximum on typed numbers; they are display only, nothing is saved or sent. A very long number string only costs CPU on the device.
+- A malformed remote value (for example a non-integer where an integer is expected) makes `_fromRemote` throw, which rolls back the whole local apply with the message "nothing changed". Fail-safe, but one bad remote row would block pulls. The database CHECKs make it unlikely.
+- Shares (zakat card, PDF, price card) are built in memory, user initiated, and carry no email or account id.
+
+Still not read line by line: home_screen, prices screens and chart, compare_screen, converter, wallet_home display code, more_screen, sync_conflicts_screen, intro. Grep-checked only.
