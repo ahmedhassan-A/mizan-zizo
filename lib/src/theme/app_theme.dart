@@ -52,7 +52,7 @@ class MizanTheme {
               fontFeatures: [FontFeature.tabularFigures()],
             ),
           ),
-      switchTheme: SwitchThemeData(
+      switchTheme: brightness != Brightness.light ? null : SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith((st) => st.contains(WidgetState.selected) ? (brightness == Brightness.light ? const Color(0xFFFFFFFF) : p.onGold) : p.muted),
         trackColor: WidgetStateProperty.resolveWith((st) => st.contains(WidgetState.selected) ? p.gold : p.surface2),
         trackOutlineColor: WidgetStateProperty.resolveWith((st) => st.contains(WidgetState.selected) ? p.gold : p.faint.withValues(alpha: 0.6)),
