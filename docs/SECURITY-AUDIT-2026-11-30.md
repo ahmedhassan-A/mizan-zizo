@@ -51,3 +51,22 @@ Gates false (drive backup, account deletion, push sender); manifest: allowBackup
 - Every security definer function sets search_path. Only anon-executable function left is release_device (needs a 32+ char secret matching a stored hash). unregister_device_token (anon, token only) was dropped in 0013.
 - Only world-readable tables: gold_ohlc_daily (public price history) and pending app_config (not applied; select only, no write policies).
 - Not done: running rls_check.sql on a real database (none available without approval), 0004-0006, 0008, 0014-0018, 0021-0022 not read line by line.
+
+## Pass 6 (2026-12-01): drive_backup.dart, push_service.dart (read line by line)
+
+drive_backup.dart
+- Feature gated by `kDriveBackupEnabled = false`; no UI path calls it while false (static invariant test covers the gate).
+- Scope is `drive.appdata` only (hidden app folder). No delete method exists on the gateway by design.
+- Upload refuses passphrases shorter than the minimum and encrypts before any network call; plaintext is never uploaded. Error messages are generic (no exception text reaches the UI).
+- Drive query uses a constant prefix, no user input interpolated.
+- Low note: `download` buffers the whole file in memory. Source is the user's own appdata folder, so it is not an attacker-reachable DoS; worth a size cap before enabling the feature.
+
+push_service.dart
+- Device secret: 32 bytes from `Random.secure()`, stored in secure storage, regenerated if shorter than 32.
+- Incoming messages: dropped unless `uid` equals the signed-in user id; only `confirm` (with a nonce) and `alert` kinds act, everything else is dropped. Unit-tested via `routePushMessage`.
+- Sign-out path clears the account marker first, then displayed notices, then releases the device and revokes the token; a pending-cleanup flag retries on failure.
+- Registration always revokes and fetches a fresh token (no reuse of a token tied to a previous account); one retry on conflict.
+- Sender stays off: `pushSenderLiveProvider = false`. Guests cannot enable push.
+- No findings that need a code change. Not covered: the server-side sender (edge function helpers) and a live run.
+
+Still unreviewed line by line: sync_engine.dart merge logic, ad_consent.dart, auth_gateway/auth_state remainder, feature screens, push-alerts helper files, live RLS run, on-device testing. The gate is NOT cleared.
