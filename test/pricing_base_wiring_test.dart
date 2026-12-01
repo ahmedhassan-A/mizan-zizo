@@ -14,7 +14,7 @@ void main() {
     expect(c.read(pricingConfigProvider).goldSpreadEgpPerGram, Decimal.zero);
     final d = ProviderContainer(overrides: [pricingBaseConfigProvider.overrideWithValue(PricingConfig.dealerEstimate)]);
     addTearDown(d.dispose);
-    expect(d.read(pricingConfigProvider).fxPremiumPct, Decimal.parse('3.2'));
+    expect(d.read(pricingConfigProvider).fxPremiumPct, Decimal.parse('3.8'));
     expect(d.read(pricingConfigProvider).goldSpreadEgpPerGram, Decimal.fromInt(20));
     expect(File('lib/main.dart').readAsStringSync(), contains('pricingBaseConfigProvider.overrideWithValue(PricingConfig.dealerEstimate)'));
   });

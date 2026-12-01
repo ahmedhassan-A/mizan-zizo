@@ -182,6 +182,6 @@ class PriceDeriver {
       quotes[asset.code] = q;
     }
 
-    return PriceBoard(quotes: quotes, capturedAt: spot.capturedAt, stamp: spot.stamp, fxAsOf: spot.fxAsOf);
+    return PriceBoard(quotes: quotes, capturedAt: spot.capturedAt, stamp: spot.stamp, fxAsOf: spot.fxAsOf, fxToEgp: spot.fxToEgp);
   }
 }

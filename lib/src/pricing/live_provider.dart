@@ -1,3 +1,4 @@
+import '../core/assets/world_currencies.dart';
 import 'package:mizan/src/core/clock.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -105,6 +106,14 @@ class LiveSpotProvider implements SpotProvider {
   static const _metalsHost = 'api.gold-api.com';
   static const _fxQuotes = ['EGP', 'EUR', 'SAR', 'GBP', 'AED', 'KWD'];
 
+  /// عملات المحوّل الإضافية (بقية عملات العالم): تُطلب مع الأساسية في نفس الطلب، وتُقبل بتساهل:
+  /// سعر غير صالح أو قديم أو خارج المدى يُسقط تلك العملة وحدها، ولا يُفشل اللقطة كلها.
+  static final _extraQuotes = [
+    for (final c in kWorldCurrencies)
+      if (c.code != 'USD' && !_fxQuotes.contains(c.code)) c.code,
+  ];
+  static const _extraPerUsdPlausible = (min: 0.0001, max: 10000000);
+
   /// أقدم عمر مقبول لطابع المعدن قبل رفض اللقطة كلها (الأقدم من هذا لا يُسمى حيًّا).
   static const maxMetalAge = Duration(hours: 6);
 
@@ -166,7 +175,7 @@ class LiveSpotProvider implements SpotProvider {
     final results = await Future.wait<Object>([
       _metal('XAU'),
       _metal('XAG'),
-      _guarded(Uri.https('api.frankfurter.dev', '/v2/rates', {'base': 'USD', 'quotes': _fxQuotes.join(',')})),
+      _guarded(Uri.https('api.frankfurter.dev', '/v2/rates', {'base': 'USD', 'quotes': [..._fxQuotes, ..._extraQuotes].join(',')})),
     ]);
     final (xau, xauTs) = results[0] as (Decimal, DateTime);
     final (xag, xagTs) = results[1] as (Decimal, DateTime);
@@ -179,15 +188,30 @@ class LiveSpotProvider implements SpotProvider {
     }
     if (fx is! List) throw const SpotUnavailable('mismatched FX response');
     final perUsd = <String, Decimal>{};
+    final extraPerUsd = <String, Decimal>{};
     DateTime? fxAsOf;
+    final nowFx = _now().toUtc();
     for (final e in fx) {
-      if (e is Map && e['base'] == 'USD' && e['quote'] is String && _fxQuotes.contains(e['quote'])) {
-        perUsd[e['quote'] as String] = _positive(e['rate'], 'USD/${e['quote']}');
-        _inRange(perUsd[e['quote'] as String]!, kFxPerUsdPlausible, 'USD/${e['quote']}');
+      if (e is! Map || e['base'] != 'USD' || e['quote'] is! String) continue;
+      final q = e['quote'] as String;
+      if (_fxQuotes.contains(q)) {
+        perUsd[q] = _positive(e['rate'], 'USD/$q');
+        _inRange(perUsd[q]!, kFxPerUsdPlausible, 'USD/$q');
         final d = DateTime.tryParse('${e['date']}');
-        if (d == null) throw SpotUnavailable('invalid date for ${e['quote']}');
+        if (d == null) throw SpotUnavailable('invalid date for $q');
         final du = DateTime.utc(d.year, d.month, d.day);
         if (fxAsOf == null || du.isBefore(fxAsOf)) fxAsOf = du;
+      } else if (_extraQuotes.contains(q)) {
+        try {
+          final r = _positive(e['rate'], 'USD/$q');
+          _inRange(r, _extraPerUsdPlausible, 'USD/$q');
+          final d = DateTime.tryParse('${e['date']}');
+          if (d == null) continue;
+          if (nowFx.difference(DateTime.utc(d.year, d.month, d.day)) > const Duration(days: 5)) continue;
+          extraPerUsd[q] = r;
+        } on SpotUnavailable {
+          continue; // عملة إضافية واحدة سيئة لا تُسقط الباقي.
+        }
       }
     }
     for (final q in _fxQuotes) {
@@ -198,6 +222,7 @@ class LiveSpotProvider implements SpotProvider {
     final fxToEgp = <String, Decimal>{
       for (final q in _fxQuotes.where((q) => q != 'EGP'))
         q: (usdEgp / perUsd[q]!).toDecimal(scaleOnInfinitePrecision: 28),
+      for (final e in extraPerUsd.entries) e.key: (usdEgp / e.value).toDecimal(scaleOnInfinitePrecision: 28),
     };
 
     final now = _now().toUtc();

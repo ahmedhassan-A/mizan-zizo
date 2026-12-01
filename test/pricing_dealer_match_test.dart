@@ -6,6 +6,15 @@ import 'package:mizan/src/pricing/pricing_remote_config.dart';
 
 /// أسعار تاجر محلي (golden-circle.net) 27 نوفمبر 2026 الساعة 9:38 م بتوقيت القاهرة، مدخلات حية في 9:40 م:
 /// أونصة 3642.05 دولار و54.693 جنيه للدولار. الاختبار يقيس القرب (تقدير) وليس التطابق.
+/// معايرة 27 نوفمبر (علاوة 3.2، جنيه 0.9975 بفرق 45.36) مثبتة هنا صراحةً للقياس التاريخي؛
+/// الإعداد المدمج الحالي معاير على 1 ديسمبر (انظر price_market_fit_test.dart) لأن العلاوة تتحرك.
+final _nov27 = PricingConfig(
+  fxPremiumPct: Decimal.parse('3.2'),
+  goldSpreadEgpPerGram: Decimal.fromInt(20),
+  poundFactor: Decimal.parse('0.9975'),
+  poundSpreadEgp: Decimal.parse('45.36'),
+);
+
 void main() {
   final spot = SpotBundle(
     xauUsd: Decimal.parse('3642.050049'),
@@ -24,8 +33,8 @@ void main() {
     'GOLD_POUND': ['46168.32', '46122.96'],
   };
 
-  test('defaults land within 0.3% of the dealer buy and sell', () {
-    final board = PriceDeriver(PricingConfig.dealerEstimate).derive(spot);
+  test('the Nov 27 calibration lands within 0.3% of the Nov 27 dealer buy and sell', () {
+    final board = PriceDeriver(_nov27).derive(spot);
     var seen = 0;
     for (final e in site.entries) {
       final q = board.quotes.entries.where((x) => x.key.contains(e.key) || x.key == e.key).map((x) => x.value).toList();
@@ -41,21 +50,21 @@ void main() {
     expect(seen, 5);
   });
 
-  test('gold gram sell is exactly buy minus 20; pound sell is buy minus 45.36; raw is unchanged by the FX premium', () {
+  test('gold gram sell is exactly buy minus 20; pound sell is buy minus 253.92 (Dec 1 calibration); raw is unchanged by the FX premium', () {
     final board = PriceDeriver(PricingConfig.dealerEstimate).derive(spot);
     for (final k in ['GOLD_24', 'GOLD_21', 'GOLD_18', 'GOLD_14']) {
       final q = board.quotes[k]!;
       expect(q.buyEgp! - q.sellEgp!, Decimal.fromInt(20), reason: k);
     }
     final p = board.quotes['GOLD_POUND']!;
-    expect(p.buyEgp! - p.sellEgp!, Decimal.parse('45.36'));
+    expect(p.buyEgp! - p.sellEgp!, Decimal.parse('253.92'));
     final zero = PriceDeriver(PricingConfig(fxPremiumPct: Decimal.zero, goldSpreadEgpPerGram: Decimal.zero)).derive(spot);
     expect(board.quotes['GOLD_24']!.rawEgpPerGram, zero.quotes['GOLD_24']!.rawEgpPerGram);
   });
 
   test('remote config: bad or missing values fall back to defaults, never throw', () {
     final c = PricingConfigParser.fromJson({'fx_premium_pct': 99, 'gold_spread_egp': 'abc', 'pound_factor': 1.0, 'buy_premium_pct': -1});
-    expect(c.fxPremiumPct, Decimal.parse('3.2'));
+    expect(c.fxPremiumPct, Decimal.parse('3.8'));
     expect(c.goldSpreadEgpPerGram, Decimal.fromInt(20));
     expect(c.poundFactor, Decimal.one);
     expect(c.buyPremiumPct, Decimal.zero);

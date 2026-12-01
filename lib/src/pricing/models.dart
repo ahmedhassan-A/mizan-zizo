@@ -141,9 +141,13 @@ class PriceBoard {
     required this.capturedAt,
     required this.stamp,
     this.fxAsOf,
+    this.fxToEgp = const <String, Decimal>{},
   });
 
   final Map<String, AssetQuote> quotes;
+
+  /// كل أسعار العملات مقابل الجنيه (جنيه لكل وحدة) بما فيها خارج الأصول الخمسة عشر؛ للمحوّل فقط.
+  final Map<String, Decimal> fxToEgp;
   final DateTime capturedAt;
   final SourceStamp stamp;
   final DateTime? fxAsOf;
@@ -156,6 +160,7 @@ class PriceBoard {
         capturedAt: capturedAt,
         stamp: stamp,
         fxAsOf: fxAsOf,
+        fxToEgp: fxToEgp,
       );
 
   /// التنبيهات تتوقف عند قِدم الأصل (9.9).

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'amount_parse.dart';
 import '../../core/ui_lang.dart';
 import '../../core/assets/catalog.dart';
+import '../../core/assets/world_currencies.dart';
 import '../../../l10n/strings_ext.dart';
 import '../../data/pricing_service.dart';
 import '../../data/settings.dart';
@@ -48,14 +49,34 @@ class _ConverterScreenState extends ConsumerState<ConverterScreen> {
     super.dispose();
   }
 
-  static final _codes = [kConverterEgp, for (final a in kAssets) if (a.kind == AssetKind.currency) a.code];
-
   bool _anyOutdated(PriceBoard b) =>
       [_from, _to].any((c) => c != kConverterEgp && b[c]?.stale == StaleLevel.outdated);
 
   late AppStrings t;
 
-  String _name(String c) => c == kConverterEgp ? t.currencyEgp : kAssets.firstWhere((a) => a.code == c).label;
+  String _name(String c) {
+    if (c == kConverterEgp) return t.currencyEgp;
+    final w = kWorldCurrencyByCode[c];
+    if (w != null) return w.label;
+    return kAssetByCode[c]?.label ?? c;
+  }
+
+  String _flag(String c) => kWorldCurrencyByCode[c]?.flag ?? '';
+
+  Future<String?> _pick(String current) {
+    final b = ref.read(freshBoardProvider).asData?.value;
+    final p = context.palette;
+    return showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: p.surface2,
+      builder: (_) => CurrencyPickerSheet(
+        current: current,
+        hasRate: (c) => c == kConverterEgp || b == null || b[c] != null || b.fxToEgp.containsKey(c),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -64,7 +85,7 @@ class _ConverterScreenState extends ConsumerState<ConverterScreen> {
     final format = ref.watch(formatProvider);
     final board = ref.watch(freshBoardProvider);
     final b = board.asData?.value;
-    Decimal? rate(String c) => b?[c]?.rawEgp;
+    Decimal? rate(String c) => b?[c]?.rawEgp ?? b?.fxToEgp[c];
     final parsed = parseConverterAmount(_controller.text);
     final amount = switch (parsed.kind) {
       AmountParseKind.empty => Decimal.zero,
@@ -73,16 +94,21 @@ class _ConverterScreenState extends ConsumerState<ConverterScreen> {
     };
     final out = (amount == null || b == null) ? null : convertAmount(amount, _from, _to, rate);
 
-    Widget picker(String label, String value, ValueChanged<String> onChanged) => Expanded(
-          child: InputDecorator(
-            decoration: InputDecoration(labelText: label),
-            child: DropdownButtonHideUnderline(
-              child: DropdownButton<String>(
-                value: value,
-                isExpanded: true,
-                dropdownColor: p.surface2,
-                items: [for (final c in _codes) DropdownMenuItem(value: c, child: Text('${_name(c)} ($c)'))],
-                onChanged: (v) => v == null ? null : onChanged(v),
+    Widget picker(String label, String value, ValueChanged<String> onChanged, Key key) => Expanded(
+          child: InkWell(
+            key: key,
+            onTap: () async {
+              final v = await _pick(value);
+              if (v != null) onChanged(v);
+            },
+            child: InputDecorator(
+              decoration: InputDecoration(labelText: label, suffixIcon: const Icon(Icons.arrow_drop_down)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('${_flag(value)} $value'.trim(), maxLines: 1, style: const TextStyle(fontWeight: FontWeight.w600)),
+                  Text(_name(value), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.muted, fontSize: MizanType.s12)),
+                ],
               ),
             ),
           ),
@@ -113,7 +139,7 @@ class _ConverterScreenState extends ConsumerState<ConverterScreen> {
           ),
           const SizedBox(height: MizanSpacing.x3),
           Row(children: [
-            picker(t.convFrom, _from, (v) => setState(() => _from = v)),
+            picker(t.convFrom, _from, (v) => setState(() => _from = v), const Key('converter-from')),
             IconButton(
               key: const Key('converter-swap'),
               tooltip: t.convSwap,
@@ -124,7 +150,7 @@ class _ConverterScreenState extends ConsumerState<ConverterScreen> {
                 _to = t;
               }),
             ),
-            picker(t.convTo, _to, (v) => setState(() => _to = v)),
+            picker(t.convTo, _to, (v) => setState(() => _to = v), const Key('converter-to')),
           ]),
           const SizedBox(height: MizanSpacing.x4),
           MizanCard( margin: const EdgeInsets.all(4),
@@ -169,6 +195,101 @@ class _ConverterScreenState extends ConsumerState<ConverterScreen> {
             style: TextStyle(color: p.faint, fontSize: MizanType.s12),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// ورقة اختيار العملة: بحث بالرمز أو الاسم (عربي/إنجليزي)، علم ورمز واسم لكل عملة.
+class CurrencyPickerSheet extends StatefulWidget {
+  const CurrencyPickerSheet({
+    super.key,
+    required this.current,
+    required this.hasRate,
+  });
+  final String current;
+  final bool Function(String code) hasRate;
+
+  @override
+  State<CurrencyPickerSheet> createState() => _CurrencyPickerSheetState();
+}
+
+class _CurrencyPickerSheetState extends State<CurrencyPickerSheet> {
+  String _q = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final list = searchWorldCurrencies(_q);
+    return Padding(
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
+      child: SizedBox(
+        height: MediaQuery.of(context).size.height * 0.8,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(MizanSpacing.x3),
+              child: TextField(
+                key: const Key('currency-search'),
+                autofocus: false,
+                decoration: InputDecoration(
+                  prefixIcon: const Icon(Icons.search),
+                  hintText: tr('ابحث بالاسم أو الرمز', 'Search by name or code'),
+                ),
+                onChanged: (v) => setState(() => _q = v),
+              ),
+            ),
+            Expanded(
+              child: list.isEmpty
+                  ? Center(
+                      child: Text(
+                        tr('لا نتائج', 'No results'),
+                        key: const Key('currency-empty'),
+                        style: TextStyle(color: p.muted),
+                      ),
+                    )
+                  : ListView.builder(
+                      itemCount: list.length,
+                      itemBuilder: (_, i) {
+                        final c = list[i];
+                        final ok = widget.hasRate(c.code);
+                        return ListTile(
+                          key: Key('currency-${c.code}'),
+                          dense: true,
+                          selected: c.code == widget.current,
+                          leading: Text(
+                            c.flag,
+                            style: const TextStyle(fontSize: 22),
+                          ),
+                          title: Text(
+                            c.label,
+                            style: TextStyle(color: ok ? null : p.faint),
+                          ),
+                          subtitle: ok
+                              ? null
+                              : Text(
+                                  tr('السعر غير متاح الآن', 'Rate unavailable right now'),
+                                  style: TextStyle(
+                                    color: p.faint,
+                                    fontSize: MizanType.s12,
+                                  ),
+                                ),
+                          trailing: Text(
+                            c.code,
+                            style: TextStyle(
+                              color: p.gold,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          onTap: () => Navigator.of(context).pop(c.code),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
       ),
     );
   }
