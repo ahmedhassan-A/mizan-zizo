@@ -13,6 +13,8 @@ import 'zakat_pdf_sheet.dart';
 import '../widgets/mizan_widgets.dart';
 
 Future<void> showZakatHistory(BuildContext context) => showModalBottomSheet<void>(
+    useRootNavigator: true,
+    useSafeArea: true,
       context: context,
       isScrollControlled: true,
       builder: (_) => const ZakatHistorySheet(),
@@ -104,6 +106,8 @@ class _Row extends ConsumerWidget {
         },
       ),
       onTap: () => showModalBottomSheet<void>(
+    useRootNavigator: true,
+    useSafeArea: true,
         context: context,
         isScrollControlled: true,
         builder: (_) => SavedRecordView(rec: rec),

@@ -35,6 +35,8 @@ Future<void> showZakatPdfSheet(
   DateTime? date,
 }) {
   return showModalBottomSheet<void>(
+    useRootNavigator: true,
+    useSafeArea: true,
     context: context,
     isScrollControlled: true,
     builder: (ctx) => _ZakatPdfSheet(

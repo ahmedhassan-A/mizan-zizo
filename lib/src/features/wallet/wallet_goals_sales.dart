@@ -181,6 +181,8 @@ class _GoalCard extends ConsumerWidget {
 /// نموذج إنشاء/تعديل هدف (19.3): اسم اختياري، معدن، وزن مستهدف بالجرام.
 Future<void> showGoalSheet(BuildContext context, {Goal? existing}) {
   return showModalBottomSheet<void>(
+    useRootNavigator: true,
+    useSafeArea: true,
     context: context,
     isScrollControlled: true,
     builder: (ctx) => Padding(
@@ -440,6 +442,8 @@ class _SaleRow extends StatelessWidget {
 /// نموذج «سجّل بيع» من بطاقة القطعة (19.7): كمية وإجمالي ورسوم، ثم تأكيد بالربح المحقق.
 Future<void> showSaleSheet(BuildContext context, Bag bag) {
   return showModalBottomSheet<void>(
+    useRootNavigator: true,
+    useSafeArea: true,
     context: context,
     isScrollControlled: true,
     builder: (ctx) => Padding(

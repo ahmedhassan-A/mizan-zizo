@@ -442,6 +442,8 @@ class _HoldingRow extends ConsumerWidget {
     final pnl = est == null ? null : _engine.pnl(estimatedValue: est, cost: cost);
     final asset = kAssetByCode[bag.assetCode];
     await showModalBottomSheet<void>(
+    useRootNavigator: true,
+    useSafeArea: true,
       context: context,
       backgroundColor: p.surface,
       builder: (ctx) => SafeArea(
@@ -506,6 +508,8 @@ class _HoldingRow extends ConsumerWidget {
   Future<void> _actions(BuildContext context, WidgetRef ref) async {
     final p = context.palette;
     await showModalBottomSheet<void>(
+    useRootNavigator: true,
+    useSafeArea: true,
       context: context,
       backgroundColor: p.surface,
       builder: (ctx) => SafeArea(
@@ -583,6 +587,8 @@ class _HoldingRow extends ConsumerWidget {
 /// نموذج إضافة/تعديل قطعة (7.4 حقلًا بحقل) ببواباته ورسائله المصرية.
 Future<void> showAddBagSheet(BuildContext context, {Bag? existing}) {
   return showModalBottomSheet<void>(
+    useRootNavigator: true,
+    useSafeArea: true,
     context: context,
     isScrollControlled: true,
     builder: (ctx) => Padding(

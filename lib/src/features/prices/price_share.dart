@@ -141,6 +141,8 @@ class PriceShareCard extends StatelessWidget {
 
 Future<void> showPriceShareSheet(BuildContext context, AssetQuote quote) {
   return showModalBottomSheet<void>(
+    useRootNavigator: true,
+    useSafeArea: true,
     context: context,
     isScrollControlled: true,
     builder: (_) => _PriceShareSheet(quote: quote),

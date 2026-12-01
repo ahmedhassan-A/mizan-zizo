@@ -145,6 +145,8 @@ Future<void> showStampSheet(BuildContext context,
       ? context.t.fxDailyLine
       : null;
   return showModalBottomSheet<void>(
+    useRootNavigator: true,
+    useSafeArea: true,
     context: context,
     backgroundColor: p.surface,
     isScrollControlled: true,

@@ -139,6 +139,8 @@ Future<void> showZakatShareSheet(
   DateTime? date,
 }) {
   return showModalBottomSheet<void>(
+    useRootNavigator: true,
+    useSafeArea: true,
     context: context,
     isScrollControlled: true,
     builder: (ctx) => Padding(

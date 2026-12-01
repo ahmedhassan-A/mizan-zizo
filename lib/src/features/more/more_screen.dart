@@ -197,6 +197,8 @@ class _LockSection extends ConsumerWidget {
     final second = TextEditingController();
     String? error;
     final result = await showModalBottomSheet<String>(
+    useRootNavigator: true,
+    useSafeArea: true,
       context: context,
       isScrollControlled: true,
       builder: (sheetContext) => StatefulBuilder(

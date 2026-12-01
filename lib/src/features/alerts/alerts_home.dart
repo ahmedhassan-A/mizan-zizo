@@ -395,6 +395,8 @@ class _FiredTab extends ConsumerWidget {
 /// نموذج «تنبيه جديد» (7.5 تشريح): نوع/أصل/اتجاه/حد/أساس/تهدئة.
 Future<void> showAddAlertSheet(BuildContext context, {String? presetAsset}) {
   return showModalBottomSheet<void>(
+    useRootNavigator: true,
+    useSafeArea: true,
     context: context,
     isScrollControlled: true,
     builder: (ctx) => Padding(
