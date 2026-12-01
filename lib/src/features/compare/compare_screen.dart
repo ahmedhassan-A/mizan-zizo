@@ -1,10 +1,11 @@
-import 'package:decimal/decimal.dart';
 import '../../core/ui_lang.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/assets/catalog.dart';
+import '../../core/entry_hint.dart';
 import '../../core/format/numfmt.dart';
+import '../../core/money/money.dart';
 import '../../data/price_history.dart';
 import '../../data/rewarded_ad.dart';
 import '../../data/pricing_service.dart';
@@ -83,6 +84,11 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
     final start = _start;
     final end = _end;
     if (start == null || end == null) return;
+    // A typed weight that is not understood must stop the comparison, not be dropped silently.
+    if (entryError(_weightController.text) != null) {
+      setState(() {});
+      return;
+    }
     setState(() {
       _loading = true;
       _result = null;
@@ -104,7 +110,7 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
       });
       return;
     }
-    final w = Decimal.tryParse(_weightController.text.trim());
+    final w = parseGreaterThanZero(_weightController.text, max: kMaxGramsInput, maxScale: 6);
     setState(() {
       _loading = false;
       _startPrice = sp;
@@ -271,7 +277,10 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
                         controller: _weightController,
                         keyboardType: const TextInputType.numberWithOptions(decimal: true),
                         textDirection: TextDirection.ltr,
+                        onChanged: (_) => setState(() {}),
                         decoration: InputDecoration(
+                          errorText: entryError(_weightController.text),
+                          errorMaxLines: 4,
                           // label (لا labelText) حتى يلتف النص لسطرين عند تكبير الخط بدل أن يُقتطع «الجرامات»
                           label: Text(tr('وزن اختياري بالجرامات', 'Optional weight in grams')),
                           hintText: '21',

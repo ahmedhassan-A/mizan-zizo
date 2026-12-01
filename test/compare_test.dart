@@ -179,6 +179,34 @@ void main() {
     await expectLater(find.byType(CompareScreen), matchesGoldenFile('goldens/compare_result.png'));
   });
 
+  testWidgets('وزن مكتوب غلط: رسالة خطأ ولا مقارنة (مفيش إهمال صامت للرقم)', (tester) async {
+    tester.view.physicalSize = const Size(780, 1688);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(wrap(const CompareScreen(), overrides: [
+      compareUnlockProvider.overrideWith((ref) => true),
+      priceHistoryProvider.overrideWithValue(_FakeHistory()),
+    ]));
+    await tester.pumpAndSettle();
+    final state = tester.state(find.byType(CompareScreen)) as dynamic;
+    state.debugSetDates(DateTime.utc(2026, 11, 1), DateTime.utc(2026, 11, 20));
+    await tester.pump();
+    await tester.enterText(find.byType(TextField), '1,5');
+    await tester.pump();
+    expect(find.textContaining('الكسر بنقطة'), findsOneWidget);
+    await tester.tap(find.text('قارن'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('+300'), findsNothing, reason: 'no result on a rejected weight');
+    await tester.enterText(find.byType(TextField), '2e3');
+    await tester.pump();
+    expect(find.text('اكتب رقمًا صحيحًا'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '10');
+    await tester.pump();
+    await tester.tap(find.text('قارن'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('+300'), findsOneWidget);
+  });
+
   testWidgets('نتيجة مكتملة عند 320px وخط ×2: القائمة والرقائق والنتيجة بلا تجاوز', (tester) async {
     tester.platformDispatcher.textScaleFactorTestValue = 2.0;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
