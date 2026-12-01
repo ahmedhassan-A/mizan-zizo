@@ -73,6 +73,7 @@ class WaveNav extends StatelessWidget {
           0.0,
           double.infinity,
         );
+    final light = Theme.of(context).brightness == Brightness.light;
     return Directionality(
       textDirection: TextDirection.rtl,
       child: SafeArea(
@@ -87,17 +88,20 @@ class WaveNav extends StatelessWidget {
           height: barH,
           decoration: BoxDecoration(
             // حبة مرفوعة: تدرج من أفتح قليلًا في الأعلى، وحد مضيء رفيع، وثلاث طبقات ظل.
-            gradient: const LinearGradient(
+            // داكن في الداكن؛ في الفاتح بنفس لون الواجهة (أبيض/كريمي مثل البطاقات) بطلب أحمد.
+            gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: [Color(0xFF1A1A1C), Color(0xFF0B0B0C)], // داكن في الثيمين (3.2)
+              colors: light
+                  ? [MizanPalette.light.surface, MizanPalette.light.surface2]
+                  : const [Color(0xFF1A1A1C), Color(0xFF0B0B0C)],
             ),
-            border: Border.all(color: const Color(0x1FFFFFFF)),
+            border: Border.all(color: light ? MizanPalette.light.hairline : const Color(0x1FFFFFFF)),
             borderRadius: BorderRadius.circular(MizanRadii.pill),
             boxShadow: Theme.of(context).brightness == Brightness.light
                 ? const [
-                    BoxShadow(color: Color(0x33000000), blurRadius: 3, offset: Offset(0, 1)),
-                    BoxShadow(color: Color(0x26000000), blurRadius: 16, offset: Offset(0, 6)),
+                    BoxShadow(color: Color(0x142A2618), blurRadius: 3, offset: Offset(0, 1)),
+                    BoxShadow(color: Color(0x1A2A2618), blurRadius: 16, offset: Offset(0, 6)),
                   ]
                 : const [
                     BoxShadow(color: Color(0x99000000), blurRadius: 3, offset: Offset(0, 2)),
@@ -176,7 +180,7 @@ class WaveNav extends StatelessWidget {
                         curve: MizanMotion.ease,
                         builder: (context, h, _) => CustomPaint(
                           painter: _BumpPainter(
-                            color: MizanPalette.dark.navGold,
+                            color: light ? MizanPalette.light.gold : MizanPalette.dark.navGold,
                             half: h,
                             // أقرب حافة لأيقونة الجار تبعد tabWidth-12 عن مركز النشط؛ نترك 4 فاصلًا.
                             shoulder: compact ? tabWidth - 16 : double.infinity,
@@ -251,8 +255,9 @@ class _WaveTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const navGold = MizanPalette.dark;
-    final color = active ? navGold.navGold : navGold.muted;
+    final light = Theme.of(context).brightness == Brightness.light;
+    final navGold = light ? MizanPalette.light : MizanPalette.dark;
+    final color = active ? (light ? navGold.gold : navGold.navGold) : navGold.muted;
     return Semantics(
       selected: active,
       button: true,
@@ -299,7 +304,7 @@ class _WaveTab extends StatelessWidget {
                               ? BorderRadius.circular(10)
                               : null,
                           // حلقة داكنة تفصل الشارة عن الجرس الذهبي خلفها.
-                          border: Border.all(color: const Color(0xFF101318), width: 1.5),
+                          border: Border.all(color: light ? MizanPalette.light.surface : const Color(0xFF101318), width: 1.5),
                         ),
                         constraints: const BoxConstraints(
                           minWidth: 16,
