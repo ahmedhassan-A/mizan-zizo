@@ -676,7 +676,7 @@ class _AddBagSheetState extends ConsumerState<_AddBagSheet> {
                 controller: _paid,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 decoration: InputDecoration(labelText: tr('سعر الجرام عند الشراء', 'Price per gram at purchase')),
-                validator: (v) => ambiguousCommaError(v ?? '') ?? (parseGreaterThanZero(v ?? '', maxScale: 6) == null ? tr('سعر الشراء مش مظبوط', 'Invalid purchase price') : null),
+                validator: (v) => ambiguousCommaError(v ?? '') ?? (parseGreaterThanZero(v ?? '', max: kMaxMoneyInput, maxScale: 6) == null ? tr('سعر الشراء مش مظبوط', 'Invalid purchase price') : null),
               ),
               const SizedBox(height: MizanSpacing.x2),
               TextFormField(
@@ -686,7 +686,7 @@ class _AddBagSheetState extends ConsumerState<_AddBagSheet> {
                 validator: (v) {
                   final s = (v ?? '').trim();
                   if (s.isEmpty) return null;
-                  return ambiguousCommaError(s) ?? (parsePositiveDecimal(s, maxScale: 6) == null && s != '0' ? tr('المصنعية مش مظبوطة', 'Invalid making charge') : null);
+                  return ambiguousCommaError(s) ?? (parsePositiveDecimal(s, max: kMaxMoneyInput, maxScale: 6) == null && s != '0' ? tr('المصنعية مش مظبوطة', 'Invalid making charge') : null);
                 },
               ),
               const SizedBox(height: MizanSpacing.x2),
@@ -737,10 +737,10 @@ class _AddBagSheetState extends ConsumerState<_AddBagSheet> {
         id: existing?.id ?? 'bag-${DateTime.now().microsecondsSinceEpoch}',
         assetCode: _asset,
         weightGrams: parseGreaterThanZero(_weight.text, max: Decimal.fromInt(100000), maxScale: 6)!,
-        paidEgpPerGram: parseGreaterThanZero(_paid.text, maxScale: 6)!,
+        paidEgpPerGram: parseGreaterThanZero(_paid.text, max: kMaxMoneyInput, maxScale: 6)!,
         makingPaidEgp: _making.text.trim().isEmpty
             ? Decimal.zero
-            : parsePositiveDecimal(_making.text, maxScale: 6) ?? Decimal.zero,
+            : parsePositiveDecimal(_making.text, max: kMaxMoneyInput, maxScale: 6) ?? Decimal.zero,
         boughtAt: _boughtAt.toUtc(),
         note: _note.text.trim(),
       );

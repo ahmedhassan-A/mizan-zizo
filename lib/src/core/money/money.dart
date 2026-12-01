@@ -59,6 +59,17 @@ String _toWesternDigits(String s) {
   return b.toString();
 }
 
+/// Upper bounds for typed amounts. The server columns are numeric(18,6), so anything at or above 1e12 is rejected by
+/// Postgres and would fail every later sync of that row. These limits keep a typo local and visible.
+final Decimal kMaxMoneyInput = Decimal.parse('999999999');
+final Decimal kMaxGramsInput = Decimal.fromInt(100000);
+
+/// Money typed by the user: strict gate, up to 6 decimals, below [kMaxMoneyInput]. Zero allowed.
+Decimal? parseMoneyInput(String raw) => parsePositiveDecimal(raw, max: kMaxMoneyInput, maxScale: 6);
+
+/// Grams typed by the user: strict gate, above zero, up to 6 decimals, at most [kMaxGramsInput].
+Decimal? parseGramsInput(String raw) => parseGreaterThanZero(raw, max: kMaxGramsInput, maxScale: 6);
+
 Decimal? tryDecimal(String s) => Decimal.tryParse(s);
 
 /// قسمة آمنة: null عند مقام صفري بدل الانفجار.

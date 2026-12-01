@@ -8,6 +8,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/assets/catalog.dart';
 import '../../core/clock.dart';
 import '../../core/format/numfmt.dart';
+import '../../core/entry_hint.dart';
+import '../../core/money/money.dart';
 import '../../data/portfolio_db.dart';
 import '../../data/portfolio_providers.dart';
 import '../../data/settings.dart';
@@ -264,8 +266,9 @@ class _GoalSheetState extends ConsumerState<_GoalSheet> {
               style: TextStyle(color: p.text),
               decoration: InputDecoration(label: Text(tr('الوزن المستهدف بالجرام', 'Target weight in grams'), maxLines: 2)),
               validator: (v) {
-                final d = Decimal.tryParse(v ?? '');
-                if (d == null || d <= Decimal.zero) return tr('اكتب وزنًا أكبر من صفر', 'Enter a weight greater than zero');
+                final amb = ambiguousCommaError(v ?? '');
+                if (amb != null) return amb;
+                if (parseGramsInput(v ?? '') == null) return tr('اكتب وزنًا أكبر من صفر', 'Enter a weight greater than zero');
                 return null;
               },
             ),
@@ -329,7 +332,7 @@ class _GoalSheetState extends ConsumerState<_GoalSheet> {
               final c => kAssetByCode[c]!.kind == AssetKind.goldGram ? 'GOLD' : 'SILVER',
             },
             assetCode: (_choice == _legacyGold || _choice == _legacySilver) ? null : _choice,
-            targetGrams: Decimal.parse(_target.text.trim()),
+            targetGrams: parseGramsInput(_target.text)!,
             name: _name.text.trim(),
           ));
     } catch (_) {
@@ -496,8 +499,10 @@ class _SaleSheetState extends ConsumerState<_SaleSheet> {
               style: TextStyle(color: p.text),
               decoration: InputDecoration(labelText: tr('الكمية المباعة بالجرام', 'Quantity sold in grams')),
               validator: (v) {
-                final d = Decimal.tryParse(v ?? '');
-                if (d == null || d <= Decimal.zero) return tr('اكتب كمية أكبر من صفر', 'Enter a quantity greater than zero');
+                final amb = ambiguousCommaError(v ?? '');
+                if (amb != null) return amb;
+                final d = parseGramsInput(v ?? '');
+                if (d == null) return tr('اكتب كمية أكبر من صفر', 'Enter a quantity greater than zero');
                 if (d > widget.bag.weightGrams) return tr('أكبر من اللي معاك', 'More than you have');
                 return null;
               },
@@ -509,8 +514,9 @@ class _SaleSheetState extends ConsumerState<_SaleSheet> {
               style: TextStyle(color: p.text),
               decoration: InputDecoration(labelText: tr('إجمالي البيع بالجنيه', 'Total sale in EGP')),
               validator: (v) {
-                final d = Decimal.tryParse(v ?? '');
-                if (d == null || d < Decimal.zero) return tr('اكتب مبلغًا صحيحًا', 'Enter a valid amount');
+                final amb = ambiguousCommaError(v ?? '');
+                if (amb != null) return amb;
+                if (parseMoneyInput(v ?? '') == null) return tr('اكتب مبلغًا صحيحًا', 'Enter a valid amount');
                 return null;
               },
             ),
@@ -522,8 +528,9 @@ class _SaleSheetState extends ConsumerState<_SaleSheet> {
               decoration: InputDecoration(labelText: tr('رسوم/خصم (اختياري)', 'Fees/discount (optional)')),
               validator: (v) {
                 if ((v ?? '').trim().isEmpty) return null;
-                final d = Decimal.tryParse(v!);
-                if (d == null || d < Decimal.zero) return tr('اكتب مبلغًا صحيحًا', 'Enter a valid amount');
+                final amb = ambiguousCommaError(v!);
+                if (amb != null) return amb;
+                if (parseMoneyInput(v) == null) return tr('اكتب مبلغًا صحيحًا', 'Enter a valid amount');
                 return null;
               },
             ),
@@ -555,9 +562,9 @@ class _SaleSheetState extends ConsumerState<_SaleSheet> {
       holdingGrams: b.weightGrams,
       unitCostEgpPerGram: b.paidEgpPerGram,
       makingPaidEgp: b.makingPaidEgp,
-      soldGrams: Decimal.parse(_grams.text.trim()),
-      grossEgp: Decimal.parse(_gross.text.trim()),
-      feesEgp: _fees.text.trim().isEmpty ? null : Decimal.parse(_fees.text.trim()),
+      soldGrams: parseGramsInput(_grams.text)!,
+      grossEgp: parseMoneyInput(_gross.text)!,
+      feesEgp: _fees.text.trim().isEmpty ? null : parseMoneyInput(_fees.text)!,
     );
     try {
       await ref.read(salesProvider.notifier).applySale(
@@ -565,7 +572,7 @@ class _SaleSheetState extends ConsumerState<_SaleSheet> {
             id: 'sale-${DateTime.now().microsecondsSinceEpoch}',
             bagId: b.id,
             assetCode: b.assetCode,
-            soldGrams: Decimal.parse(_grams.text.trim()),
+            soldGrams: parseGramsInput(_grams.text)!,
             grossEgp: comp.grossEgp,
             feesEgp: comp.feesEgp,
             costBasisEgp: comp.costBasisEgp,

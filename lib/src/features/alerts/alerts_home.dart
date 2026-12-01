@@ -240,7 +240,7 @@ class _RuleRow extends ConsumerWidget {
     final key = GlobalKey<FormState>();
     Decimal? parse(String v) => isPct
         ? parseGreaterThanZero(v, max: Decimal.fromInt(50), maxScale: 2)
-        : parseGreaterThanZero(v, maxScale: 2);
+        : parseGreaterThanZero(v, max: kMaxMoneyInput, maxScale: 2);
     final messenger = ScaffoldMessenger.of(context);
     var dupFound = false;
     String? failure;
@@ -502,7 +502,7 @@ class _AddAlertSheetState extends ConsumerState<_AddAlertSheet> {
                         : '${tr('السعر دلوقتي', 'Price now')}: ${format.egp(current)}${board?.stamp == SourceStamp.demo ? tr(' (تجريبي)', ' (demo)') : ''}',
                   ),
                   validator: (v) =>
-                      ambiguousCommaError(v ?? '') ?? (parseGreaterThanZero(v ?? '', maxScale: 2) == null ? tr('الحد مش مظبوط', 'Invalid limit') : null),
+                      ambiguousCommaError(v ?? '') ?? (parseGreaterThanZero(v ?? '', max: kMaxMoneyInput, maxScale: 2) == null ? tr('الحد مش مظبوط', 'Invalid limit') : null),
                 ),
               ] else ...[
                 TextFormField(
@@ -581,7 +581,7 @@ class _AddAlertSheetState extends ConsumerState<_AddAlertSheet> {
         assetCode: _asset,
         kind: _kind,
         direction: _kind == AlertKind.threshold ? _direction : null,
-        thresholdEgp: _kind == AlertKind.threshold ? parseGreaterThanZero(_threshold.text, maxScale: 2) : null,
+        thresholdEgp: _kind == AlertKind.threshold ? parseGreaterThanZero(_threshold.text, max: kMaxMoneyInput, maxScale: 2) : null,
         changePct: _kind == AlertKind.changePct ? parseGreaterThanZero(_pct.text, max: Decimal.fromInt(50), maxScale: 2) : null,
         basis: _basis,
         cooldownMin: _cooldown,
