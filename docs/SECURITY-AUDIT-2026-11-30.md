@@ -70,3 +70,8 @@ push_service.dart
 - No findings that need a code change. Not covered: the server-side sender (edge function helpers) and a live run.
 
 Still unreviewed line by line: sync_engine.dart merge logic, ad_consent.dart, auth_gateway/auth_state remainder, feature screens, push-alerts helper files, live RLS run, on-device testing. The gate is NOT cleared.
+
+ad_consent.dart (pass 6, read line by line)
+- Fails closed: any error, timeout or busy native call yields "cannot request ads"; ad loading re-checks consent fresh before `prepare()`; unconfigured ad IDs return notConfigured. Technical failure is reported separately from "no consent".
+- Native consent calls are serialized with a cap, and the privacy-options entry does not disappear on a transient failure.
+- No findings. Test ad IDs only remain in place (no real ad unit used in this review).
