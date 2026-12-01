@@ -74,7 +74,7 @@ class MizanPalette {
     text: Color(0xFF17140E),
     muted: Color(0xFF6C6A60),
     faint: Color(0xFF6D6A61),
-    gold: Color(0xFF8A691E),
+    gold: Color(0xFF86661C),
     goldBright: Color(0xFFC49C28),
     goldDeep: Color(0xFF685020),
     silver: Color(0xFF616B76),
