@@ -45,6 +45,11 @@ class MizanTheme {
               fontFeatures: [FontFeature.tabularFigures()],
             ),
           ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith((st) => st.contains(WidgetState.selected) ? (brightness == Brightness.light ? const Color(0xFFFFFFFF) : p.onGold) : p.muted),
+        trackColor: WidgetStateProperty.resolveWith((st) => st.contains(WidgetState.selected) ? p.gold : p.surface2),
+        trackOutlineColor: WidgetStateProperty.resolveWith((st) => st.contains(WidgetState.selected) ? p.gold : p.faint.withValues(alpha: 0.6)),
+      ),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: p.surface2,
         contentTextStyle: TextStyle(color: p.text, fontFamily: 'IBMPlexSansArabic'),
