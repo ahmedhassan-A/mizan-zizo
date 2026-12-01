@@ -522,8 +522,8 @@ class _CardEdgePainter extends CustomPainter {
       ..strokeWidth = 1.2
       ..shader = ui.Gradient.linear(Offset.zero, Offset(size.width, size.height), [
         (light ? MizanPalette.light.gold : const Color(0xFFFFD84A)).withValues(alpha: 0.55 + 0.4 * glow),
-        (light ? MizanPalette.light.gold : Colors.white).withValues(alpha: 0.18),
-        (light ? MizanPalette.light.gold : Colors.white).withValues(alpha: 0.18),
+        (light ? MizanPalette.light.gold : Colors.white).withValues(alpha: light ? 0.18 : 0.10),
+        (light ? MizanPalette.light.gold : Colors.white).withValues(alpha: light ? 0.18 : 0.10),
         (light ? MizanPalette.light.gold : const Color(0xFFFFD84A)).withValues(alpha: 0.45 + 0.4 * glow),
       ], const [0.0, 0.35, 0.65, 1.0]);
     canvas.drawPath(path, edge);
