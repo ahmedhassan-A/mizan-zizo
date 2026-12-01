@@ -54,10 +54,14 @@ class _IntroOverHomeState extends State<_IntroOverHome> {
   }
 }
 
+/// الافتتاحية موقوفة؛ الاختبارات مجمّدة (مش محذوفة) لحد ما تتعاد كتابة الـgoldens.
+const _introPaused = true;
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(_loadArabicFonts);
 
+  // TODO(intro-paused): الافتتاحية موقوفة بقرار أحمد (رفض العملة/الجوهرة/الفيديو). الـgoldens قديمة؛ تُعاد كتابتها مع الافتتاحية الجديدة. لا تُحذف.
   testWidgets('الافتتاحية تكشف الشاشة الرئيسية الحقيقية عند الخفوت', (tester) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     tester.view.physicalSize = const Size(780, 1400);
@@ -91,5 +95,5 @@ void main() {
         matchesGoldenFile('goldens/rec/home_f${i.toString().padLeft(2, '0')}_${marks[i]}ms.png'),
       );
     }
-  });
+  }, skip: _introPaused);
 }

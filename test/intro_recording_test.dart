@@ -42,10 +42,14 @@ Future<void> _frame(WidgetTester tester, String name) {
   return expectLater(find.byType(Scaffold), matchesGoldenFile('goldens/rec/$name.png'));
 }
 
+/// الافتتاحية موقوفة؛ الاختبارات مجمّدة (مش محذوفة) لحد ما تتعاد كتابة الـgoldens.
+const _introPaused = true;
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(_loadArabicFonts);
 
+  // TODO(intro-paused): الافتتاحية موقوفة بقرار أحمد (رفض العملة/الجوهرة/الفيديو). الـgoldens قديمة؛ تُعاد كتابتها مع الافتتاحية الجديدة. لا تُحذف.
   testWidgets('تسجيل الدورة الكاملة: دخول، تأرجح، استواء، ظهور الاسم، خفوت', (tester) async {
     await tester.binding.setSurfaceSize(const Size(390, 700));
     tester.view.physicalSize = const Size(390, 700);
@@ -57,8 +61,9 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
       await _frame(tester, 'run_f${(ms ~/ 100).toString().padLeft(2, '0')}');
     }
-  });
+  }, skip: _introPaused);
 
+  // TODO(intro-paused): الافتتاحية موقوفة بقرار أحمد (رفض العملة/الجوهرة/الفيديو). الـgoldens قديمة؛ تُعاد كتابتها مع الافتتاحية الجديدة. لا تُحذف.
   testWidgets('تسجيل التخطي باللمس', (tester) async {
     await tester.binding.setSurfaceSize(const Size(390, 700));
     tester.view.physicalSize = const Size(390, 700);
@@ -72,7 +77,7 @@ void main() {
     await _frame(tester, 'tap_f01_skip');
     await tester.pump(const Duration(milliseconds: 100));
     await _frame(tester, 'tap_f02_gone');
-  });
+  }, skip: _introPaused);
 
   testWidgets('تسجيل تقليل الحركة: لا افتتاحية إطلاقًا', (tester) async {
     await tester.binding.setSurfaceSize(const Size(390, 700));
